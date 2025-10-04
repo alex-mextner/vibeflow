@@ -32,9 +32,9 @@ export const webhooks = signal<Webhook[]>([
   },
   {
     id: "3",
-    name: "Trigger",
+    name: "Trigger Webhook",
     url: "https://hook.vibeflow.com/dser/3",
-    flowName: "Business processes",
+    flowName: "Business processes Flow",
     enabled: true,
   },
 ]);
