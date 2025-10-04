@@ -2,20 +2,21 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { 
-  Clock, 
-  Webhook, 
-  Sparkles, 
-  MessageSquare, 
-  Search, 
-  Save, 
-  RotateCcw, 
-  Settings, 
+import {
+  Clock,
+  Webhook,
+  Sparkles,
+  MessageSquare,
+  Search,
+  Save,
+  RotateCcw,
+  Settings,
   User,
   FileText,
   Zap,
   Plus
 } from 'lucide-react';
+import './VibeFlow.css';
 
 interface MenuBarProps {}
 
@@ -259,16 +260,14 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
       </div>
       <div className="ai-toolbar">
         <div className="search-field">
-          <Search className="w-4 h-4" />
+          <Search className="w-4 h-4 text-gray-500" />
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Create"
-            className="search-input"
+            className="search-input border-0 bg-transparent text-black placeholder:text-gray-500"
           />
-          <Button size="icon" className="voice-button">
-            🎤
-          </Button>
+          <span className="voice-button text-gray-500">🎤</span>
         </div>
         <Button size="icon" className="create-button">
           <Plus className="w-4 h-4" />
@@ -282,20 +281,20 @@ const BottomToolbar: React.FC = () => {
   return (
     <div className="bottom-toolbar">
       <div className="toolbar-buttons">
-        <Button variant="outline" size="icon">
+        <Button variant="outline" size="icon" className="toolbar-btn">
           <FileText className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon">
-          📋
+        <Button variant="outline" size="icon" className="toolbar-btn">
+          <span>📋</span>
         </Button>
-        <Button variant="outline" size="icon">
-          🏗️
+        <Button variant="outline" size="icon" className="toolbar-btn">
+          <span>🏗️</span>
         </Button>
-        <Button variant="outline" size="icon">
-          ⚡
+        <Button variant="outline" size="icon" className="toolbar-btn">
+          <Zap className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon">
-          🔧
+        <Button variant="outline" size="icon" className="toolbar-btn">
+          <span>🔧</span>
         </Button>
       </div>
       <div className="hotkeys">
@@ -350,17 +349,17 @@ export const VibeFlow: React.FC = () => {
         </div>
         
         <div className="mashroom-container" style={{ left: '407px', top: '326px' }}>
-          <Mashroom variant="tool" title="OpenRouter" icon="🤖" />
+          <Mashroom variant="tool" title="OpenRouter" icon={<span>🔧</span>} />
         </div>
-        
+
         <div className="mashroom-container" style={{ left: '467px', top: '326px' }}>
           <Mashroom variant="tool" title="Sqlite" />
         </div>
-        
+
         <div className="mashroom-container" style={{ left: '527px', top: '326px' }}>
-          <Mashroom variant="tool" title="WebSearch" icon="🔍" />
+          <Mashroom variant="tool" title="WebSearch" icon={<span>🔍</span>} />
         </div>
-        
+
         <div className="mashroom-container" style={{ left: '527px', top: '390px' }}>
           <Mashroom variant="tool" title="WebFetch" />
         </div>
