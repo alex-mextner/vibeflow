@@ -264,6 +264,8 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
               viewBox="0 0 65 65"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
+              aria-label="Resize"
+              role="img"
             >
               <path
                 d="M5.82499 24.8511C7.11337 20.3579 9.51582 16.2631 12.8094 12.9464C16.103 9.62973 20.181 7.19875 24.665 5.87904"
@@ -282,6 +284,8 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
             viewBox="0 0 80 80"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            aria-label="AI Assistant"
+            role="img"
           >
             <path
               fillRule="evenodd"
@@ -317,9 +321,9 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
             <div className="sf-symbol mic-icon">􀊱</div>
           </div>
         </div>
-        <button className="commit-button">
-          <div className="sf-symbol commit-symbol">􀅼</div>
-        </button>
+        <Button className="h-10 w-10 rounded-full">
+          <div className="sf-symbol">􀅼</div>
+        </Button>
       </div>
     </div>
   );
