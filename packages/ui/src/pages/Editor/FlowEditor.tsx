@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -196,6 +197,12 @@ export const FlowEditor: React.FC = () => {
     setZoom(newZoom);
     setPan(newPan);
   };
+
+  // Keyboard shortcuts
+  useHotkeys("shift+0", () => {
+    setZoom(1);
+    console.log("🔄 Reset zoom to 1x");
+  });
 
   // Render connections from workflow config
   const renderConnections = () => {
