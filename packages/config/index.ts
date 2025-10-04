@@ -51,9 +51,39 @@ const server = Bun.serve({
       return Response.json({ success: true });
     }
 
-    // POST /validate - validate workflow
+    // POST /configs/:id/validate - validate specific workflow or provided data
+    const validateMatch = url.pathname.match(/^\/configs\/([^/]+)\/validate$/);
+    if (validateMatch && method === "POST") {
+      const id = validateMatch[1];
+      const text = await req.text();
+
+      let workflow;
+      if (!text) {
+        // If body is empty, validate current config from file
+        workflow = await manager.read(id);
+        if (!workflow) {
+          return new Response("Workflow not found", { status: 404 });
+        }
+      } else {
+        workflow = JSON.parse(text);
+      }
+
+      const result = manager.validate(workflow);
+      return Response.json(result);
+    }
+
+    // POST /validate - validate workflow (deprecated, use /configs/:id/validate)
     if (url.pathname === "/validate" && method === "POST") {
-      const body = await req.json();
+      const text = await req.text();
+
+      if (!text) {
+        return Response.json({
+          valid: false,
+          errors: [{ field: "body", message: "Request body is required" }]
+        });
+      }
+
+      const body = JSON.parse(text);
       const result = manager.validate(body);
       return Response.json(result);
     }

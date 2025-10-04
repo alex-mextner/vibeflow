@@ -64,10 +64,14 @@ curl -X PATCH http://localhost:3000/configs/sample \
   -d @workflow.json
 ```
 
-**POST /validate** — Валидировать workflow без сохранения
+**POST /configs/:id/validate** — Валидировать workflow без сохранения
 
 ```bash
-curl -X POST http://localhost:3000/validate \
+# Валидировать текущий workflow из файла
+curl -X POST http://localhost:3000/configs/sample/validate
+
+# Валидировать переданный workflow
+curl -X POST http://localhost:3000/configs/sample/validate \
   -H "Content-Type: application/json" \
   -d @workflow.json
 ```
