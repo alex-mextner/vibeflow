@@ -1,36 +1,13 @@
-import { computed, signal } from "@preact/signals-react";
 import { For } from "@preact/signals-react/utils";
 import { HiEllipsisHorizontal, HiOutlineBars3, HiPlus } from "react-icons/hi2";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { flowsCount, lastFlows } from "@/store/flows";
 
 interface MenuBarProps {
   collapsed: boolean;
   onToggle: () => void;
 }
-
-const flows = signal([
-  { id: 1, name: "My First flow", updatedAt: "2024-10-04T12:00:00Z" },
-  { id: 2, name: "My flow 1" },
-  { id: 3, name: "My flow 2" },
-  { id: 4, name: "My flow 3" },
-  { id: 5, name: "My flow 4" },
-  { id: 6, name: "My flow 5" },
-  { id: 7, name: "My flow 6" },
-  { id: 8, name: "My flow 7" },
-  { id: 9, name: "My flow 8" },
-  { id: 10, name: "My flow 9" },
-]);
-
-const lastUpdatedFlows = computed(() =>
-  [...flows.value].sort((a, b) => {
-    const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : -Infinity;
-    const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : -Infinity;
-    return dateA - dateB;
-  })
-);
-const flowsCount = computed(() => flows.value.length);
-const lastFlows = computed(() => lastUpdatedFlows.value.slice(-3));
 
 export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   return (

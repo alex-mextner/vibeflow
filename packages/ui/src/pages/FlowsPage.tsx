@@ -1,28 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
-
-interface FlowItem {
-  id: string;
-  name: string;
-  active: boolean;
-}
+import {
+  activeFlows,
+  inactiveFlows,
+  toggleFlowActive,
+  type Flow,
+} from "@/store/flows";
 
 export function FlowsPage() {
   const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
-
-  const [activeFlows, setActiveFlows] = useState<FlowItem[]>([
-    { id: "1", name: "My flow 1", active: true },
-    { id: "2", name: "Flow 2", active: true },
-    { id: "3", name: "Some shit Flow", active: true },
-  ]);
-
-  const [inactiveFlows, setInactiveFlows] = useState<FlowItem[]>([
-    { id: "4", name: "My flow 32", active: false },
-    { id: "5", name: "Flow 22", active: false },
-    { id: "6", name: "Other shit Flow", active: false },
-  ]);
 
   useEffect(() => {
     // Set app bar content
@@ -51,27 +39,14 @@ export function FlowsPage() {
   }, [setAppBarLeftContent, setAppBarRightContent]);
 
   const handleToggleActive = (id: string, checked: boolean) => {
-    if (checked) {
-      // Move from inactive to active
-      const flow = inactiveFlows.find((f) => f.id === id);
-      if (flow) {
-        setInactiveFlows((prev) => prev.filter((f) => f.id !== id));
-        setActiveFlows((prev) => [...prev, { ...flow, active: true }]);
-      }
-    } else {
-      // Move from active to inactive
-      const flow = activeFlows.find((f) => f.id === id);
-      if (flow) {
-        setActiveFlows((prev) => prev.filter((f) => f.id !== id));
-        setInactiveFlows((prev) => [...prev, { ...flow, active: false }]);
-      }
-    }
+    toggleFlowActive(id, checked);
   };
 
-  const renderFlowItem = (flow: FlowItem, isActive: boolean) => {
-    const displayName = flow.name.includes("shit")
-      ? flow.name.split(" shit ")
-      : [flow.name];
+  const renderFlowItem = (flow: Flow, isActive: boolean) => {
+    const displayName = [
+      flow.name,
+      !flow.name.toLocaleLowerCase().includes("flow") ? "Flow" : "",
+    ].filter(Boolean);
 
     return (
       <div key={flow.id} className="flex items-end gap-2 w-full">
@@ -91,8 +66,10 @@ export function FlowsPage() {
         >
           {displayName.length > 1 ? (
             <>
-              <span className="text-black">{displayName[0]} shit </span>
-              <span className="text-[#8C8C8C]">{displayName[1]}</span>
+              <span className="text-black">{displayName[0]}</span>
+              {displayName[1] && (
+                <span className="text-[#8C8C8C]"> {displayName[1]}</span>
+              )}
             </>
           ) : (
             <span className="text-black">{displayName[0]}</span>
@@ -130,7 +107,7 @@ export function FlowsPage() {
             Active 􀆊
           </h2>
           <div className="flex flex-col items-start gap-4 w-full">
-            {activeFlows.map((flow) => renderFlowItem(flow, true))}
+            {activeFlows.value.map((flow) => renderFlowItem(flow, true))}
           </div>
         </div>
 
@@ -150,7 +127,7 @@ export function FlowsPage() {
             Inactive 􀆊
           </h2>
           <div className="flex flex-col items-start gap-4 w-full">
-            {inactiveFlows.map((flow) => renderFlowItem(flow, false))}
+            {inactiveFlows.value.map((flow) => renderFlowItem(flow, false))}
           </div>
         </div>
 

@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useLayout } from "@/components/Layout";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import BottomToolbar from "./components/BottomToolbar";
+import { getFlowById } from "@/store/flows";
 
 type AIAssistantPanelProps = {};
 
@@ -87,16 +89,19 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 };
 
 export const FlowEditor: React.FC = () => {
+  const { flowId } = useParams<{ flowId: string }>();
   const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
+  const flow = flowId ? getFlowById(flowId) : null;
+
   useEffect(() => {
-    setAppBarLeftContent(<FlowEditorToolbar position="left" />);
+    setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={flow?.name} />);
     setAppBarRightContent(<FlowEditorToolbar position="right" />);
     return () => {
       setAppBarLeftContent(null);
       setAppBarRightContent(null);
     };
-  }, [setAppBarLeftContent, setAppBarRightContent]);
+  }, [setAppBarLeftContent, setAppBarRightContent, flow?.name]);
 
   return (
     <>
