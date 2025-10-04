@@ -15,10 +15,11 @@ type AIAssistantPanelProps = {};
 
 const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
   const [searchTerm, setSearchTerm] = useState("");
+  const [isExpanded, setIsExpanded] = useState(false);
 
   return (
     <div className="ai-chat-container">
-      <div className="ai-chat-popup">
+      <div className={cn("ai-chat-popup", isExpanded && "expanded")}>
         <div className="ai-popup-window">
           <div className="resize-icon">
             <svg
@@ -77,6 +78,8 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
               <input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                onFocus={() => setIsExpanded(true)}
+                onBlur={() => setIsExpanded(false)}
                 className="search-input-field"
                 placeholder=""
               />

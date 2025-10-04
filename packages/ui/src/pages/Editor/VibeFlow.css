@@ -576,11 +576,19 @@
 
 .ai-chat-popup {
   width: 400px;
-  height: 520px;
+  height: 0;
   flex-shrink: 0;
   position: absolute;
   left: 13px;
+  top: 520px;
+  opacity: 0;
+  transition: height 0.3s ease, top 0.3s ease, opacity 0.3s ease;
+}
+
+.ai-chat-popup.expanded {
+  height: 520px;
   top: 0;
+  opacity: 1;
 }
 
 .ai-popup-window {
