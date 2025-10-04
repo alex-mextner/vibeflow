@@ -39,7 +39,9 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
         <div className="flows-submenu">
           <div className="flows-header">
             <span>Flows</span>
-            <div className="badge">32</div>
+            <div className="badge">
+              <span>32</span>
+            </div>
           </div>
           <div className="submenu-item active">Untitled flow</div>
           <div className="submenu-item">My flow 1</div>
