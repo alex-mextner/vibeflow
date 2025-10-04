@@ -1,19 +1,18 @@
-import type React from "react";
-import { useState } from "react";
-import {
-  HiOutlineArrowPath,
-  HiOutlineBars3,
-  HiOutlineChatBubbleLeftRight,
-  HiOutlineClock,
-  HiOutlineCog6Tooth,
-  HiOutlineDocumentDuplicate,
-  HiOutlineLink,
-  HiOutlineStar,
-  HiOutlineUser,
-} from "react-icons/hi2";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import BottomToolbar from "./BottomToolbar";
+import {
+  HiOutlineDocumentDuplicate,
+  HiOutlineArrowPath,
+  HiOutlineCog6Tooth,
+  HiOutlineUser,
+  HiOutlineLink,
+  HiOutlineClock,
+  HiOutlineChatBubbleLeftRight,
+  HiOutlineStar,
+  HiOutlineBars3,
+} from "react-icons/hi2";
 import "./VibeFlow.css";
 
 interface MenuBarProps {
@@ -84,14 +83,24 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ enabled, onChange }) => {
 
 interface AppBarProps {
   sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
 }
 
-const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed }) => {
+const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed, onToggleSidebar }) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
 
   return (
     <div className={cn("app-bar", sidebarCollapsed && "sidebar-collapsed")}>
       <div className="left-section">
+        {sidebarCollapsed && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleSidebar}
+          >
+            <HiOutlineBars3 className="w-6 h-6" />
+          </Button>
+        )}
         <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">Untitled flow</h1>
       </div>
@@ -329,8 +338,10 @@ export const VibeFlow: React.FC = () => {
 
   return (
     <div className="vibeflow-container">
-      <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
-      <AppBar sidebarCollapsed={sidebarCollapsed} />
+      {!sidebarCollapsed && (
+        <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+      )}
+      <AppBar sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
 
       <div
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}

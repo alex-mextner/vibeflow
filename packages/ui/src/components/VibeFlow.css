@@ -189,8 +189,9 @@
 }
 
 .app-bar.sidebar-collapsed {
-  left: 66px;
-  width: calc(100% - 66px);
+  left: 0;
+  width: 100%;
+  padding-left: 80px;
 }
 
 .left-section {
@@ -265,8 +266,8 @@
 }
 
 .main-canvas.sidebar-collapsed {
-  left: 66px;
-  width: calc(100% - 66px);
+  left: 0;
+  width: 100%;
 }
 
 .dots-background {
@@ -719,7 +720,7 @@
 }
 
 .bottom-toolbar-new.sidebar-collapsed {
-  left: 66px;
+  left: 0;
 }
 
 .toolbar-content {
@@ -800,5 +801,9 @@
 
   .main-canvas {
     width: calc(100% - 194px);
+  }
+
+  .main-canvas.sidebar-collapsed {
+    width: 100%;
   }
 }
