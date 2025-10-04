@@ -620,46 +620,86 @@
   font-size: 17px;
 }
 
-/* Bottom Toolbar */
-.bottom-toolbar {
+
+/* New Bottom Toolbar */
+.bottom-toolbar-new {
   position: absolute;
   left: 194px;
   bottom: 0;
   width: 346px;
   height: 90px;
-  flex-shrink: 0;
   transition: left 0.3s ease;
 }
 
-.bottom-toolbar.sidebar-collapsed {
+.bottom-toolbar-new.sidebar-collapsed {
   left: 66px;
 }
 
-.toolbar-buttons {
-  display: inline-flex;
+.toolbar-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
   padding: 4px 16px 36px 16px;
+  background: rgba(255, 255, 255, 0.5);
+  justify-content: flex-end;
+}
+
+.toolbar-buttons-grid {
+  display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 16px;
-  background: rgba(255, 255, 255, 0.5);
   width: 100%;
-  height: 100%;
+  margin-bottom: 8px;
 }
 
-.hotkeys {
-  display: inline-flex;
+.toolbar-button {
+  display: flex;
+  width: 50px;
+  height: 50px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50px;
+  background: rgba(118, 118, 128, 0.12);
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toolbar-button:hover {
+  background: rgba(118, 118, 128, 0.2);
+  transform: translateY(-1px);
+}
+
+.toolbar-button:active {
+  transform: translateY(0);
+}
+
+.sf-symbol {
+  font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-weight: 400;
+  font-size: 17px;
+  color: #000;
+  line-height: 22px;
+  letter-spacing: -0.43px;
+}
+
+.hotkeys-grid {
+  display: flex;
+  justify-content: center;
   align-items: center;
   gap: 58px;
-  position: absolute;
-  left: 35px;
-  top: 62px;
   width: 275px;
   height: 18px;
+  margin-right: auto;
+  margin-left: 19px;
 }
 
-.hotkeys span {
+.hotkey {
   color: #8c8c8c;
   text-align: center;
+  font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;

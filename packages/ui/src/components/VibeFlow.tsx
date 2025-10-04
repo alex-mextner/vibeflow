@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import BottomToolbar from "./BottomToolbar";
 import {
   HiOutlineDocumentDuplicate,
   HiOutlineArrowPath,
@@ -14,10 +15,6 @@ import {
   HiOutlineStar,
   HiOutlineMagnifyingGlass,
   HiOutlinePlus,
-  HiOutlineDocument,
-  HiOutlineBolt,
-  HiOutlineClipboard,
-  HiOutlineWrench,
   HiOutlineMicrophone,
   HiOutlineBars3,
 } from "react-icons/hi2";
@@ -292,70 +289,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
   );
 };
 
-const BottomToolbar: React.FC<{ sidebarCollapsed: boolean }> = ({
-  sidebarCollapsed,
-}) => {
-  return (
-    <div
-      className={cn("bottom-toolbar", sidebarCollapsed && "sidebar-collapsed")}
-    >
-      <div className="toolbar-buttons">
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineDocument className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineClipboard className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineWrench className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineBolt className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineWrench className="w-4 h-4" />
-        </Button>
-      </div>
-      <div className="hotkeys">
-        <span>S</span>
-        <span>P</span>
-        <span>T</span>
-        <span>E</span>
-        <span>F</span>
-      </div>
-    </div>
-  );
-};
+import BottomToolbar from "./BottomToolbar";
 
 export const VibeFlow: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
