@@ -2,10 +2,13 @@
 
 N8n-compatible workflow config server с HTTP API и WebSocket уведомлениями.
 
+Поддерживает **работу с множеством конфигов** одновременно.
+
 ## Features
 
+- ✅ **Multiple Configs** — управление множеством workflow конфигов
 - ✅ **Read/Write/Validate** — чтение, запись и валидация n8n workflow
-- ✅ **File Watch** — отслеживание изменений файла с уведомлениями по WebSocket
+- ✅ **File Watch** — отслеживание изменений файлов с уведомлениями по WebSocket
 - ✅ **Node Operations** — CRUD операции для нод
 - ✅ **Edge Operations** — управление связями между нодами
 - ✅ **Validation** — проверка структуры, дубликатов, несуществующих ссылок, циклов
@@ -22,16 +25,18 @@ bun dev
 # Production
 bun start
 
-# С кастомным конфигом
-CONFIG_PATH=/path/to/workflow.json PORT=3000 bun start
+# С кастомной директорией конфигов
+CONFIGS_DIR=/path/to/configs PORT=3000 bun start
 ```
 
 ## Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CONFIG_PATH` | `./sample.json` | Путь к workflow JSON файлу |
+| `CONFIGS_DIR` | `./configs` | Директория с workflow JSON файлами |
 | `PORT` | `3000` | HTTP server port |
+
+**Важно:** Все JSON файлы в `CONFIGS_DIR` будут загружены при старте. Workflow идентифицируются по полю `id` внутри JSON.
 
 ## API Reference
 
@@ -39,16 +44,22 @@ CONFIG_PATH=/path/to/workflow.json PORT=3000 bun start
 
 #### Workflow Operations
 
-**GET /config** — Получить текущий workflow
+**GET /configs** — Получить список всех workflows
 
 ```bash
-curl http://localhost:3000/config
+curl http://localhost:3000/configs
 ```
 
-**PATCH /config** — Сохранить workflow (с автоматической валидацией)
+**GET /configs/:id** — Получить конкретный workflow
 
 ```bash
-curl -X PATCH http://localhost:3000/config \
+curl http://localhost:3000/configs/sample
+```
+
+**PATCH /configs/:id** — Сохранить workflow (с автоматической валидацией)
+
+```bash
+curl -X PATCH http://localhost:3000/configs/sample \
   -H "Content-Type: application/json" \
   -d @workflow.json
 ```
@@ -77,16 +88,16 @@ curl -X POST http://localhost:3000/validate \
 
 #### Node Operations
 
-**GET /nodes/:id** — Получить ноду по ID
+**GET /configs/:workflowId/nodes/:nodeId** — Получить ноду по ID
 
 ```bash
-curl http://localhost:3000/nodes/status-01-1
+curl http://localhost:3000/configs/sample/nodes/status-01-1
 ```
 
-**POST /nodes** — Создать новую ноду
+**POST /configs/:workflowId/nodes** — Создать новую ноду
 
 ```bash
-curl -X POST http://localhost:3000/nodes \
+curl -X POST http://localhost:3000/configs/sample/nodes \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My Custom Node",
@@ -99,10 +110,10 @@ curl -X POST http://localhost:3000/nodes \
   }'
 ```
 
-**PATCH /nodes/:id** — Обновить ноду
+**PATCH /configs/:workflowId/nodes/:nodeId** — Обновить ноду
 
 ```bash
-curl -X PATCH http://localhost:3000/nodes/status-01-1 \
+curl -X PATCH http://localhost:3000/configs/sample/nodes/status-01-1 \
   -H "Content-Type: application/json" \
   -d '{
     "position": [600, 300],
@@ -112,24 +123,24 @@ curl -X PATCH http://localhost:3000/nodes/status-01-1 \
   }'
 ```
 
-**DELETE /nodes/:id** — Удалить ноду (автоматически очищает связи)
+**DELETE /configs/:workflowId/nodes/:nodeId** — Удалить ноду (автоматически очищает связи)
 
 ```bash
-curl -X DELETE http://localhost:3000/nodes/status-01-1
+curl -X DELETE http://localhost:3000/configs/sample/nodes/status-01-1
 ```
 
 #### Edge Operations
 
-**GET /edges/:fromNode/:toNode** — Получить связь
+**GET /configs/:workflowId/edges/:fromNode/:toNode** — Получить связь
 
 ```bash
-curl http://localhost:3000/edges/Status%2002/Load%20Prompt%2002
+curl http://localhost:3000/configs/sample/edges/Status%2002/Load%20Prompt%2002
 ```
 
-**POST /edges/:fromNode/:toNode** — Создать связь
+**POST /configs/:workflowId/edges/:fromNode/:toNode** — Создать связь
 
 ```bash
-curl -X POST http://localhost:3000/edges/NodeA/NodeB \
+curl -X POST http://localhost:3000/configs/sample/edges/NodeA/NodeB \
   -H "Content-Type: application/json" \
   -d '{
     "outputIndex": 0,
@@ -137,10 +148,10 @@ curl -X POST http://localhost:3000/edges/NodeA/NodeB \
   }'
 ```
 
-**DELETE /edges/:fromNode/:toNode** — Удалить связь
+**DELETE /configs/:workflowId/edges/:fromNode/:toNode** — Удалить связь
 
 ```bash
-curl -X DELETE http://localhost:3000/edges/NodeA/NodeB
+curl -X DELETE http://localhost:3000/configs/sample/edges/NodeA/NodeB
 ```
 
 ### WebSocket
@@ -150,16 +161,43 @@ curl -X DELETE http://localhost:3000/edges/NodeA/NodeB
 **События от сервера:**
 
 ```json
-// При подключении
+// При подключении - список всех workflows
 {
   "type": "initial",
+  "data": [
+    { "id": "sample", "name": "My Workflow", /* ... */ },
+    { "id": "other", "name": "Other Workflow", /* ... */ }
+  ]
+}
+
+// После подписки - текущее состояние workflow
+{
+  "type": "config",
+  "workflowId": "sample",
   "data": { /* полный workflow */ }
 }
 
 // При изменении (через API или файл)
 {
   "type": "config-updated",
+  "workflowId": "sample",
   "data": { /* обновленный workflow */ }
+}
+```
+
+**Команды от клиента:**
+
+```json
+// Подписаться на изменения конкретного workflow
+{
+  "type": "subscribe",
+  "workflowId": "sample"
+}
+
+// Отписаться от изменений
+{
+  "type": "unsubscribe",
+  "workflowId": "sample"
 }
 ```
 
@@ -168,15 +206,27 @@ curl -X DELETE http://localhost:3000/edges/NodeA/NodeB
 ```typescript
 const ws = new WebSocket('ws://localhost:3000/ws');
 
+ws.onopen = () => {
+  // Подписка на workflow
+  ws.send(JSON.stringify({
+    type: 'subscribe',
+    workflowId: 'sample'
+  }));
+};
+
 ws.onmessage = (event) => {
-  const { type, data } = JSON.parse(event.data);
+  const { type, workflowId, data } = JSON.parse(event.data);
 
   if (type === 'initial') {
-    console.log('Initial workflow:', data);
+    console.log('Available workflows:', data);
+  }
+
+  if (type === 'config') {
+    console.log(`Workflow ${workflowId}:`, data);
   }
 
   if (type === 'config-updated') {
-    console.log('Config updated:', data);
+    console.log(`Workflow ${workflowId} updated:`, data);
   }
 };
 ```

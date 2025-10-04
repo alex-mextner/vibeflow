@@ -1,30 +1,60 @@
 import type { N8nWorkflow, ValidationError, ValidationResult } from './types';
+import { readdir } from 'node:fs/promises';
+import { join, extname } from 'node:path';
 
 export class ConfigManager {
-	private workflow: N8nWorkflow | null = null;
-	private filePath: string;
-	private watchers: Set<() => void> = new Set();
+	private workflows: Map<string, N8nWorkflow> = new Map();
+	private configDir: string;
+	private watchers: Map<string, Set<() => void>> = new Map();
+	private fileWatchers: Map<string, any> = new Map();
 
-	constructor(filePath: string) {
-		this.filePath = filePath;
+	constructor(configDir: string) {
+		this.configDir = configDir;
 	}
 
-	async read(): Promise<N8nWorkflow> {
-		const file = Bun.file(this.filePath);
+	async loadAll(): Promise<void> {
+		const files = await readdir(this.configDir);
+		const jsonFiles = files.filter(f => extname(f) === '.json');
+
+		for (const file of jsonFiles) {
+			const filePath = join(this.configDir, file);
+			try {
+				const workflow = await this.readFile(filePath);
+				this.workflows.set(workflow.id, workflow);
+			} catch (err) {
+				console.error(`Failed to load ${file}:`, err);
+			}
+		}
+	}
+
+	private async readFile(filePath: string): Promise<N8nWorkflow> {
+		const file = Bun.file(filePath);
 		const text = await file.text();
-		this.workflow = JSON.parse(text);
-		return this.workflow!;
+		return JSON.parse(text);
 	}
 
-	async write(workflow: N8nWorkflow): Promise<void> {
+	async read(id: string): Promise<N8nWorkflow | null> {
+		return this.workflows.get(id) || null;
+	}
+
+	async write(id: string, workflow: N8nWorkflow): Promise<void> {
 		const validation = this.validate(workflow);
 		if (!validation.valid) {
 			throw new Error(`Validation failed: ${JSON.stringify(validation.errors)}`);
 		}
 
-		this.workflow = workflow;
-		await Bun.write(this.filePath, JSON.stringify(workflow, null, '\t'));
-		this.notifyWatchers();
+		if (workflow.id !== id) {
+			throw new Error(`Workflow ID mismatch: expected ${id}, got ${workflow.id}`);
+		}
+
+		this.workflows.set(id, workflow);
+		const filePath = join(this.configDir, `${id}.json`);
+		await Bun.write(filePath, JSON.stringify(workflow, null, '\t'));
+		this.notifyWatchers(id);
+	}
+
+	list(): N8nWorkflow[] {
+		return Array.from(this.workflows.values());
 	}
 
 	validate(workflow: N8nWorkflow): ValidationResult {
@@ -188,92 +218,106 @@ export class ConfigManager {
 		return false;
 	}
 
-	async watch(callback: () => void): Promise<void> {
-		this.watchers.add(callback);
+	async watch(id: string, callback: () => void): Promise<void> {
+		if (!this.watchers.has(id)) {
+			this.watchers.set(id, new Set());
+		}
+		this.watchers.get(id)!.add(callback);
 
-		// Watch file for changes
-		const watcher = Bun.file(this.filePath);
-		// Note: Bun's file watching is handled via fs.watch in practice
-		// For now, we'll implement manual polling or use node:fs
-		const fs = await import('node:fs');
-		fs.watch(this.filePath, async (eventType) => {
-			if (eventType === 'change') {
-				await this.read();
-				this.notifyWatchers();
-			}
-		});
+		// Watch file for changes (only set up once per id)
+		if (!this.fileWatchers.has(id)) {
+			const filePath = join(this.configDir, `${id}.json`);
+			const fs = await import('node:fs');
+			const watcher = fs.watch(filePath, async (eventType) => {
+				if (eventType === 'change') {
+					try {
+						const workflow = await this.readFile(filePath);
+						this.workflows.set(id, workflow);
+						this.notifyWatchers(id);
+					} catch (err) {
+						console.error(`Failed to reload ${id}:`, err);
+					}
+				}
+			});
+			this.fileWatchers.set(id, watcher);
+		}
 	}
 
-	unwatch(callback: () => void): void {
-		this.watchers.delete(callback);
+	unwatch(id: string, callback: () => void): void {
+		this.watchers.get(id)?.delete(callback);
 	}
 
-	private notifyWatchers(): void {
-		this.watchers.forEach((cb) => cb());
+	private notifyWatchers(id: string): void {
+		this.watchers.get(id)?.forEach((cb) => cb());
 	}
 
-	getWorkflow(): N8nWorkflow | null {
-		return this.workflow;
+	getWorkflow(id: string): N8nWorkflow | null {
+		return this.workflows.get(id) || null;
 	}
 
 	// Node operations
-	getNode(id: string) {
-		return this.workflow?.nodes.find((n) => n.id === id);
+	getNode(workflowId: string, nodeId: string) {
+		const workflow = this.workflows.get(workflowId);
+		return workflow?.nodes.find((n) => n.id === nodeId);
 	}
 
-	async addNode(node: Omit<N8nWorkflow['nodes'][0], 'id'> & { id?: string }) {
-		if (!this.workflow) throw new Error('Workflow not loaded');
+	async addNode(workflowId: string, node: Omit<N8nWorkflow['nodes'][0], 'id'> & { id?: string }) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
 		const newNode = {
 			...node,
 			id: node.id || crypto.randomUUID(),
 		};
 
-		this.workflow.nodes.push(newNode);
-		await this.write(this.workflow);
+		workflow.nodes.push(newNode);
+		await this.write(workflowId, workflow);
 		return newNode;
 	}
 
-	async updateNode(id: string, updates: Partial<N8nWorkflow['nodes'][0]>) {
-		if (!this.workflow) throw new Error('Workflow not loaded');
+	async updateNode(workflowId: string, nodeId: string, updates: Partial<N8nWorkflow['nodes'][0]>) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		const index = this.workflow.nodes.findIndex((n) => n.id === id);
-		if (index === -1) throw new Error(`Node ${id} not found`);
+		const index = workflow.nodes.findIndex((n) => n.id === nodeId);
+		if (index === -1) throw new Error(`Node ${nodeId} not found`);
 
-		this.workflow.nodes[index] = { ...this.workflow.nodes[index], ...updates };
-		await this.write(this.workflow);
-		return this.workflow.nodes[index];
+		workflow.nodes[index] = { ...workflow.nodes[index], ...updates };
+		await this.write(workflowId, workflow);
+		return workflow.nodes[index];
 	}
 
-	async deleteNode(id: string) {
-		if (!this.workflow) throw new Error('Workflow not loaded');
+	async deleteNode(workflowId: string, nodeId: string) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		const index = this.workflow.nodes.findIndex((n) => n.id === id);
-		if (index === -1) throw new Error(`Node ${id} not found`);
+		const index = workflow.nodes.findIndex((n) => n.id === nodeId);
+		if (index === -1) throw new Error(`Node ${nodeId} not found`);
 
-		this.workflow.nodes.splice(index, 1);
+		workflow.nodes.splice(index, 1);
 
 		// Clean up connections
-		for (const [nodeName, conns] of Object.entries(this.workflow.connections)) {
+		for (const [nodeName, conns] of Object.entries(workflow.connections)) {
 			if (conns.main) {
 				conns.main = conns.main.map((group) =>
-					group.filter((conn) => conn.node !== id)
+					group.filter((conn) => conn.node !== nodeId)
 				);
 			}
 		}
 
-		await this.write(this.workflow);
+		await this.write(workflowId, workflow);
 	}
 
 	// Edge operations
-	async addEdge(fromNodeName: string, toNodeName: string, outputIndex = 0, inputIndex = 0) {
-		if (!this.workflow) throw new Error('Workflow not loaded');
+	async addEdge(workflowId: string, fromNodeName: string, toNodeName: string, outputIndex = 0, inputIndex = 0) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		if (!this.workflow.connections[fromNodeName]) {
-			this.workflow.connections[fromNodeName] = { main: [] };
+		if (!workflow.connections[fromNodeName]) {
+			workflow.connections[fromNodeName] = { main: [] };
 		}
 
-		const mainConns = this.workflow.connections[fromNodeName].main!;
+		const mainConns = workflow.connections[fromNodeName].main!;
 		if (!mainConns[outputIndex]) {
 			mainConns[outputIndex] = [];
 		}
@@ -284,30 +328,32 @@ export class ConfigManager {
 			index: inputIndex,
 		});
 
-		await this.write(this.workflow);
+		await this.write(workflowId, workflow);
 	}
 
-	async deleteEdge(fromNodeName: string, toNodeName: string) {
-		if (!this.workflow) throw new Error('Workflow not loaded');
+	async deleteEdge(workflowId: string, fromNodeName: string, toNodeName: string) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		const conns = this.workflow.connections[fromNodeName];
+		const conns = workflow.connections[fromNodeName];
 		if (conns?.main) {
 			conns.main = conns.main.map((group) =>
 				group.filter((conn) => conn.node !== toNodeName)
 			);
 		}
 
-		await this.write(this.workflow);
+		await this.write(workflowId, workflow);
 	}
 
-	getEdges(nodeName?: string) {
-		if (!this.workflow) return [];
+	getEdges(workflowId: string, nodeName?: string) {
+		const workflow = this.workflows.get(workflowId);
+		if (!workflow) return [];
 
 		if (nodeName) {
-			return this.workflow.connections[nodeName]?.main?.flat() || [];
+			return workflow.connections[nodeName]?.main?.flat() || [];
 		}
 
-		return Object.entries(this.workflow.connections).flatMap(([name, conns]) =>
+		return Object.entries(workflow.connections).flatMap(([name, conns]) =>
 			conns.main?.flat().map((conn) => ({ from: name, ...conn })) || []
 		);
 	}
