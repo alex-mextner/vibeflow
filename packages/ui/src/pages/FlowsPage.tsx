@@ -54,8 +54,9 @@ export function FlowsPage() {
           checked={isActive}
           onChange={(checked) => handleToggleActive(flow.id, checked)}
         />
-        <div
-          className="w-[200px]"
+        <Link
+          to={`/flows/${flow.id}`}
+          className="w-[200px] no-underline"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "17px",
@@ -74,7 +75,7 @@ export function FlowsPage() {
           ) : (
             <span className="text-black">{displayName[0]}</span>
           )}
-        </div>
+        </Link>
       </div>
     );
   };
