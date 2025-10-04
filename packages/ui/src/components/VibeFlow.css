@@ -207,6 +207,32 @@
   gap: 16px;
 }
 
+.commit-button-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 50px;
+  background: #08f;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.commit-button-header:hover {
+  background: #0077cc;
+  transform: translateY(-1px);
+}
+
+.commit-button-header:active {
+  transform: translateY(0);
+}
+
 .toggle-switch {
   display: flex;
   width: 64px;

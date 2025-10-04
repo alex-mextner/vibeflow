@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import BottomToolbar from "./BottomToolbar";
+import ToolbarButton from "./ToolbarButton";
 import {
-  HiOutlineDocumentDuplicate,
-  HiOutlineArrowPath,
-  HiOutlineCog6Tooth,
+  HiOutlineCheck,
+  HiOutlineClock,
+  HiOutlineMagnifyingGlass,
   HiOutlineUser,
   HiOutlineLink,
-  HiOutlineClock,
   HiOutlineChatBubbleLeftRight,
   HiOutlineStar,
   HiOutlineBars3,
@@ -108,32 +107,16 @@ const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed, onToggleSidebar }) =>
         <h1 className="flow-title">Untitled flow</h1>
       </div>
       <div className="right-section">
-        <Button
-          className={cn(
-            "rounded-full bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 gap-2"
-          )}
-        >
-          <HiOutlineDocumentDuplicate className="w-4 h-4" />
-          Commit
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineArrowPath className="w-6 h-6" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className={cn(
-            "rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200"
-          )}
-        >
-          <HiOutlineCog6Tooth className="w-6 h-6" />
-        </Button>
+        <button className="commit-button-header">
+          <HiOutlineCheck className="w-4 h-4" />
+          <span>Commit</span>
+        </button>
+        <ToolbarButton>
+          <HiOutlineClock className="w-5 h-5" />
+        </ToolbarButton>
+        <ToolbarButton>
+          <HiOutlineMagnifyingGlass className="w-5 h-5" />
+        </ToolbarButton>
         <div className="user-avatar">
           <HiOutlineUser className="w-6 h-6" />
         </div>

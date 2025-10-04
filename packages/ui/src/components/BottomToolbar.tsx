@@ -2,6 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./ui/icons/FileIcon";
 import { PaintbrushIcon } from "./ui/icons/PaintbrushIcon";
+import ToolbarButton from "./ToolbarButton";
 
 interface BottomToolbarProps {
   sidebarCollapsed: boolean;
@@ -12,21 +13,21 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({ sidebarCollapsed }
     <div className={cn("bottom-toolbar-new", sidebarCollapsed && "sidebar-collapsed")}>
       <div className="toolbar-content">
         <div className="toolbar-buttons-grid">
-          <button className="toolbar-button">
+          <ToolbarButton>
             <FileIcon className="w-4 h-4" />
-          </button>
-          <button className="toolbar-button">
+          </ToolbarButton>
+          <ToolbarButton>
             <span className="sf-symbol">􀉥</span>
-          </button>
-          <button className="toolbar-button">
+          </ToolbarButton>
+          <ToolbarButton>
             <span className="sf-symbol">􀵿</span>
-          </button>
-          <button className="toolbar-button">
+          </ToolbarButton>
+          <ToolbarButton>
             <span className="sf-symbol">􁚜</span>
-          </button>
-          <button className="toolbar-button">
+          </ToolbarButton>
+          <ToolbarButton>
             <PaintbrushIcon className="w-4 h-4" />
-          </button>
+          </ToolbarButton>
         </div>
         <div className="hotkeys-grid">
           <span className="hotkey">S</span>
