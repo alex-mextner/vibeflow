@@ -1,16 +1,22 @@
-import React from "react";
+import ToolbarButton from "@/components/app/ToolbarButton";
+import { FileIcon } from "@/components/ui/icons/FileIcon";
+import { PaintbrushIcon } from "@/components/ui/icons/PaintbrushIcon";
 import { cn } from "@/lib/utils";
-import { FileIcon } from "./ui/icons/FileIcon";
-import { PaintbrushIcon } from "./ui/icons/PaintbrushIcon";
-import ToolbarButton from "./ToolbarButton";
 
 interface BottomToolbarProps {
   sidebarCollapsed: boolean;
 }
 
-export const BottomToolbar: React.FC<BottomToolbarProps> = ({ sidebarCollapsed }) => {
+export const BottomToolbar: React.FC<BottomToolbarProps> = ({
+  sidebarCollapsed,
+}) => {
   return (
-    <div className={cn("bottom-toolbar-new", sidebarCollapsed && "sidebar-collapsed")}>
+    <div
+      className={cn(
+        "bottom-toolbar-new",
+        sidebarCollapsed && "sidebar-collapsed"
+      )}
+    >
       <div className="toolbar-content">
         <div className="toolbar-buttons-grid">
           <ToolbarButton>

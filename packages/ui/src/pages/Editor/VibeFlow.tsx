@@ -1,17 +1,17 @@
-import React, { useState } from "react";
-import { cn } from "@/lib/utils";
-import BottomToolbar from "./BottomToolbar";
-import ToolbarButton from "./ToolbarButton";
+import { useState } from "react";
 import {
+  HiOutlineBars3,
+  HiOutlineChatBubbleLeftRight,
   HiOutlineCheck,
   HiOutlineClock,
-  HiOutlineMagnifyingGlass,
-  HiOutlineUser,
   HiOutlineLink,
-  HiOutlineChatBubbleLeftRight,
+  HiOutlineMagnifyingGlass,
   HiOutlineStar,
-  HiOutlineBars3,
+  HiOutlineUser,
 } from "react-icons/hi2";
+import { cn } from "@/lib/utils";
+import ToolbarButton from "../../components/app/ToolbarButton";
+import BottomToolbar from "./components/BottomToolbar";
 import "./VibeFlow.css";
 
 interface MenuBarProps {
@@ -85,7 +85,10 @@ interface AppBarProps {
   onToggleSidebar: () => void;
 }
 
-const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed, onToggleSidebar }) => {
+const AppBar: React.FC<AppBarProps> = ({
+  sidebarCollapsed,
+  onToggleSidebar,
+}) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
 
   return (
@@ -327,7 +330,10 @@ export const VibeFlow: React.FC = () => {
       {!sidebarCollapsed && (
         <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       )}
-      <AppBar sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
+      <AppBar
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebar={toggleSidebar}
+      />
 
       <div
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}

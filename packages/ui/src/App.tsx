@@ -1,4 +1,4 @@
-import { VibeFlow } from "./components/VibeFlow";
+import { VibeFlow } from "./pages/Editor/VibeFlow";
 import "./index.css";
 
 export function App() {
