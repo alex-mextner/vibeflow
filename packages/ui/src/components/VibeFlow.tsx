@@ -30,7 +30,7 @@ interface MenuBarProps {
 
 const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   return (
-    <div className={`menu-bar ${collapsed ? 'collapsed' : ''}`}>
+    <div className={cn('menu-bar', collapsed && 'collapsed')}>
       <div className="logo-section">
         <div className="logo-text">VibeFlow</div>
         <div className="logo-symbol" onClick={onToggle} style={{ cursor: 'pointer' }}>
@@ -74,8 +74,8 @@ interface ToggleSwitchProps {
 
 const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ enabled, onChange }) => {
   return (
-    <div 
-      className={`toggle-switch ${enabled ? 'enabled' : 'disabled'}`}
+    <div
+      className={cn('toggle-switch', enabled ? 'enabled' : 'disabled')}
       onClick={() => onChange(!enabled)}
     >
       <div className="toggle-knob"></div>
@@ -91,7 +91,7 @@ const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed }) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
 
   return (
-    <div className={`app-bar ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className={cn('app-bar', sidebarCollapsed && 'sidebar-collapsed')}>
       <div className="left-section">
         <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">Untitled flow</h1>
@@ -149,7 +149,7 @@ const NodeSquare: React.FC<NodeSquareProps> = ({ variant, title, icon, connectio
   };
 
   return (
-    <div className={`node-square ${getNodeClass()}`}>
+    <div className={cn('node-square', getNodeClass())}>
       <div className="node-content">
         {icon}
         {variant === 'ai-agent' && (
@@ -223,7 +223,7 @@ interface MashroomProps {
 
 const Mashroom: React.FC<MashroomProps> = ({ variant, title, icon }) => {
   return (
-    <div className={`mashroom mashroom-${variant}`}>
+    <div className={cn('mashroom', `mashroom-${variant}`)}>
       <div className="mashroom-content">
         <div className="mashroom-line"></div>
         <div className="mashroom-label">{title}</div>
@@ -302,7 +302,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 
 const BottomToolbar: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarCollapsed }) => {
   return (
-    <div className={`bottom-toolbar ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className={cn('bottom-toolbar', sidebarCollapsed && 'sidebar-collapsed')}>
       <div className="toolbar-buttons">
         <Button
           variant="outline"
@@ -363,7 +363,7 @@ export const VibeFlow: React.FC = () => {
       <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       <AppBar sidebarCollapsed={sidebarCollapsed} />
       
-      <div className={`main-canvas ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <div className={cn('main-canvas', sidebarCollapsed && 'sidebar-collapsed')}>
         <div className="dots-background"></div>
         <ConnectionLines />
         
