@@ -1,11 +1,17 @@
 /* VibeFlow Workflow Runner Styles */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
+    Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 .vibeflow-container {
   width: 100vw;
   height: 100vh;
   background: #fff;
   position: relative;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   overflow: hidden;
 }
 
@@ -17,13 +23,15 @@
   width: 194px;
   height: 100vh;
   background: #fff;
-  box-shadow: 0px 1px 4px 0px rgba(12, 12, 13, 0.1), 0px 1px 4px 0px rgba(12, 12, 13, 0.05);
+  box-shadow: 0px 1px 4px 0px rgba(12, 12, 13, 0.1),
+    0px 1px 4px 0px rgba(12, 12, 13, 0.05);
   display: flex;
   flex-direction: column;
   padding: 0 16px 16px 16px;
   gap: 32px;
   transition: width 0.3s ease;
   overflow: hidden;
+  z-index: 1000;
 }
 
 .menu-bar.collapsed {
@@ -47,7 +55,6 @@
 
 .logo-text {
   color: #000;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 22px;
   font-weight: 700;
   line-height: 28px;
@@ -73,7 +80,6 @@
 
 .menu-item {
   color: #000;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -102,7 +108,6 @@
 
 .flows-header span {
   color: #000;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -117,13 +122,12 @@
   justify-content: center;
   align-items: center;
   border-radius: 110px;
-  background: #79747E;
+  background: #79747e;
 }
 
 .badge span {
   color: #fff;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 12.1px;
   font-weight: 500;
   line-height: 17.6px;
@@ -136,8 +140,7 @@
   justify-content: center;
   align-items: center;
   gap: 10px;
-  color: #8E8E93;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  color: #8e8e93;
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -211,14 +214,14 @@
   justify-content: flex-end;
   align-items: center;
   border-radius: 100px;
-  background: #34C759;
+  background: #34c759;
   cursor: pointer;
   transition: background-color 0.2s;
   position: relative;
 }
 
 .toggle-switch.disabled {
-  background: #E5E5EA;
+  background: #e5e5ea;
   justify-content: flex-start;
 }
 
@@ -233,14 +236,11 @@
 
 .flow-title {
   color: #000;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 22px;
   font-weight: 400;
   line-height: 28px;
   letter-spacing: -0.26px;
 }
-
-
 
 .user-avatar {
   display: flex;
@@ -275,13 +275,6 @@
   background-image: radial-gradient(circle, #d9d9d9 1px, transparent 1px);
   background-size: 20px 20px;
   opacity: 0.5;
-}
-
-.connection-svg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
 }
 
 /* Nodes */
@@ -350,7 +343,6 @@
 .node-title {
   color: #000;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 15px;
   font-weight: 400;
   line-height: 20px;
@@ -416,9 +408,8 @@
   justify-content: center;
   align-items: center;
   background: rgba(255, 255, 255, 0.5);
-  color: #8C8C8C;
+  color: #8c8c8c;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
@@ -434,7 +425,6 @@
   background: rgba(255, 255, 255, 0.5);
   color: #000;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
@@ -513,7 +503,6 @@
   flex-shrink: 0;
   color: #000;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
@@ -541,8 +530,7 @@
 }
 
 .link-label span {
-  color: #8C8C8C;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  color: #8c8c8c;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
@@ -583,7 +571,6 @@
 
 .ai-features {
   color: #666;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
@@ -633,7 +620,6 @@
   font-size: 17px;
 }
 
-
 /* Bottom Toolbar */
 .bottom-toolbar {
   position: absolute;
@@ -660,7 +646,6 @@
   height: 100%;
 }
 
-
 .hotkeys {
   display: inline-flex;
   align-items: center;
@@ -673,9 +658,8 @@
 }
 
 .hotkeys span {
-  color: #8C8C8C;
+  color: #8c8c8c;
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
@@ -687,7 +671,7 @@
   .ai-assistant-panel {
     display: none;
   }
-  
+
   .main-canvas {
     width: calc(100% - 194px);
   }
