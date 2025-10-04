@@ -13,6 +13,7 @@ import {
 } from "react-icons/hi2";
 import { NavLink, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import ToolbarButton from "../../components/app/ToolbarButton";
 import BottomToolbar from "./components/BottomToolbar";
@@ -168,24 +169,6 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   );
 };
 
-interface ToggleSwitchProps {
-  enabled: boolean;
-  onChange: (enabled: boolean) => void;
-}
-
-const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ enabled, onChange }) => {
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: doesn't matter here
-    // biome-ignore lint/a11y/useKeyWithClickEvents: doesn't matter here
-    <div
-      className={cn("toggle-switch", enabled ? "enabled" : "disabled")}
-      onClick={() => onChange(!enabled)}
-    >
-      <div className="toggle-knob"></div>
-    </div>
-  );
-};
-
 interface AppBarProps {
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
@@ -219,7 +202,7 @@ const AppBar: React.FC<AppBarProps> = ({
             </div>
           </>
         )}
-        <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
+        <Toggle checked={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">{currentFlow}</h1>
       </div>
       <div className="right-section">

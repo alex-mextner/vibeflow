@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { HiOutlineCheck } from "react-icons/hi2";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Toggle } from "@/components/ui/toggle";
 import { useComputed, signal } from "@preact/signals-react";
 
 const flows = signal([
@@ -18,29 +18,13 @@ const flows = signal([
   { id: 10, name: "My flow 9" },
 ]);
 
-interface ToggleSwitchProps {
-  enabled: boolean;
-  onChange: (enabled: boolean) => void;
-}
-
-const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ enabled, onChange }) => {
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: doesn't matter here
-    // biome-ignore lint/a11y/useKeyWithClickEvents: doesn't matter here
-    <div
-      className={cn("toggle-switch", enabled ? "enabled" : "disabled")}
-      onClick={() => onChange(!enabled)}
-    >
-      <div className="toggle-knob"></div>
-    </div>
-  );
-};
-
 interface FlowEditorToolbarProps {
   position: "left" | "right";
 }
 
-export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position }) => {
+export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
+  position,
+}) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
   const { flowId } = useParams();
   const currentFlow = useComputed(() => {
@@ -51,7 +35,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position }
   if (position === "left") {
     return (
       <>
-        <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
+        <Toggle checked={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">{currentFlow}</h1>
       </>
     );
