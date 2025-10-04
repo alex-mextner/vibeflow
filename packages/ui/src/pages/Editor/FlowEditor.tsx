@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
+import { StickyNote } from "../../components/app/StickyNote";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
@@ -303,10 +304,11 @@ export const FlowEditor: React.FC = () => {
             const [x, y] = node.position;
             const isWebhook = node.type.includes("webhook");
             const isAI = node.name.toLowerCase().includes("ai");
+            const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
             console.log(
               `📍 Rendering node: "${node.name}" (${node.type}) at [${x}, ${y}]`,
-              { isWebhook, isAI }
+              { isWebhook, isAI, isStickyNote }
             );
 
             return (
@@ -318,7 +320,12 @@ export const FlowEditor: React.FC = () => {
                   top: `${y}px`,
                 }}
               >
-                {isAI ? (
+                {isStickyNote ? (
+                  <StickyNote
+                    content={node.parameters?.content}
+                    color={node.parameters?.color}
+                  />
+                ) : isAI ? (
                   <AIAgentNode label={node.name} />
                 ) : (
                   <BasicNode
