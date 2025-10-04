@@ -11,6 +11,7 @@ import {
 } from "react-icons/hi2";
 import { cn } from "@/lib/utils";
 import ToolbarButton from "../../components/app/ToolbarButton";
+import { Button } from "@/components/ui/button";
 import BottomToolbar from "./components/BottomToolbar";
 import "./VibeFlow.css";
 
@@ -116,10 +117,10 @@ const AppBar: React.FC<AppBarProps> = ({
         <h1 className="flow-title">Untitled flow</h1>
       </div>
       <div className="right-section">
-        <button className="commit-button-header">
+        <Button className="rounded-full">
           <HiOutlineCheck className="w-4 h-4" />
           <span>Commit</span>
-        </button>
+        </Button>
         <ToolbarButton>
           <HiOutlineClock className="w-5 h-5" />
         </ToolbarButton>
