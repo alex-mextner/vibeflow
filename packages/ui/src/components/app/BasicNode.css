@@ -1,0 +1,75 @@
+.basic-node {
+  display: flex;
+  width: 100px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 120px;
+}
+
+.node-square {
+  display: flex;
+  height: 100px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 26px;
+  align-self: stretch;
+  aspect-ratio: 1/1;
+  border: 10px solid rgba(0, 0, 0, 0.10);
+  background: #FFF;
+  position: relative;
+}
+
+.webhook-node {
+  padding: 30px 2px 30px 32px;
+  border-radius: 48px 16px 16px 48px;
+}
+
+.webhook-icon {
+  width: 40px;
+  height: 40px;
+  aspect-ratio: 1/1;
+  position: absolute;
+  left: 32px;
+  top: 30px;
+}
+
+.connection-port-right {
+  width: 12px;
+  height: 0px;
+  background: #666;
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.node-label {
+  display: flex;
+  height: 16px;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.50);
+  position: relative;
+}
+
+.node-label-text {
+  width: 100px;
+  align-self: stretch;
+  color: #000;
+  text-align: center;
+  font-feature-settings: 'liga' off, 'clig' off;
+  font-family: 'SF Pro', -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

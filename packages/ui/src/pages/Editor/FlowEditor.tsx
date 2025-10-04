@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useLayout } from "@/components/Layout";
-import { FlowEditorToolbar } from "./FlowEditorToolbar";
-import BottomToolbar from "./components/BottomToolbar";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getFlowById } from "@/store/flows";
+import { AIAgentNode } from "../../components/app/AIAgentNode";
+import { BasicNode } from "../../components/app/BasicNode";
+import BottomToolbar from "./components/BottomToolbar";
+import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
 type AIAssistantPanelProps = {};
 
@@ -90,12 +92,15 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 
 export const FlowEditor: React.FC = () => {
   const { flowId } = useParams<{ flowId: string }>();
-  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } =
+    useLayout();
 
   const flow = flowId ? getFlowById(flowId) : null;
 
   useEffect(() => {
-    setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={flow?.name} />);
+    setAppBarLeftContent(
+      <FlowEditorToolbar position="left" flowName={flow?.name} />
+    );
     setAppBarRightContent(<FlowEditorToolbar position="right" />);
     return () => {
       setAppBarLeftContent(null);
@@ -109,6 +114,39 @@ export const FlowEditor: React.FC = () => {
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}
       >
         <div className="dots-background"></div>
+
+        {/* Demo Nodes */}
+        <div
+          className="flow-container"
+          style={{ position: "absolute", top: "100px", left: "100px" }}
+        >
+          {/* BasicNode (Webhook) */}
+          <div className="node-wrapper webhook-wrapper">
+            <BasicNode variant="Webhook" label="Webhook 1" />
+          </div>
+
+          {/* Connection line */}
+          <div className="connection-line">
+            <svg
+              width="77"
+              height="3"
+              viewBox="0 0 77 3"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M0.00561523 1.05249L77.0056 0.999987"
+                stroke="#828282"
+                strokeWidth="2"
+              />
+            </svg>
+          </div>
+
+          {/* AIAgentNode */}
+          <div className="node-wrapper ai-agent-wrapper">
+            <AIAgentNode label="AI Agent" />
+          </div>
+        </div>
       </div>
 
       <AIAssistantPanel />

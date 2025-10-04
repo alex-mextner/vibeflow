@@ -1,0 +1,195 @@
+.ai-agent-node {
+  display: flex;
+  width: 200px;
+  height: 100px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.ai-node-container {
+  display: flex;
+  width: 200px;
+  height: 100px;
+  padding: 38px 24px;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  border-radius: 24px;
+  border: 10px solid rgba(0, 0, 0, 0.10);
+  background: #FFF;
+  position: relative;
+}
+
+.ai-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1/1;
+  position: relative;
+}
+
+.ai-agent-label {
+  color: #000;
+  text-align: center;
+  font-feature-settings: 'liga' off, 'clig' off;
+  font-family: 'SF Pro', -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: -0.23px;
+  position: relative;
+}
+
+/* Connection ports */
+.connection-port-left {
+  width: 4px;
+  height: 12px;
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #666;
+}
+
+.connection-port-right-transparent {
+  width: 4px;
+  height: 12px;
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.5;
+  background: #666;
+}
+
+/* Top ports */
+.connection-port-top-left {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  left: 44px;
+  top: -2px;
+  background: #666;
+}
+
+.connection-port-top-center {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  left: 94px;
+  top: -2px;
+  background: #666;
+}
+
+.connection-port-top-right {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  right: 44px;
+  top: -2px;
+  background: #666;
+}
+
+/* Bottom ports */
+.connection-port-bottom-left {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  left: 34px;
+  bottom: -2px;
+  background: #666;
+}
+
+.connection-port-bottom-center {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  left: 94px;
+  bottom: -2px;
+  background: #666;
+}
+
+.connection-port-bottom-right {
+  width: 12px;
+  height: 4px;
+  position: absolute;
+  right: 34px;
+  bottom: -2px;
+  background: #666;
+}
+
+/* Port labels */
+.port-label {
+  color: #8C8C8C;
+  text-align: center;
+  font-feature-settings: 'liga' off, 'clig' off;
+  font-family: 'SF Pro', -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+}
+
+/* Top labels */
+.label-top-left {
+  display: flex;
+  padding: 0 2px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 21px;
+  top: -24px;
+  background: rgba(255, 255, 255, 0.50);
+}
+
+.label-top-right {
+  display: flex;
+  padding: 0 2px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  right: 21px;
+  top: -24px;
+  background: rgba(255, 255, 255, 0.50);
+}
+
+/* Bottom labels */
+.label-bottom-left {
+  display: flex;
+  padding: 0 2px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 21px;
+  bottom: -24px;
+  background: rgba(255, 255, 255, 0.50);
+}
+
+.label-bottom-center {
+  display: flex;
+  padding: 0 2px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 79px;
+  bottom: -24px;
+  background: rgba(255, 255, 255, 0.50);
+}
+
+.label-bottom-right {
+  display: flex;
+  padding: 0 2px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  right: 22px;
+  bottom: -24px;
+  background: rgba(255, 255, 255, 0.50);
+}
