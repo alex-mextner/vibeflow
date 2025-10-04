@@ -1,5 +1,5 @@
 {
-	"name": "ProofPRO Bot - Mike`s Pipeline",
+	"name": "ProofPRO Bot",
 	"nodes": [
 		{
 			"parameters": {
@@ -8,7 +8,10 @@
 			"name": "Status 02",
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 2,
-			"position": [240, -960],
+			"position": [
+				240,
+				-960
+			],
 			"id": "status-01-1"
 		},
 		{
@@ -21,7 +24,10 @@
 			"name": "Load Prompt 02",
 			"type": "n8n-nodes-base.httpRequest",
 			"typeVersion": 3,
-			"position": [720, -960],
+			"position": [
+				720,
+				-960
+			],
 			"id": "load-prompt-01-1"
 		}
 	],

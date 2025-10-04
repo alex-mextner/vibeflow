@@ -98,6 +98,43 @@ export const FlowEditor: React.FC = () => {
 
   const { data: workflow } = useFlow(flowId || "");
 
+  // Pan/zoom state
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  // Center canvas on nodes when workflow loads
+  useEffect(() => {
+    if (workflow?.nodes && workflow.nodes.length > 0) {
+      const positions = workflow.nodes.map((node) => ({
+        x: node.position[0],
+        y: node.position[1],
+      }));
+
+      const minX = Math.min(...positions.map((p) => p.x));
+      const maxX = Math.max(...positions.map((p) => p.x));
+      const minY = Math.min(...positions.map((p) => p.y));
+      const maxY = Math.max(...positions.map((p) => p.y));
+
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+
+      // Center in viewport (accounting for 200px node width)
+      const viewportCenterX = window.innerWidth / 2;
+      const viewportCenterY = window.innerHeight / 2;
+
+      setPan({
+        x: viewportCenterX - centerX - 100,
+        y: viewportCenterY - centerY - 100,
+      });
+
+      console.log(
+        `🎯 Centering canvas on nodes: bounds [${minX}, ${minY}] to [${maxX}, ${maxY}], center at [${centerX}, ${centerY}]`
+      );
+    }
+  }, [workflow?.nodes]);
+
   useEffect(() => {
     setAppBarLeftContent(
       <FlowEditorToolbar position="left" flowName={workflow?.name} />
@@ -109,42 +146,176 @@ export const FlowEditor: React.FC = () => {
     };
   }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name]);
 
+  // Mouse handlers for panning
+  const handleMouseDown = (e: React.MouseEvent) => {
+    // Allow panning with space+drag or middle mouse button or just left click on background
+    const isSpacePressed = (e as any).nativeEvent?.spaceKey;
+    const isMiddleButton = e.button === 1;
+    const isLeftClick = e.button === 0;
+
+    if (isLeftClick || isMiddleButton || isSpacePressed) {
+      e.preventDefault();
+      setIsDragging(true);
+      setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDragging) {
+      setPan({
+        x: e.clientX - dragStart.x,
+        y: e.clientY - dragStart.y,
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    // Mouse position in canvas coordinates (before zoom)
+    const canvasX = (mouseX - pan.x) / zoom;
+    const canvasY = (mouseY - pan.y) / zoom;
+
+    const delta = e.deltaY > 0 ? 0.97 : 1.03;
+    const newZoom = Math.min(Math.max(zoom * delta, 0.1), 3);
+
+    // Adjust pan to keep mouse position fixed
+    const newPan = {
+      x: mouseX - canvasX * newZoom,
+      y: mouseY - canvasY * newZoom,
+    };
+
+    setZoom(newZoom);
+    setPan(newPan);
+  };
+
+  // Render connections from workflow config
+  const renderConnections = () => {
+    if (!workflow?.connections || !workflow?.nodes) return null;
+
+    const nodePositions = new Map(
+      workflow.nodes.map((node) => [
+        node.name,
+        { x: node.position[0], y: node.position[1] },
+      ])
+    );
+
+    const lines: JSX.Element[] = [];
+
+    console.log('🔗 Rendering connections from config:', workflow.connections);
+
+    Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
+      const fromPos = nodePositions.get(fromNodeName);
+      if (!fromPos) {
+        console.warn(`⚠️ Source node "${fromNodeName}" not found in positions`);
+        return;
+      }
+
+      conns.main?.forEach((outputGroup, outputIndex) => {
+        outputGroup.forEach((conn, connIndex) => {
+          const toPos = nodePositions.get(conn.node);
+          if (!toPos) {
+            console.warn(`⚠️ Target node "${conn.node}" not found in positions`);
+            return;
+          }
+
+          console.log(
+            `🔗 Connection: "${fromNodeName}" [${fromPos.x}, ${fromPos.y}] → "${conn.node}" [${toPos.x}, ${toPos.y}] (output: ${outputIndex}, input: ${conn.index})`
+          );
+
+          // Approximate node width/height for connection points
+          const nodeWidth = 100;
+          const nodeHeight = 100;
+
+          lines.push(
+            <ConnectionLine
+              key={`${fromNodeName}-${conn.node}-${outputIndex}-${connIndex}`}
+              x1={fromPos.x + nodeWidth}
+              y1={fromPos.y + nodeHeight / 2}
+              x2={toPos.x}
+              y2={toPos.y + nodeHeight / 2}
+            />
+          );
+        });
+      });
+    });
+
+    console.log(`✅ Rendered ${lines.length} connection lines`);
+
+    return lines;
+  };
+
   return (
     <>
       <div
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        onWheel={handleWheel}
+        style={{
+          cursor: isDragging ? "grabbing" : "grab",
+          overflow: "hidden",
+          position: "relative",
+        }}
       >
         <div className="dots-background"></div>
 
-        {/* Demo Nodes */}
         <div
           className="flow-container"
-          style={{ position: "relative", width: "100%", height: "400px" }}
+          style={{
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: "0 0",
+            transition: isDragging ? "none" : undefined,
+            pointerEvents: isDragging ? "none" : "auto",
+          }}
         >
-          {/* BasicNode (Webhook) */}
-          <div
-            style={{
-              position: "absolute",
-              left: "200px",
-              top: "150px",
-            }}
-          >
-            <BasicNode variant="Webhook" label="Webhook 1" />
-          </div>
+          {/* Render nodes from workflow config */}
+          {workflow?.nodes.map((node) => {
+            const [x, y] = node.position;
+            const isWebhook = node.type.includes("webhook");
+            const isAI = node.name.toLowerCase().includes("ai");
 
-          {/* Connection line from BasicNode right port to AIAgentNode left port */}
-          <ConnectionLine x1={200 + 100} y1={150 + 50} x2={400} y2={150 + 50} />
+            console.log(
+              `📍 Rendering node: "${node.name}" (${node.type}) at [${x}, ${y}]`,
+              { isWebhook, isAI }
+            );
 
-          {/* AIAgentNode */}
-          <div
-            style={{
-              position: "absolute",
-              left: "400px",
-              top: "150px",
-            }}
-          >
-            <AIAgentNode label="AI Agent" />
-          </div>
+            return (
+              <div
+                key={node.id}
+                style={{
+                  position: "absolute",
+                  left: `${x}px`,
+                  top: `${y}px`,
+                }}
+              >
+                {isAI ? (
+                  <AIAgentNode label={node.name} />
+                ) : (
+                  <BasicNode
+                    variant={isWebhook ? "Webhook" : "Default"}
+                    label={node.name}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          {/* Render connections */}
+          {renderConnections()}
         </div>
       </div>
 
