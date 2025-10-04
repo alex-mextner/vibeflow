@@ -81,7 +81,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
                 onFocus={() => setIsExpanded(true)}
                 onBlur={() => setIsExpanded(false)}
                 className="search-input-field"
-                placeholder=""
+                placeholder="Ask AI anything..."
               />
             </div>
             <div className="sf-symbol mic-icon">􀊱</div>
