@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { FlowEditor } from "./pages/Editor/FlowEditor";
+import { FlowsPage } from "./pages/FlowsPage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
 
@@ -11,7 +12,7 @@ export function App() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<div>Dashboard Page</div>} />
         <Route path="flows">
-          <Route index element={<div>Flows List</div>} />
+          <Route index element={<FlowsPage />} />
           <Route path="new" element={<div>New Flow</div>} />
           <Route path="inactive" element={<div>Inactive Flows</div>} />
           <Route path="archived" element={<div>Archived Flows</div>} />
