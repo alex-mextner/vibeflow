@@ -38,3 +38,12 @@
   margin: 4px 0;
   line-height: 1.5;
 }
+
+.sticky-note-content a {
+  color: #0088ff;
+  text-decoration: none;
+}
+
+.sticky-note-content a:hover {
+  text-decoration: underline;
+}

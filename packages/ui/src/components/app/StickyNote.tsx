@@ -1,4 +1,5 @@
 import React from 'react';
+import Markdown from 'react-markdown';
 import './StickyNote.css';
 
 interface StickyNoteProps {
@@ -29,16 +30,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
       style={{ backgroundColor: bgColor }}
     >
       <div className="sticky-note-content">
-        {content.split('\n').map((line, i) => {
-          if (line.startsWith('##')) {
-            return <h2 key={i}>{line.replace('##', '').trim()}</h2>;
-          } else if (line.startsWith('###')) {
-            return <h3 key={i}>{line.replace('###', '').trim()}</h3>;
-          } else if (line.trim()) {
-            return <p key={i}>{line}</p>;
-          }
-          return null;
-        })}
+        <Markdown>{content}</Markdown>
       </div>
     </div>
   );
