@@ -764,6 +764,8 @@
 }
 
 .sf-symbol {
+  font-family: "SF Pro", -apple-system, BlinkMacSystemFont, system-ui,
+    sans-serif;
   font-weight: 400;
   font-size: 17px;
   color: #000;
