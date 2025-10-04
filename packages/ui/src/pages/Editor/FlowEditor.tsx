@@ -324,6 +324,8 @@ export const FlowEditor: React.FC = () => {
                   <StickyNote
                     content={node.parameters?.content}
                     color={node.parameters?.color}
+                    width={node.parameters?.width}
+                    height={node.parameters?.height}
                   />
                 ) : isAI ? (
                   <AIAgentNode label={node.name} />
