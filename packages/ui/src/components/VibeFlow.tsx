@@ -2,30 +2,40 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import {
-  Clock,
-  Webhook,
-  Sparkles,
-  MessageSquare,
-  Search,
-  Save,
-  RotateCcw,
-  Settings,
-  User,
-  FileText,
-  Zap,
-  Plus
-} from 'lucide-react';
+  HiOutlineDocumentDuplicate,
+  HiOutlineArrowPath,
+  HiOutlineCog6Tooth,
+  HiOutlineUser,
+  HiOutlineLink,
+  HiOutlineClock,
+  HiOutlineChatBubbleLeftRight,
+  HiOutlineStar,
+  HiOutlineMagnifyingGlass,
+  HiOutlinePlus,
+  HiOutlineDocument,
+  HiOutlineBolt,
+  HiOutlineClipboard,
+  HiOutlineWrench,
+  HiOutlineMicrophone,
+  HiOutlineBars3
+} from 'react-icons/hi2';
 import './VibeFlow.css';
 
-interface MenuBarProps {}
+interface MenuBarProps {
+  collapsed: boolean;
+  onToggle: () => void;
+}
 
-const MenuBar: React.FC<MenuBarProps> = () => {
+const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   return (
-    <div className="menu-bar">
+    <div className={`menu-bar ${collapsed ? 'collapsed' : ''}`}>
       <div className="logo-section">
         <div className="logo-text">VibeFlow</div>
-        <div className="logo-symbol">🔗</div>
+        <div className="logo-symbol" onClick={onToggle} style={{ cursor: 'pointer' }}>
+          <HiOutlineBars3 className="w-6 h-6" />
+        </div>
       </div>
       <div className="app-menu">
         <div className="menu-item">Dashboard</div>
@@ -73,30 +83,42 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ enabled, onChange }) => {
   );
 };
 
-interface AppBarProps {}
+interface AppBarProps {
+  sidebarCollapsed: boolean;
+}
 
-const AppBar: React.FC<AppBarProps> = () => {
+const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed }) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
 
   return (
-    <div className="app-bar">
+    <div className={`app-bar ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <div className="left-section">
         <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">Untitled flow</h1>
       </div>
       <div className="right-section">
-        <Button className="commit-button">
-          <Save className="w-4 h-4" />
+        <Button className={cn(
+          "rounded-full bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 gap-2"
+        )}>
+          <HiOutlineDocumentDuplicate className="w-4 h-4" />
           Commit
         </Button>
-        <Button variant="outline" size="icon" className="icon-button">
-          <RotateCcw className="w-6 h-6" />
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineArrowPath className="w-6 h-6" />
         </Button>
-        <Button variant="outline" size="icon" className="icon-button">
-          <Settings className="w-6 h-6" />
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineCog6Tooth className="w-6 h-6" />
         </Button>
         <div className="user-avatar">
-          <User className="w-6 h-6" />
+          <HiOutlineUser className="w-6 h-6" />
         </div>
       </div>
     </div>
@@ -164,11 +186,11 @@ const BasicNode: React.FC<BasicNodeProps> = ({ variant, title }) => {
   const getIcon = () => {
     switch (variant) {
       case 'webhook':
-        return <Webhook className="w-10 h-10" />;
+        return <HiOutlineLink className="w-10 h-10" />;
       case 'timer':
-        return <Clock className="w-10 h-10" />;
+        return <HiOutlineClock className="w-10 h-10" />;
       case 'message':
-        return <MessageSquare className="w-10 h-10" />;
+        return <HiOutlineChatBubbleLeftRight className="w-10 h-10" />;
       default:
         return <div className="w-10 h-10" />;
     }
@@ -184,10 +206,10 @@ const BasicNode: React.FC<BasicNodeProps> = ({ variant, title }) => {
 const AIAgentNode: React.FC = () => {
   return (
     <div className="ai-agent-node">
-      <NodeSquare 
-        variant="ai-agent" 
-        title="AI Agent" 
-        icon={<Sparkles className="w-8 h-8" />}
+      <NodeSquare
+        variant="ai-agent"
+        title="AI Agent"
+        icon={<HiOutlineStar className="w-8 h-8" />}
       />
     </div>
   );
@@ -245,56 +267,77 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
     <div className="ai-assistant-panel">
       <div className="ai-window">
         <div className="ai-icon">
-          <Sparkles className="w-20 h-20" />
-        </div>
+        <HiOutlineStar className="w-20 h-20" />
+      </div>
         <div className="ai-features">
-          <p>Add / Remove Nodes...</p>
-          <p>Edit Node Params...</p>
-          <p>Ask about Flow...</p>
-          <p>Find anything across any Flows...</p>
-          <p>Tidy up keeping your style...</p>
-          <p>Scaffold entire flow!..</p>
-          <p>Browse data, templates and more...</p>
+          <p>Add / Remove Nodes</p>
+          <p>Edit Node Params</p>
+          <p>Ask about Flow</p>
+          <p>Find anything across Flows</p>
+          <p>Tidy up keeping your style</p>
           <p>And just talk =)</p>
         </div>
       </div>
       <div className="ai-toolbar">
         <div className="search-field">
-          <Search className="w-4 h-4 text-gray-500" />
+          <HiOutlineMagnifyingGlass className="w-4 h-4 text-gray-500" />
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Create"
             className="search-input border-0 bg-transparent text-black placeholder:text-gray-500"
           />
-          <span className="voice-button text-gray-500">🎤</span>
+          <HiOutlineMicrophone className="w-4 h-4 text-gray-500" />
         </div>
-        <Button size="icon" className="create-button">
-          <Plus className="w-4 h-4" />
+        <Button
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-blue-500 hover:bg-blue-600 text-white")}
+        >
+          <HiOutlinePlus className="w-4 h-4" />
         </Button>
       </div>
     </div>
   );
 };
 
-const BottomToolbar: React.FC = () => {
+const BottomToolbar: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarCollapsed }) => {
   return (
-    <div className="bottom-toolbar">
+    <div className={`bottom-toolbar ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <div className="toolbar-buttons">
-        <Button variant="outline" size="icon" className="toolbar-btn">
-          <FileText className="w-4 h-4" />
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineDocument className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon" className="toolbar-btn">
-          <span>📋</span>
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineClipboard className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon" className="toolbar-btn">
-          <span>🏗️</span>
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineWrench className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon" className="toolbar-btn">
-          <Zap className="w-4 h-4" />
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineBolt className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="icon" className="toolbar-btn">
-          <span>🔧</span>
+        <Button
+          variant="outline"
+          size="icon"
+          className={cn("rounded-full w-12 h-12 bg-gray-100/80 hover:bg-gray-200/80 border-gray-200")}
+        >
+          <HiOutlineWrench className="w-4 h-4" />
         </Button>
       </div>
       <div className="hotkeys">
@@ -309,12 +352,18 @@ const BottomToolbar: React.FC = () => {
 };
 
 export const VibeFlow: React.FC = () => {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed(!sidebarCollapsed);
+  };
+
   return (
     <div className="vibeflow-container">
-      <MenuBar />
-      <AppBar />
+      <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+      <AppBar sidebarCollapsed={sidebarCollapsed} />
       
-      <div className="main-canvas">
+      <div className={`main-canvas ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="dots-background"></div>
         <ConnectionLines />
         
@@ -349,7 +398,7 @@ export const VibeFlow: React.FC = () => {
         </div>
         
         <div className="mashroom-container" style={{ left: '407px', top: '326px' }}>
-          <Mashroom variant="tool" title="OpenRouter" icon={<span>🔧</span>} />
+          <Mashroom variant="tool" title="OpenRouter" icon={<HiOutlineWrench />} />
         </div>
 
         <div className="mashroom-container" style={{ left: '467px', top: '326px' }}>
@@ -357,7 +406,7 @@ export const VibeFlow: React.FC = () => {
         </div>
 
         <div className="mashroom-container" style={{ left: '527px', top: '326px' }}>
-          <Mashroom variant="tool" title="WebSearch" icon={<span>🔍</span>} />
+          <Mashroom variant="tool" title="WebSearch" icon={<HiOutlineMagnifyingGlass />} />
         </div>
 
         <div className="mashroom-container" style={{ left: '527px', top: '390px' }}>
@@ -375,7 +424,7 @@ export const VibeFlow: React.FC = () => {
       </div>
       
       <AIAssistantPanel />
-      <BottomToolbar />
+      <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
     </div>
   );
 };
