@@ -52,16 +52,24 @@ const server = Bun.serve({
     // POST /validate - validate workflow
     if (url.pathname === "/validate" && method === "POST") {
       const text = await req.text();
+      let workflow;
+
       if (!text) {
-        return Response.json(
-          {
-            valid: false,
-            errors: [{ field: "body", message: "Request body is empty" }],
-          },
-          { status: 400 }
-        );
+        // If body is empty, validate current config from file
+        workflow = manager.getWorkflow();
+        if (!workflow) {
+          return Response.json(
+            {
+              valid: false,
+              errors: [{ field: "workflow", message: "No workflow loaded" }],
+            },
+            { status: 400 }
+          );
+        }
+      } else {
+        workflow = JSON.parse(text);
       }
-      const workflow = JSON.parse(text);
+
       const result = manager.validate(workflow);
       return Response.json(result);
     }

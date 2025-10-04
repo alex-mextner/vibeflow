@@ -65,17 +65,6 @@
 					}
 				]
 			]
-		},
-		"Load Prompt 02": {
-			"main": [
-				[
-					{
-						"node": "AI Agent02",
-						"type": "main",
-						"index": 0
-					}
-				]
-			]
 		}
 	},
 	"active": true,
