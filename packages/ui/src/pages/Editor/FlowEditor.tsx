@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useLayout } from "@/components/Layout";
+import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import BottomToolbar from "./components/BottomToolbar";
 
 type AIAssistantPanelProps = {};
@@ -86,7 +87,16 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 };
 
 export const FlowEditor: React.FC = () => {
-  const { sidebarCollapsed } = useLayout();
+  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+
+  useEffect(() => {
+    setAppBarLeftContent(<FlowEditorToolbar position="left" />);
+    setAppBarRightContent(<FlowEditorToolbar position="right" />);
+    return () => {
+      setAppBarLeftContent(null);
+      setAppBarRightContent(null);
+    };
+  }, [setAppBarLeftContent, setAppBarRightContent]);
 
   return (
     <>
