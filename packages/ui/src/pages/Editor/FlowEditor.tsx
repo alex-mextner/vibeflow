@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { getFlowById } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
+import { ConnectionLine } from "../../components/app/ConnectionLine";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
@@ -118,32 +119,30 @@ export const FlowEditor: React.FC = () => {
         {/* Demo Nodes */}
         <div
           className="flow-container"
-          style={{ position: "absolute", top: "100px", left: "100px" }}
+          style={{ position: "relative", width: "100%", height: "400px" }}
         >
           {/* BasicNode (Webhook) */}
-          <div className="node-wrapper webhook-wrapper">
+          <div
+            style={{
+              position: "absolute",
+              left: "200px",
+              top: "150px",
+            }}
+          >
             <BasicNode variant="Webhook" label="Webhook 1" />
           </div>
 
-          {/* Connection line */}
-          <div className="connection-line">
-            <svg
-              width="77"
-              height="3"
-              viewBox="0 0 77 3"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M0.00561523 1.05249L77.0056 0.999987"
-                stroke="#828282"
-                strokeWidth="2"
-              />
-            </svg>
-          </div>
+          {/* Connection line from BasicNode right port to AIAgentNode left port */}
+          <ConnectionLine x1={200 + 100} y1={150 + 50} x2={400} y2={150 + 50} />
 
           {/* AIAgentNode */}
-          <div className="node-wrapper ai-agent-wrapper">
+          <div
+            style={{
+              position: "absolute",
+              left: "400px",
+              top: "150px",
+            }}
+          >
             <AIAgentNode label="AI Agent" />
           </div>
         </div>
