@@ -19,6 +19,25 @@ const server = Bun.serve({
     const url = new URL(req.url);
     const method = req.method;
 
+    // CORS headers
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    };
+
+    const jsonResponse = (data: any, status = 200) => {
+      return new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    };
+
+    // Handle preflight
+    if (method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
+    }
+
     // Upgrade to WebSocket
     if (url.pathname === "/ws") {
       const upgraded = server.upgrade(req);
@@ -31,7 +50,7 @@ const server = Bun.serve({
     // GET /configs - list all workflows
     if (url.pathname === "/configs" && method === "GET") {
       const workflows = manager.list();
-      return Response.json(workflows);
+      return jsonResponse(workflows);
     }
 
     // GET /configs/:id - read specific workflow
@@ -39,8 +58,8 @@ const server = Bun.serve({
     if (configMatch && method === "GET") {
       const id = configMatch[1];
       const workflow = await manager.read(id);
-      if (!workflow) return new Response("Not found", { status: 404 });
-      return Response.json(workflow);
+      if (!workflow) return new Response("Not found", { status: 404, headers: corsHeaders });
+      return jsonResponse(workflow);
     }
 
     // PATCH /configs/:id - write workflow
@@ -48,7 +67,7 @@ const server = Bun.serve({
       const id = configMatch[1];
       const workflow = await req.json();
       await manager.write(id, workflow);
-      return Response.json({ success: true });
+      return jsonResponse({ success: true });
     }
 
     // POST /configs/:id/validate - validate specific workflow or provided data
@@ -69,7 +88,7 @@ const server = Bun.serve({
       }
 
       const result = manager.validate(workflow);
-      return Response.json(result);
+      return jsonResponse(result);
     }
 
     // POST /validate - validate workflow (deprecated, use /configs/:id/validate)
@@ -77,7 +96,7 @@ const server = Bun.serve({
       const text = await req.text();
 
       if (!text) {
-        return Response.json({
+        return jsonResponse({
           valid: false,
           errors: [{ field: "body", message: "Request body is required" }]
         });
@@ -85,7 +104,7 @@ const server = Bun.serve({
 
       const body = JSON.parse(text);
       const result = manager.validate(body);
-      return Response.json(result);
+      return jsonResponse(result);
     }
 
     // Node operations: /configs/:workflowId/nodes/:nodeId
@@ -95,19 +114,19 @@ const server = Bun.serve({
 
       if (method === "GET") {
         const node = manager.getNode(workflowId, nodeId);
-        if (!node) return new Response("Not found", { status: 404 });
-        return Response.json(node);
+        if (!node) return new Response("Not found", { status: 404, headers: corsHeaders });
+        return jsonResponse(node);
       }
 
       if (method === "PATCH") {
         const updates = await req.json();
         const node = await manager.updateNode(workflowId, nodeId, updates);
-        return Response.json(node);
+        return jsonResponse(node);
       }
 
       if (method === "DELETE") {
         await manager.deleteNode(workflowId, nodeId);
-        return Response.json({ success: true });
+        return jsonResponse({ success: true });
       }
     }
 
@@ -117,7 +136,7 @@ const server = Bun.serve({
       const workflowId = createNodeMatch[1];
       const nodeData = await req.json();
       const node = await manager.addNode(workflowId, nodeData);
-      return Response.json(node);
+      return jsonResponse(node);
     }
 
     // Edge operations: /configs/:workflowId/edges/:fromNode/:toNode
@@ -128,21 +147,21 @@ const server = Bun.serve({
       if (method === "POST") {
         const { outputIndex, inputIndex } = await req.json();
         await manager.addEdge(workflowId, fromNode, toNode, outputIndex, inputIndex);
-        return Response.json({ success: true });
+        return jsonResponse({ success: true });
       }
 
       if (method === "DELETE") {
         await manager.deleteEdge(workflowId, fromNode, toNode);
-        return Response.json({ success: true });
+        return jsonResponse({ success: true });
       }
 
       if (method === "GET") {
         const edges = manager.getEdges(workflowId, fromNode);
-        return Response.json(edges);
+        return jsonResponse(edges);
       }
     }
 
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404, headers: corsHeaders });
   },
 
   websocket: {
