@@ -93,13 +93,16 @@ const AppBar: React.FC<AppBarProps> = ({ sidebarCollapsed, onToggleSidebar }) =>
     <div className={cn("app-bar", sidebarCollapsed && "sidebar-collapsed")}>
       <div className="left-section">
         {sidebarCollapsed && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleSidebar}
-          >
-            <HiOutlineBars3 className="w-6 h-6" />
-          </Button>
+          <>
+            <div className="logo-text">VibeFlow</div>
+            <div
+              className="logo-symbol"
+              onClick={onToggleSidebar}
+              style={{ cursor: "pointer" }}
+            >
+              <HiOutlineBars3 className="w-6 h-6" />
+            </div>
+          </>
         )}
         <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
         <h1 className="flow-title">Untitled flow</h1>

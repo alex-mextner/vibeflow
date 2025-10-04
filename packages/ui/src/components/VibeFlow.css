@@ -191,7 +191,7 @@
 .app-bar.sidebar-collapsed {
   left: 0;
   width: 100%;
-  padding-left: 80px;
+  padding-left: 16px;
 }
 
 .left-section {
