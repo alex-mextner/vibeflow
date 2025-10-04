@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getFlowById } from "@/store/flows";
+import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
@@ -96,18 +96,18 @@ export const FlowEditor: React.FC = () => {
   const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } =
     useLayout();
 
-  const flow = flowId ? getFlowById(flowId) : null;
+  const { data: workflow } = useFlow(flowId || "");
 
   useEffect(() => {
     setAppBarLeftContent(
-      <FlowEditorToolbar position="left" flowName={flow?.name} />
+      <FlowEditorToolbar position="left" flowName={workflow?.name} />
     );
     setAppBarRightContent(<FlowEditorToolbar position="right" />);
     return () => {
       setAppBarLeftContent(null);
       setAppBarRightContent(null);
     };
-  }, [setAppBarLeftContent, setAppBarRightContent, flow?.name]);
+  }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name]);
 
   return (
     <>

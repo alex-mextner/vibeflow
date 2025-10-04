@@ -3,14 +3,17 @@ import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import {
-  activeFlows,
+  useFlows,
+  useUpdateFlow,
   type Flow,
-  inactiveFlows,
-  toggleFlowActive,
+  getActiveFlows,
+  getInactiveFlows,
 } from "@/store/flows";
 
 export function FlowsPage() {
   const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { data: flows = [], isLoading, error } = useFlows();
+  const updateFlow = useUpdateFlow();
 
   useEffect(() => {
     // Set app bar content
@@ -38,9 +41,25 @@ export function FlowsPage() {
     };
   }, [setAppBarLeftContent, setAppBarRightContent]);
 
-  const handleToggleActive = (id: string, checked: boolean) => {
-    toggleFlowActive(id, checked);
+  const handleToggleActive = async (id: string, checked: boolean) => {
+    const flow = flows.find(f => f.id === id);
+    if (!flow) return;
+
+    // TODO: need to update with full workflow data from server
+    // For now this won't work because we need the full N8nWorkflow object
+    // updateFlow.mutate({ id, workflow: { ...flow, active: checked } });
   };
+
+  if (isLoading) {
+    return <div className="p-4">Loading flows...</div>;
+  }
+
+  if (error) {
+    return <div className="p-4 text-red-500">Error loading flows: {error.message}</div>;
+  }
+
+  const activeFlowsList = getActiveFlows(flows);
+  const inactiveFlowsList = getInactiveFlows(flows);
 
   const renderFlowItem = (flow: Flow, isActive: boolean) => {
     const displayName = [
@@ -108,7 +127,7 @@ export function FlowsPage() {
             Active 􀆊
           </h2>
           <div className="flex flex-col items-start gap-4 w-full">
-            {activeFlows.value.map((flow) => renderFlowItem(flow, true))}
+            {activeFlowsList.map((flow) => renderFlowItem(flow, true))}
           </div>
         </div>
 
@@ -128,7 +147,7 @@ export function FlowsPage() {
             Inactive 􀆊
           </h2>
           <div className="flex flex-col items-start gap-4 w-full">
-            {inactiveFlows.value.map((flow) => renderFlowItem(flow, false))}
+            {inactiveFlowsList.map((flow) => renderFlowItem(flow, false))}
           </div>
         </div>
 

@@ -1,8 +1,7 @@
-import { For } from "@preact/signals-react/utils";
 import { HiEllipsisHorizontal, HiOutlineBars3, HiPlus } from "react-icons/hi2";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { flowsCount, lastFlows } from "@/store/flows";
+import { useFlows, getFlowsCount, getLastFlows } from "@/store/flows";
 
 interface MenuBarProps {
   collapsed: boolean;
@@ -10,6 +9,10 @@ interface MenuBarProps {
 }
 
 export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
+  const { data: flows = [] } = useFlows();
+  const flowsCount = getFlowsCount(flows);
+  const lastFlows = getLastFlows(flows);
+
   return (
     <div className={cn("menu-bar", collapsed && "collapsed")}>
       <div className="logo-section">
@@ -38,8 +41,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
               <span>{flowsCount}</span>
             </div>
           </NavLink>
-          <For each={lastFlows} fallback={<div>No flows found</div>}>
-            {(flow) => (
+          {lastFlows.length > 0 ? (
+            lastFlows.map((flow) => (
               <NavLink
                 key={flow.id}
                 to={`/flows/${flow.id}`}
@@ -49,8 +52,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
               >
                 {flow.name}
               </NavLink>
-            )}
-          </For>
+            ))
+          ) : (
+            <div className="submenu-item text-gray-500">No flows found</div>
+          )}
           <NavLink to="/flows/new" className="submenu-item">
             <HiPlus className="w-4 h-4 mr-[-4px]" /> New Flow
           </NavLink>
