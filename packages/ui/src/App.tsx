@@ -1,28 +1,33 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import { VibeFlow } from "./pages/Editor/VibeFlow";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Layout } from "./components/Layout";
+import { FlowEditor } from "./pages/Editor/FlowEditor";
 import "./index.css";
+import "./pages/Editor/VibeFlow.css";
 
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/dashboard" element={<VibeFlow />} />
-      <Route path="/flows" element={<VibeFlow />}>
-        <Route path="new" element={<VibeFlow />} />
-        <Route path="inactive" element={<VibeFlow />} />
-        <Route path="archived" element={<VibeFlow />} />
-        <Route path=":flowId" element={<VibeFlow />} />
+      <Route path="/" element={<Layout />}>
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<div>Dashboard Page</div>} />
+        <Route path="flows">
+          <Route index element={<div>Flows List</div>} />
+          <Route path="new" element={<div>New Flow</div>} />
+          <Route path="inactive" element={<div>Inactive Flows</div>} />
+          <Route path="archived" element={<div>Archived Flows</div>} />
+          <Route path=":flowId" element={<FlowEditor />} />
+        </Route>
+        <Route path="executions" element={<div>Executions Page</div>} />
+        <Route path="data-views" element={<div>Data Views Page</div>} />
+        <Route path="triggers" element={<div>Triggers Page</div>} />
+        <Route path="connections" element={<div>Connections Page</div>} />
+        <Route path="variables" element={<div>Variables Page</div>} />
+        <Route path="ai-agents" element={<div>AI Agents Page</div>} />
+        <Route path="secrets" element={<div>Secrets Page</div>} />
+        <Route path="node-store" element={<div>Node Store Page</div>} />
+        <Route path="templates" element={<div>Templates Page</div>} />
+        <Route path="settings" element={<div>Settings Page</div>} />
       </Route>
-      <Route path="/executions" element={<VibeFlow />} />
-      <Route path="/data-views" element={<VibeFlow />} />
-      <Route path="/triggers" element={<VibeFlow />} />
-      <Route path="/connections" element={<VibeFlow />} />
-      <Route path="/variables" element={<VibeFlow />} />
-      <Route path="/ai-agents" element={<VibeFlow />} />
-      <Route path="/secrets" element={<VibeFlow />} />
-      <Route path="/node-store" element={<VibeFlow />} />
-      <Route path="/templates" element={<VibeFlow />} />
-      <Route path="/settings" element={<VibeFlow />} />
     </Routes>
   );
 }

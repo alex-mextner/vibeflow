@@ -70,12 +70,12 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
           Dashboard
         </NavLink>
         <div className="flows-submenu">
-          <div className="flows-header">
+          <NavLink to="/flows" className="flows-header">
             <span>Flows</span>
             <div className="badge">
               <span>{flowsCount}</span>
             </div>
-          </div>
+          </NavLink>
           <For each={lastFlows} fallback={<div>No flows found</div>}>
             {(flow) => (
               <NavLink
