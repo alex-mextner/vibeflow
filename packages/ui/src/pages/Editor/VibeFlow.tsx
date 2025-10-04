@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  HiEllipsisHorizontal,
   HiOutlineBars3,
   HiOutlineChatBubbleLeftRight,
   HiOutlineCheck,
@@ -8,17 +9,35 @@ import {
   HiOutlineMagnifyingGlass,
   HiOutlineStar,
   HiOutlineUser,
+  HiPlus,
 } from "react-icons/hi2";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import ToolbarButton from "../../components/app/ToolbarButton";
-import { Button } from "@/components/ui/button";
 import BottomToolbar from "./components/BottomToolbar";
 import "./VibeFlow.css";
+import { signal, computed } from "@preact/signals-react";
+import { For } from "@preact/signals-react/utils";
 
 interface MenuBarProps {
   collapsed: boolean;
   onToggle: () => void;
 }
+
+const flows = signal([
+  { id: 2, name: "My flow 1" },
+  { id: 3, name: "My flow 2" },
+  { id: 4, name: "My flow 3" },
+  { id: 5, name: "My flow 4" },
+  { id: 6, name: "My flow 5" },
+  { id: 7, name: "My flow 6" },
+  { id: 8, name: "My flow 7" },
+  { id: 1, name: "Untitled flow", active: true },
+  { id: 9, name: "My flow 8" },
+  { id: 10, name: "My flow 9" },
+]);
+const flowsCount = computed(() => flows.value.length);
+const lastFlows = computed(() => flows.value.slice(-3));
 
 const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   return (
@@ -41,14 +60,28 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
           <div className="flows-header">
             <span>Flows</span>
             <div className="badge">
-              <span>32</span>
+              <span>{flowsCount}</span>
             </div>
           </div>
-          <div className="submenu-item active">Untitled flow</div>
-          <div className="submenu-item">My flow 1</div>
-          <div className="submenu-item">My flow 2</div>
-          <div className="submenu-item">Inactive...</div>
-          <div className="submenu-item">Archived...</div>
+          <For each={lastFlows} fallback={<div>No flows found</div>}>
+            {(flow) => (
+              <div
+                key={flow.id}
+                className={cn("submenu-item", flow.active && "active")}
+              >
+                {flow.name}
+              </div>
+            )}
+          </For>
+          <div className="submenu-item">
+            <HiPlus className="w-4 h-4 mr-[-4px]" /> New Flow
+          </div>
+          <div className="submenu-item">
+            <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Inactive
+          </div>
+          <div className="submenu-item">
+            <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Archived
+          </div>
         </div>
         <div className="menu-item">Executions</div>
         <div className="menu-item">Data views</div>
