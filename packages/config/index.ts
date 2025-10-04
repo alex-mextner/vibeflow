@@ -6,9 +6,6 @@ const PORT = parseInt(process.env.PORT || "3000");
 
 const manager = new ConfigManager(CONFIG_PATH);
 
-// Load config on start
-await manager.read();
-
 // WebSocket clients
 const clients = new Set<ServerWebSocket>();
 
@@ -38,7 +35,7 @@ const server = Bun.serve({
 
     // GET /config - read workflow
     if (url.pathname === "/config" && method === "GET") {
-      const workflow = manager.getWorkflow();
+      const workflow = await manager.read();
       return Response.json(workflow);
     }
 
@@ -56,16 +53,7 @@ const server = Bun.serve({
 
       if (!text) {
         // If body is empty, validate current config from file
-        workflow = manager.getWorkflow();
-        if (!workflow) {
-          return Response.json(
-            {
-              valid: false,
-              errors: [{ field: "workflow", message: "No workflow loaded" }],
-            },
-            { status: 400 }
-          );
-        }
+        workflow = await manager.read();
       } else {
         workflow = JSON.parse(text);
       }
@@ -80,18 +68,21 @@ const server = Bun.serve({
       const nodeId = nodeMatch[1];
 
       if (method === "GET") {
+        await manager.read();
         const node = manager.getNode(nodeId);
         if (!node) return new Response("Not found", { status: 404 });
         return Response.json(node);
       }
 
       if (method === "PATCH") {
+        await manager.read();
         const updates = await req.json();
         const node = await manager.updateNode(nodeId, updates);
         return Response.json(node);
       }
 
       if (method === "DELETE") {
+        await manager.read();
         await manager.deleteNode(nodeId);
         return Response.json({ success: true });
       }
@@ -99,6 +90,7 @@ const server = Bun.serve({
 
     // POST /nodes - create node
     if (url.pathname === "/nodes" && method === "POST") {
+      await manager.read();
       const nodeData = await req.json();
       const node = await manager.addNode(nodeData);
       return Response.json(node);
@@ -110,17 +102,20 @@ const server = Bun.serve({
       const [, fromNode, toNode] = edgeMatch;
 
       if (method === "POST") {
+        await manager.read();
         const { outputIndex, inputIndex } = await req.json();
         await manager.addEdge(fromNode, toNode, outputIndex, inputIndex);
         return Response.json({ success: true });
       }
 
       if (method === "DELETE") {
+        await manager.read();
         await manager.deleteEdge(fromNode, toNode);
         return Response.json({ success: true });
       }
 
       if (method === "GET") {
+        await manager.read();
         const edges = manager.getEdges(fromNode);
         return Response.json(edges);
       }
@@ -130,10 +125,10 @@ const server = Bun.serve({
   },
 
   websocket: {
-    open(ws) {
+    async open(ws) {
       clients.add(ws);
       // Send current config on connect
-      const workflow = manager.getWorkflow();
+      const workflow = await manager.read();
       ws.send(JSON.stringify({ type: "initial", data: workflow }));
     },
     message(ws, message) {
