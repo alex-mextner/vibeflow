@@ -145,6 +145,14 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helveti
 
 This implementation provides a solid foundation for building a production-ready workflow automation platform with modern web technologies and AI capabilities.
 
+## Development Server
+
+**IMPORTANT:** The dev server is always running in watch mode. NEVER attempt to start or restart the server yourself.
+
+- DO NOT run `npm run dev`, `bun run dev`, or any other dev server commands
+- The server automatically picks up file changes in watch mode
+- If there are issues with the server, ask the programmer to restart it manually
+
 ## Use Bun instead of Node.js
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
