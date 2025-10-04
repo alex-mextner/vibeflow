@@ -7,6 +7,7 @@ export class ConfigManager {
 	private configDir: string;
 	private watchers: Map<string, Set<() => void>> = new Map();
 	private fileWatchers: Map<string, any> = new Map();
+	private dirWatcher: any = null;
 
 	constructor(configDir: string) {
 		this.configDir = configDir;
@@ -25,6 +26,35 @@ export class ConfigManager {
 				console.error(`Failed to load ${file}:`, err);
 			}
 		}
+
+		// Watch directory for new files
+		this.watchDirectory();
+	}
+
+	private async watchDirectory(): Promise<void> {
+		if (this.dirWatcher) return;
+
+		const fs = await import('node:fs');
+		this.dirWatcher = fs.watch(this.configDir, async (eventType, filename) => {
+			if (!filename || !filename.endsWith('.json')) return;
+
+			const filePath = join(this.configDir, filename);
+
+			if (eventType === 'rename') {
+				// Check if file exists (added) or not (deleted)
+				try {
+					const workflow = await this.readFile(filePath);
+					this.workflows.set(workflow.id, workflow);
+					console.log(`📄 New workflow loaded: ${workflow.id}`);
+				} catch (err) {
+					// File was deleted, remove from map
+					const id = filename.replace('.json', '');
+					if (this.workflows.delete(id)) {
+						console.log(`🗑️  Workflow removed: ${id}`);
+					}
+				}
+			}
+		});
 	}
 
 	private async readFile(filePath: string): Promise<N8nWorkflow> {
