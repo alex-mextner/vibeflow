@@ -11,12 +11,13 @@ import {
   HiOutlineUser,
   HiPlus,
 } from "react-icons/hi2";
+import { NavLink, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import ToolbarButton from "../../components/app/ToolbarButton";
 import BottomToolbar from "./components/BottomToolbar";
 import "./VibeFlow.css";
-import { signal, computed } from "@preact/signals-react";
+import { computed, signal, useComputed } from "@preact/signals-react";
 import { For } from "@preact/signals-react/utils";
 
 interface MenuBarProps {
@@ -25,6 +26,7 @@ interface MenuBarProps {
 }
 
 const flows = signal([
+  { id: 1, name: "My First flow", updatedAt: "2024-10-04T12:00:00Z" },
   { id: 2, name: "My flow 1" },
   { id: 3, name: "My flow 2" },
   { id: 4, name: "My flow 3" },
@@ -32,12 +34,18 @@ const flows = signal([
   { id: 6, name: "My flow 5" },
   { id: 7, name: "My flow 6" },
   { id: 8, name: "My flow 7" },
-  { id: 1, name: "Untitled flow", active: true },
   { id: 9, name: "My flow 8" },
   { id: 10, name: "My flow 9" },
 ]);
+const lastUpdatedFlows = computed(() =>
+  [...flows.value].sort((a, b) => {
+    const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : -Infinity;
+    const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : -Infinity;
+    return dateA - dateB;
+  })
+);
 const flowsCount = computed(() => flows.value.length);
-const lastFlows = computed(() => flows.value.slice(-3));
+const lastFlows = computed(() => lastUpdatedFlows.value.slice(-3));
 
 const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   return (
@@ -55,7 +63,12 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
         </div>
       </div>
       <div className="app-menu">
-        <div className="menu-item">Dashboard</div>
+        <NavLink
+          to="/dashboard"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Dashboard
+        </NavLink>
         <div className="flows-submenu">
           <div className="flows-header">
             <span>Flows</span>
@@ -65,36 +78,91 @@ const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
           </div>
           <For each={lastFlows} fallback={<div>No flows found</div>}>
             {(flow) => (
-              <div
+              <NavLink
                 key={flow.id}
-                className={cn("submenu-item", flow.active && "active")}
+                to={`/flows/${flow.id}`}
+                className={({ isActive }) =>
+                  cn("submenu-item", isActive && "active")
+                }
               >
                 {flow.name}
-              </div>
+              </NavLink>
             )}
           </For>
-          <div className="submenu-item">
+          <NavLink to="/flows/new" className="submenu-item">
             <HiPlus className="w-4 h-4 mr-[-4px]" /> New Flow
-          </div>
-          <div className="submenu-item">
+          </NavLink>
+          <NavLink to="/flows/inactive" className="submenu-item">
             <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Inactive
-          </div>
-          <div className="submenu-item">
+          </NavLink>
+          <NavLink to="/flows/archived" className="submenu-item">
             <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Archived
-          </div>
+          </NavLink>
         </div>
-        <div className="menu-item">Executions</div>
-        <div className="menu-item">Data views</div>
-        <div className="menu-item">Triggers</div>
-        <div className="menu-item">Connections</div>
-        <div className="menu-item">Variables</div>
-        <div className="menu-item">AI Agents</div>
-        <div className="menu-item">Secrets</div>
+        <NavLink
+          to="/executions"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Executions
+        </NavLink>
+        <NavLink
+          to="/data-views"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Data views
+        </NavLink>
+        <NavLink
+          to="/triggers"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Triggers
+        </NavLink>
+        <NavLink
+          to="/connections"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Connections
+        </NavLink>
+        <NavLink
+          to="/variables"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Variables
+        </NavLink>
+        <NavLink
+          to="/ai-agents"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          AI Agents
+        </NavLink>
+        <NavLink
+          to="/secrets"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Secrets
+        </NavLink>
       </div>
       <div className="aux-menu">
-        <div className="menu-item">Node Store</div>
-        <div className="menu-item">Templates</div>
-        <div className="menu-item settings">Settings</div>
+        <NavLink
+          to="/node-store"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Node Store
+        </NavLink>
+        <NavLink
+          to="/templates"
+          className={({ isActive }) => cn("menu-item", isActive && "active")}
+        >
+          Templates
+        </NavLink>
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            cn("menu-item settings", isActive && "active")
+          }
+        >
+          Settings
+        </NavLink>
       </div>
     </div>
   );
@@ -128,6 +196,11 @@ const AppBar: React.FC<AppBarProps> = ({
   onToggleSidebar,
 }) => {
   const [flowEnabled, setFlowEnabled] = useState(true);
+  const { flowId } = useParams();
+  const currentFlow = useComputed(() => {
+    const flow = flows.value.find((f) => f.id.toString() === flowId);
+    return flow ? flow.name : "Untitled flow";
+  });
 
   return (
     <div className={cn("app-bar", sidebarCollapsed && "sidebar-collapsed")}>
@@ -147,7 +220,7 @@ const AppBar: React.FC<AppBarProps> = ({
           </>
         )}
         <ToggleSwitch enabled={flowEnabled} onChange={setFlowEnabled} />
-        <h1 className="flow-title">Untitled flow</h1>
+        <h1 className="flow-title">{currentFlow}</h1>
       </div>
       <div className="right-section">
         <Button className="rounded-full">
