@@ -4,9 +4,9 @@ import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import {
   activeFlows,
+  type Flow,
   inactiveFlows,
   toggleFlowActive,
-  type Flow,
 } from "@/store/flows";
 
 export function FlowsPage() {

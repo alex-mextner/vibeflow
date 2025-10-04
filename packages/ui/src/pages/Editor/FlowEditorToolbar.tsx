@@ -3,8 +3,9 @@ import { useParams } from "react-router-dom";
 import { HiOutlineCheck } from "react-icons/hi2";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
+import { InlineEdit } from "@/components/ui/inline-edit";
 import { useComputed } from "@preact/signals-react";
-import { flows, toggleFlowActive } from "@/store/flows";
+import { flows, toggleFlowActive, updateFlow } from "@/store/flows";
 
 interface FlowEditorToolbarProps {
   position: "left" | "right";
@@ -28,7 +29,12 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
           checked={currentFlow.value?.active ?? false}
           onChange={(checked) => flowId && toggleFlowActive(flowId, checked)}
         />
-        <h1 className="flow-title">{currentFlow.value?.name ?? flowName ?? "Untitled flow"}</h1>
+        <InlineEdit
+          value={currentFlow.value?.name ?? flowName ?? "Untitled flow"}
+          onChange={(newName) => flowId && updateFlow(flowId, { name: newName })}
+          className="flow-title"
+          placeholder="Untitled flow"
+        />
       </>
     );
   }
