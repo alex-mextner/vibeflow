@@ -298,7 +298,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
       <div className="ai-chat-toolbar">
         <div className="search-field-container">
           <div className="search-field-input">
-            <div className="search-icon">􀆿</div>
+            <div className="sf-symbol search-icon">􀆿</div>
             <div className="search-input-wrapper">
               <input
                 value={searchTerm}
@@ -307,11 +307,11 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
                 placeholder=""
               />
             </div>
-            <div className="mic-icon">􀊱</div>
+            <div className="sf-symbol mic-icon">􀊱</div>
           </div>
         </div>
         <button className="commit-button">
-          <div className="commit-symbol">􀅼</div>
+          <div className="sf-symbol commit-symbol">􀅼</div>
         </button>
       </div>
     </div>
