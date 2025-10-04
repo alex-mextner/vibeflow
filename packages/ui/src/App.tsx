@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { FlowEditor } from "./pages/Editor/FlowEditor";
 import { FlowsPage } from "./pages/FlowsPage";
+import { TriggersPage } from "./pages/TriggersPage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
 
@@ -20,7 +21,10 @@ export function App() {
         </Route>
         <Route path="executions" element={<div>Executions Page</div>} />
         <Route path="data-views" element={<div>Data Views Page</div>} />
-        <Route path="triggers" element={<div>Triggers Page</div>} />
+        <Route path="triggers">
+          <Route index element={<TriggersPage />} />
+          <Route path="new" element={<div>New Trigger</div>} />
+        </Route>
         <Route path="connections" element={<div>Connections Page</div>} />
         <Route path="variables" element={<div>Variables Page</div>} />
         <Route path="ai-agents" element={<div>AI Agents Page</div>} />
