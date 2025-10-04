@@ -268,7 +268,13 @@ export const FlowEditor: React.FC = () => {
           position: "relative",
         }}
       >
-        <div className="dots-background"></div>
+        <div
+          className="dots-background"
+          style={{
+            backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
+            backgroundPosition: `${pan.x % (20 * zoom)}px ${pan.y % (20 * zoom)}px`,
+          }}
+        ></div>
 
         <div
           className="flow-container"

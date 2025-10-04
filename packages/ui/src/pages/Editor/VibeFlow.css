@@ -299,9 +299,8 @@
 .dots-background {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, #d9d9d9 1px, transparent 1px);
+  background-image: radial-gradient(circle, #c3c2c2 1px, transparent 1px);
   background-size: 20px 20px;
-  opacity: 0.5;
 }
 
 /* Nodes */
