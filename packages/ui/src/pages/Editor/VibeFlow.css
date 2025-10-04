@@ -572,6 +572,7 @@
   height: 624px;
   flex-shrink: 0;
   z-index: 10;
+  pointer-events: none;
 }
 
 .ai-chat-popup {
@@ -589,6 +590,7 @@
   height: 520px;
   top: 0;
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ai-popup-window {
@@ -652,6 +654,7 @@
   top: 534px;
   width: 429px;
   height: 90px;
+  pointer-events: auto;
 }
 
 .search-field-container {
