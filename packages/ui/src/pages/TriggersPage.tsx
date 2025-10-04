@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
+import { BottomToolbar } from "./Editor/components/BottomToolbar";
 import {
   webhooks,
   triggerSections,
@@ -12,7 +13,7 @@ import {
 } from "@/store/triggers";
 
 export function TriggersPage() {
-  const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   useEffect(() => {
     setAppBarLeftContent(
@@ -116,6 +117,8 @@ export function TriggersPage() {
 
   return (
     <>
+      <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
+
       <div
         className="flex flex-col items-start gap-6"
         style={{
