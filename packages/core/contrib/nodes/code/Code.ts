@@ -95,6 +95,12 @@ export class Code extends Node {
 
       $workflow: context.getWorkflow(),
 
+      $execution: {
+        id: context.getExecutionId() || 'manual',
+        mode: context.getMode(),
+        resumeUrl: '',
+      },
+
       // Access data from other nodes: $('Node Name') - alternative syntax
       $: (nodeName: string) => {
         const nodeData = (context as any).getNodeOutputData?.(nodeName) || [];
@@ -141,6 +147,10 @@ export class Code extends Node {
 
         // Single item returned
         if (result && typeof result === 'object') {
+          // Check if result already has 'json' field (n8n format)
+          if ('json' in result) {
+            return [[result as INodeExecutionData]];
+          }
           return [[{ json: result }]];
         }
 

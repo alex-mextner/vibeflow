@@ -200,8 +200,54 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
   // Helpers
   helpers = {
     async httpRequest(options: any): Promise<any> {
-      // TODO: Implement HTTP request helper
-      throw new Error('httpRequest not implemented yet');
+      const { method = 'GET', url, body, json = false, headers = {} } = options;
+
+      const fetchOptions: RequestInit = {
+        method,
+        headers: {
+          ...headers,
+          ...(json && body ? { 'Content-Type': 'application/json' } : {}),
+        },
+      };
+
+      if (body) {
+        fetchOptions.body = json ? JSON.stringify(body) : body;
+      }
+
+      const response = await fetch(url, fetchOptions);
+      const responseData = json ? await response.json() : await response.text();
+
+      if (!response.ok) {
+        throw new Error(`HTTP request failed: ${response.status} ${response.statusText}`);
+      }
+
+      return responseData;
+    },
+    getCredentials: async (type: string): Promise<{ [key: string]: any }> => {
+      const credentialName = this.node.credentials?.[type]?.name;
+      if (!credentialName) {
+        throw new Error(`No credentials configured for type "${type}" on node "${this.node.name}"`);
+      }
+
+      // Convert camelCase to SCREAMING_SNAKE_CASE
+      // telegramApi -> TELEGRAM
+      const envPrefix = type
+        .replace(/Api$/, '')
+        .replace(/([a-z])([A-Z])/g, '$1_$2')
+        .toUpperCase();
+
+      // For telegram, return botToken
+      if (type === 'telegramApi') {
+        return {
+          botToken: process.env[`${envPrefix}_BOT_TOKEN`] || process.env.TELEGRAM_BOT_TOKEN || '',
+        };
+      }
+
+      // Generic fallback
+      return {
+        apiKey: process.env[`${envPrefix}_API_KEY`] || '',
+        url: process.env[`${envPrefix}_URL`] || '',
+      };
     },
   };
 }

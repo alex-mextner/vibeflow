@@ -12,7 +12,11 @@
       "Bash(cat:*)",
       "Bash(bunx tsc:*)",
       "Bash(tree:*)",
-      "Bash(curl -X POST http://localhost:7576/execute -H 'Content-Type: application/json' --data-binary @/Users/ultra/xp/vibeflow/packages/config/configs/big.json)"
+      "Bash(curl -X POST http://localhost:7576/execute -H 'Content-Type: application/json' --data-binary @/Users/ultra/xp/vibeflow/packages/config/configs/big.json)",
+      "Bash(lsof:*)",
+      "Bash(xargs kill:*)",
+      "Bash(bun:*)",
+      "Bash(curl -s -X POST http://localhost:7576/webhook/proofpro-db -H 'Content-Type: application/json' -d '{\"\"\"\"chat_id\"\"\"\": 5153477378, \"\"\"\"user_id\"\"\"\": 5153477378, \"\"\"\"text\"\"\"\": \"\"\"\"Привет! Тестирую workflow\"\"\"\"}')"
     ],
     "deny": [],
     "ask": []

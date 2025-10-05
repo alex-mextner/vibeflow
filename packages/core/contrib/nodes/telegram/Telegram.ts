@@ -157,7 +157,8 @@ export class Telegram extends Node {
       try {
         const resource = context.getNodeParameter(
           "resource",
-          itemIndex
+          itemIndex,
+          "message"
         ) as string;
         const operation = context.getNodeParameter(
           "operation",
@@ -165,12 +166,12 @@ export class Telegram extends Node {
           "sendMessage"
         ) as string;
         const chatId = context.getNodeParameter("chatId", itemIndex) as string;
+        const text = context.getNodeParameter("text", itemIndex) as string;
 
         let responseData: any;
 
         if (resource === "message") {
           if (operation === "sendMessage") {
-            const text = context.getNodeParameter("text", itemIndex) as string;
             const additionalFields = context.getNodeParameter(
               "additionalFields",
               itemIndex,
@@ -180,7 +181,7 @@ export class Telegram extends Node {
             // Build request body
             const body: any = {
               chat_id: chatId,
-              text,
+              text: text,
             };
 
             if (additionalFields.parseMode) {

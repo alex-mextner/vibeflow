@@ -289,6 +289,20 @@ export class WorkflowExecutor {
       webhookData
     );
 
+    // Save webhook data to runData so $node['Webhook Start'] can access it
+    if (webhookResult.workflowData && webhookResult.workflowData[0]) {
+      runExecutionData.resultData = runExecutionData.resultData || {};
+      runExecutionData.resultData.runData = runExecutionData.resultData.runData || {};
+      runExecutionData.resultData.runData[webhookNodeName] = [{
+        startTime: Date.now(),
+        executionTime: 0,
+        executionStatus: 'success' as const,
+        data: {
+          main: webhookResult.workflowData,
+        },
+      }];
+    }
+
     // Check if webhook wants to return immediately
     // responseMode can be in parameters.responseMode or parameters.options.responseData
     const responseMode = webhookNode.parameters.responseMode ||

@@ -172,46 +172,59 @@ export class VibeflowServer {
             // Check if this is an activation webhook first
             const activationWebhook = this.webhookRegistry.getActivation(webhookPath);
             if (activationWebhook) {
-              // Verify HTTP method matches
-              if (req.method !== activationWebhook.httpMethod) {
+              try {
+                // Verify HTTP method matches
+                if (req.method !== activationWebhook.httpMethod) {
+                  return new Response(
+                    JSON.stringify({
+                      error: `Method not allowed. Expected ${activationWebhook.httpMethod}`
+                    }),
+                    {
+                      status: 405,
+                      headers: { "Content-Type": "application/json" },
+                    }
+                  );
+                }
+
+                // Execute workflow from webhook node
+                const result = await this.executor?.executeFromWebhook(
+                  activationWebhook.workflow,
+                  activationWebhook.webhookNodeName,
+                  {
+                    body,
+                    headers,
+                    params: {},
+                    query,
+                    request: req,
+                  }
+                );
+
+                // Handle webhook response
+                if (result && typeof result === 'object' && 'status' in result) {
+                  return new Response(
+                    JSON.stringify(result.body || result),
+                    {
+                      status: result.status || 200,
+                      headers: { "Content-Type": "application/json" },
+                    }
+                  );
+                }
+
+                return new Response(JSON.stringify(result), {
+                  headers: { "Content-Type": "application/json" },
+                });
+              } catch (error) {
+                console.error("Activation webhook error:", error);
                 return new Response(
                   JSON.stringify({
-                    error: `Method not allowed. Expected ${activationWebhook.httpMethod}`
+                    error: error instanceof Error ? error.message : "Unknown error",
                   }),
                   {
-                    status: 405,
+                    status: 500,
                     headers: { "Content-Type": "application/json" },
                   }
                 );
               }
-
-              // Execute workflow from webhook node
-              const result = await this.executor?.executeFromWebhook(
-                activationWebhook.workflow,
-                activationWebhook.webhookNodeName,
-                {
-                  body,
-                  headers,
-                  params: {},
-                  query,
-                  request: req,
-                }
-              );
-
-              // Handle webhook response
-              if (result && typeof result === 'object' && 'status' in result) {
-                return new Response(
-                  JSON.stringify(result.body || result),
-                  {
-                    status: result.status || 200,
-                    headers: { "Content-Type": "application/json" },
-                  }
-                );
-              }
-
-              return new Response(JSON.stringify(result), {
-                headers: { "Content-Type": "application/json" },
-              });
             }
 
             // If not activation webhook, try Wait webhook pattern (executionId/suffix)
