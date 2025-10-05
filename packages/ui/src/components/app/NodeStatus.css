@@ -37,30 +37,30 @@
 
 /* Idle state - default gray */
 .node-idle {
-  border: 2px solid #e5e7eb;
+  border-color: #e5e7eb;
   transition: all 0.2s ease;
 }
 
 /* Executing state - pulsing orange */
 .node-executing {
-  border: 2px solid #fb923c;
+  border-color: #fb923c;
   animation: node-pulse 2s ease-in-out infinite;
 }
 
 /* Success state - green with flash */
 .node-success {
-  border: 2px solid #22c55e;
+  border-color: #22c55e;
   animation: node-success-flash 0.6s ease-out;
 }
 
 /* Error state - red with shake */
 .node-error {
-  border: 2px solid #ef4444;
+  border-color: #ef4444;
   animation: node-error-shake 0.4s ease-in-out;
 }
 
 /* Paused state - blue */
 .node-paused {
-  border: 2px solid #3b82f6;
+  border-color: #3b82f6;
   box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
 }
