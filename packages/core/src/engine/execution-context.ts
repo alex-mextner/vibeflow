@@ -102,6 +102,19 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
     console.log('UI Message:', message);
   }
 
+  /**
+   * Get data from another node by name
+   */
+  getNodeOutputData(nodeName: string): INodeExecutionData[] {
+    const runData = this.runExecutionData.resultData?.runData?.[nodeName];
+    if (!runData || !runData[0]) {
+      return [];
+    }
+
+    const nodeData = runData[0].data?.main?.[0];
+    return nodeData || [];
+  }
+
   // IWebhookFunctions specific
   getBodyData(): any {
     if (!this.webhookData) throw new Error('Not in webhook context');

@@ -220,10 +220,33 @@ Execute JavaScript с доступом к items:
 ```
 
 **Sandbox context:**
-- `$input.all()` - все items
+- `$input.all()` - все items из входа
 - `$items` - массив items
 - `$json` - json текущего item
+- `$('Node Name')` - доступ к данным других нод
+  - `.all()` - все items ноды
+  - `.first()` - первый item
+  - `.last()` - последний item
+  - `.item` - item текущего индекса
+  - `.itemMatching(index)` - item с matching pairedItem
 - `items(data)` - helper для создания items
+
+**Пример с доступом к другим нодам:**
+```javascript
+// Получить данные из ноды "HTTP Request"
+const apiData = $('HTTP Request').all();
+
+// Получить первый результат
+const firstResult = $('HTTP Request').first();
+
+// Скомбинировать данные
+return $input.all().map((item, index) => ({
+  json: {
+    ...item.json,
+    apiResult: $('HTTP Request').itemMatching(index)?.json
+  }
+}));
+```
 
 #### HTTP Request Node
 

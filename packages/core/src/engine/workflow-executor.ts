@@ -84,6 +84,7 @@ export class WorkflowExecutor {
     }
 
     const nodeInstance = new NodeClass();
+    const startTime = Date.now();
     const result = await this.nodeExecutor.executeNode(
       nodeInstance,
       node,
@@ -92,6 +93,23 @@ export class WorkflowExecutor {
       additionalData,
       mode
     );
+
+    // Store node execution result
+    if (!runExecutionData.resultData) {
+      runExecutionData.resultData = { runData: {} };
+    }
+    if (!runExecutionData.resultData.runData) {
+      runExecutionData.resultData.runData = {};
+    }
+
+    runExecutionData.resultData.runData[node.name] = [{
+      startTime,
+      executionTime: Date.now() - startTime,
+      executionStatus: 'success' as const,
+      data: {
+        main: result,
+      },
+    }];
 
     // Check if execution was put to wait
     if (runExecutionData.waitTill) {

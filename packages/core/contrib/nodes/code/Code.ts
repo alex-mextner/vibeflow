@@ -84,6 +84,24 @@ export class Code extends Node {
       $json: item?.json || items[0]?.json || {},
       $node: context.getNode(),
       $workflow: context.getWorkflow(),
+
+      // Access data from other nodes: $('Node Name')
+      $: (nodeName: string) => {
+        const nodeData = (context as any).getNodeOutputData?.(nodeName) || [];
+        return {
+          all: () => nodeData,
+          first: () => nodeData[0],
+          last: () => nodeData[nodeData.length - 1],
+          item: nodeData[index || 0],
+          itemMatching: (currentItemIndex: number) => {
+            // Find item with matching pairedItem
+            return nodeData.find((d: INodeExecutionData) =>
+              d.pairedItem?.item === currentItemIndex
+            ) || nodeData[currentItemIndex];
+          },
+        };
+      },
+
       console: {
         log: (...args: any[]) => console.log('[Code Node]', ...args),
         error: (...args: any[]) => console.error('[Code Node]', ...args),
