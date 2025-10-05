@@ -22,20 +22,10 @@ export interface ExpressionContext {
  */
 export function hasExpression(value: any): boolean {
   if (typeof value !== 'string') return false;
-  // Check for ={{...}}, {{...}}, or =expression pattern
-  // =expression is used for template strings with embedded expressions
-  return /^=|={{.+?}}|{{.+?}}/.test(value);
-}
-
-/**
- * Extract expression from ={{expression}}
- */
-export function extractExpression(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed.startsWith('={{') && trimmed.endsWith('}}')) {
-    return trimmed.slice(3, -2).trim();
-  }
-  return value;
+  // Check for =template or {{...}} pattern
+  // =template is used for template strings with embedded {{ }} expressions
+  // {{ }} can be used standalone in regular strings
+  return /^=|{{.+?}}/.test(value);
 }
 
 /**
@@ -217,37 +207,22 @@ export function resolveValue(
   if (hasExpression(value)) {
     const trimmed = value.trim();
 
-    // Check if it's a pure expression (ONLY ={{...}} with nothing else)
-    const isPureExpression =
-      trimmed.startsWith('={{') &&
-      trimmed.endsWith('}}') &&
-      trimmed.indexOf('}}') === trimmed.length - 2; // Only one }}
-
-    if (isPureExpression) {
-      // Pure expression - extract and evaluate
-      const expr = extractExpression(value);
-      return evaluateExpression(expr, context);
-    }
-
-    // Check if it's a template string (starts with = but not ={{)
-    if (trimmed.startsWith('=') && !trimmed.startsWith('={{')) {
-      // Template string: =http://example.com/{{var}}
+    // Check if it's a template string (starts with =)
+    if (trimmed.startsWith('=')) {
+      // Template string: =http://example.com/{{var}} or just =someValue
       // Remove leading = and process {{...}} replacements
       let result = trimmed.slice(1);
 
-      // Replace {{...}} expressions
+      // Replace {{...}} expressions in the template
       result = replaceExpressions(result, '{{', '}}', context);
 
       return result;
     }
 
-    // Template string with embedded ={{...}} or {{...}}
+    // Regular string with {{...}} expressions
     let result = value;
 
-    // Replace ={{...}} first
-    result = replaceExpressions(result, '={{', '}}', context);
-
-    // Then replace {{...}}
+    // Replace {{...}} expressions
     result = replaceExpressions(result, '{{', '}}', context);
 
     return result;
