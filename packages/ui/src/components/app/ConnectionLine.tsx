@@ -15,28 +15,34 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   stroke = "#828282",
   strokeWidth = 2,
 }) => {
+  // Validate inputs
+  const validX1 = Number.isFinite(x1) ? x1 : 0;
+  const validY1 = Number.isFinite(y1) ? y1 : 0;
+  const validX2 = Number.isFinite(x2) ? x2 : 0;
+  const validY2 = Number.isFinite(y2) ? y2 : 0;
+
   const minSegmentLength = 40;
 
   // Create orthogonal path: exit right from source, enter left to target
-  const exitX = x1 + minSegmentLength; // Always exit right
-  const entryX = x2 - minSegmentLength; // Always enter from left
+  const exitX = validX1 + minSegmentLength; // Always exit right
+  const entryX = validX2 - minSegmentLength; // Always enter from left
 
   let path: string;
   let allX: number[];
   let allY: number[];
 
-  if (x2 < x1 || exitX >= entryX) {
+  if (validX2 < validX1 || exitX >= entryX) {
     // Target is to the left or nodes are too close - go around
-    const maxX = Math.max(exitX, x1 + minSegmentLength);
-    const midY = y1 + (y2 - y1) / 2;
-    path = `M${x1} ${y1}H${maxX}V${midY}H${entryX}V${y2}H${x2}`;
-    allX = [x1, maxX, entryX, x2];
-    allY = [y1, midY, y2];
+    const maxX = Math.max(exitX, validX1 + minSegmentLength);
+    const midY = validY1 + (validY2 - validY1) / 2;
+    path = `M${validX1} ${validY1}H${maxX}V${midY}H${entryX}V${validY2}H${validX2}`;
+    allX = [validX1, maxX, entryX, validX2];
+    allY = [validY1, midY, validY2];
   } else {
     // Standard case: exit right, turn, enter left
-    path = `M${x1} ${y1}H${exitX}V${y2}H${x2}`;
-    allX = [x1, exitX, x2];
-    allY = [y1, y2];
+    path = `M${validX1} ${validY1}H${exitX}V${validY2}H${validX2}`;
+    allX = [validX1, exitX, validX2];
+    allY = [validY1, validY2];
   }
 
   // Calculate bounding box with padding
@@ -49,31 +55,15 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   const width = right - left;
   const height = bottom - top;
 
-  // Translate path to local coordinates
-  const translatePath = (svgPath: string) => {
-    const commands = svgPath.match(/[MLHV][\d.\s]+/g) || [];
-    return commands
-      .map((cmd) => {
-        const type = cmd[0];
-        const coords = cmd.slice(1).trim().split(/\s+/).map(parseFloat);
-
-        if (type === "M" || type === "L") {
-          const x = coords[0] - left;
-          const y = coords[1] - top;
-          return `${type}${x} ${y}`;
-        } else if (type === "H") {
-          const x = coords[0] - left;
-          return `${type}${x}`;
-        } else if (type === "V") {
-          const y = coords[0] - top;
-          return `${type}${y}`;
-        }
-        return cmd;
-      })
-      .join("");
-  };
-
-  const translatedPath = translatePath(path);
+  // Build path in local coordinates
+  let localPath: string;
+  if (validX2 < validX1 || exitX >= entryX) {
+    const maxX = Math.max(exitX, validX1 + minSegmentLength);
+    const midY = validY1 + (validY2 - validY1) / 2;
+    localPath = `M${validX1 - left} ${validY1 - top}H${maxX - left}V${midY - top}H${entryX - left}V${validY2 - top}H${validX2 - left}`;
+  } else {
+    localPath = `M${validX1 - left} ${validY1 - top}H${exitX - left}V${validY2 - top}H${validX2 - left}`;
+  }
 
   return (
     <div
@@ -94,7 +84,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <path d={translatedPath} stroke={stroke} strokeWidth={strokeWidth} />
+        <path d={localPath} stroke={stroke} strokeWidth={strokeWidth} />
       </svg>
     </div>
   );

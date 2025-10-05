@@ -134,8 +134,8 @@ export const FlowEditor: React.FC = () => {
   useEffect(() => {
     if (workflow?.nodes && workflow.nodes.length > 0) {
       const positions = workflow.nodes.map((node) => ({
-        x: node.position[0],
-        y: node.position[1],
+        x: node.position?.[0] ?? 0,
+        y: node.position?.[1] ?? 0,
       }));
 
       const minX = Math.min(...positions.map((p) => p.x));
@@ -341,7 +341,7 @@ export const FlowEditor: React.FC = () => {
     const nodePositions = new Map(
       workflow.nodes.map((node) => [
         node.name,
-        { x: node.position[0], y: node.position[1] },
+        { x: node.position?.[0] ?? 0, y: node.position?.[1] ?? 0 },
       ])
     );
 
