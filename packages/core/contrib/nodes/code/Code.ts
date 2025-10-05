@@ -66,7 +66,7 @@ export class Code extends Node {
   };
 
   async execute(context: IExecuteFunctions): Promise<INodeExecutionData[][]> {
-    const mode = context.getNodeParameter('mode', 0) as string;
+    const mode = context.getNodeParameter('mode', 0, 'runOnceForAllItems') as string;
     const code = context.getNodeParameter('jsCode', 0) as string;
     const items = context.getInputData();
 

@@ -20,14 +20,17 @@ export class NodeExecutor {
     inputData: INodeExecutionData[],
     runExecutionData: IRunExecutionData,
     additionalData: IWorkflowExecuteAdditionalData,
-    mode: WorkflowExecuteMode
+    mode: WorkflowExecuteMode,
+    aiConnectionData?: Map<string, any>
   ): Promise<INodeExecutionData[][]> {
     const context = new ExecutionContext(
       nodeConfig,
       inputData,
       runExecutionData,
       additionalData,
-      mode
+      mode,
+      undefined,
+      aiConnectionData
     );
 
     if (nodeInstance.execute) {

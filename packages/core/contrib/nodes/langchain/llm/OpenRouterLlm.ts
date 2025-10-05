@@ -19,14 +19,14 @@ interface OpenRouterCredentials {
 export class OpenRouterLlm extends Node {
   description: INodeTypeDescription = {
     displayName: 'OpenRouter Chat Model',
-    name: 'openRouterLlm',
+    name: '@n8n/n8n-nodes-langchain.lmChatOpenRouter',
     icon: 'file:openrouter.svg',
     iconColor: 'orange',
     group: ['transform'],
     version: [1],
     description: 'Chat model via OpenRouter API',
     defaults: {
-      name: 'OpenRouter',
+      name: 'OpenRouter Chat Model',
     },
     inputs: [],
     outputs: ['ai_languageModel'],

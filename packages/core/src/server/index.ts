@@ -169,7 +169,12 @@ export class VibeflowServer {
         // Execute workflow route: POST /execute
         if (req.method === "POST" && path === "/execute") {
           try {
-            const { workflow } = await req.json();
+            const body = (await req.json()) as any;
+
+            // Support both formats:
+            // 1. {"workflow": {...}} - wrapped format
+            // 2. {...} - direct n8n workflow format
+            const workflow = body.workflow || (body.nodes ? body : null);
 
             if (!workflow) {
               return new Response(

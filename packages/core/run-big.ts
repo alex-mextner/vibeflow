@@ -16,6 +16,7 @@ import {
   Markdown,
   SplitInBatches,
 } from './index.ts';
+import { OpenRouterLlm, Agent } from './contrib/nodes/langchain/index.ts';
 
 // Load environment variables
 const envPath = '/Users/ultra/xp/vibeflow/.env';
@@ -52,6 +53,8 @@ const server = new VibeflowServer(
     'n8n-nodes-base.telegram': Telegram,
     'n8n-nodes-base.markdown': Markdown,
     'n8n-nodes-base.splitInBatches': SplitInBatches,
+    '@n8n/n8n-nodes-langchain.lmChatOpenRouter': OpenRouterLlm,
+    '@n8n/n8n-nodes-langchain.agent': Agent,
   },
   {
     port,

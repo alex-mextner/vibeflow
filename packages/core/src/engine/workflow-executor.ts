@@ -10,11 +10,13 @@ import type {
   IRunExecutionData,
   IWorkflowExecuteAdditionalData,
   WorkflowExecuteMode,
+  NodeConnectionType,
 } from '../types/index.ts';
-import { WAIT_INDEFINITELY } from '../types/index.ts';
+import { WAIT_INDEFINITELY, NodeConnectionTypes } from '../types/index.ts';
 import { NodeExecutor } from './node-executor.ts';
 import { ExecutionStore, type StoredExecution } from './execution-store.ts';
 import { WebhookRegistry } from './webhook-registry.ts';
+import { SupplyDataContext } from './supply-data-context.ts';
 
 export interface NodeRegistry {
   [nodeType: string]: new () => Node;
@@ -84,6 +86,17 @@ export class WorkflowExecutor {
     }
 
     const nodeInstance = new NodeClass();
+
+    // Before executing, prepare AI connections if this node needs them
+    const aiConnectionData = await this.prepareAIConnections(
+      workflow,
+      node,
+      inputData,
+      runExecutionData,
+      additionalData,
+      mode
+    );
+
     const startTime = Date.now();
     const result = await this.nodeExecutor.executeNode(
       nodeInstance,
@@ -91,7 +104,8 @@ export class WorkflowExecutor {
       inputData,
       runExecutionData,
       additionalData,
-      mode
+      mode,
+      aiConnectionData
     );
 
     // Store node execution result
@@ -276,5 +290,94 @@ export class WorkflowExecutor {
 
   private generateExecutionId(): string {
     return `exec_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Prepare AI connections for a node
+   * This finds all AI-type input connections and calls supplyData on them
+   */
+  private async prepareAIConnections(
+    workflow: IWorkflowBase,
+    node: INode,
+    inputData: INodeExecutionData[],
+    runExecutionData: IRunExecutionData,
+    additionalData: IWorkflowExecuteAdditionalData,
+    mode: WorkflowExecuteMode
+  ): Promise<Map<string, any>> {
+    const aiConnectionData = new Map<string, any>();
+
+    // Get all connections to this node
+    const connections = workflow.connections;
+
+    // AI connection types
+    const aiConnectionTypes: NodeConnectionType[] = [
+      NodeConnectionTypes.AiLanguageModel,
+      NodeConnectionTypes.AiTool,
+      NodeConnectionTypes.AiMemory,
+      NodeConnectionTypes.AiOutputParser,
+      NodeConnectionTypes.AiEmbedding,
+      NodeConnectionTypes.AiVectorStore,
+      NodeConnectionTypes.AiDocument,
+      NodeConnectionTypes.AiTextSplitter,
+      NodeConnectionTypes.AiRetriever,
+    ];
+
+    // Find all nodes that connect to this node with AI connection types
+    for (const [sourceNodeName, sourceConnections] of Object.entries(connections)) {
+      for (const connectionType of aiConnectionTypes) {
+        const typeConnections = sourceConnections[connectionType];
+        if (!typeConnections) continue;
+
+        // Check if any connection points to our node
+        for (const connectionArray of typeConnections) {
+          for (const connection of connectionArray) {
+            if (connection && connection.node === node.name) {
+              // This source node connects to our node with an AI connection type
+              const sourceNode = workflow.nodes.find(n => n.name === sourceNodeName);
+              if (!sourceNode) continue;
+
+              // Get the node instance
+              const SourceNodeClass = this.nodeRegistry[sourceNode.type];
+              if (!SourceNodeClass) continue;
+
+              const sourceNodeInstance = new SourceNodeClass();
+
+              // Check if it has supplyData method
+              if (sourceNodeInstance.supplyData) {
+                // Create supply data context
+                const supplyContext = new SupplyDataContext(
+                  sourceNode,
+                  inputData,
+                  runExecutionData,
+                  additionalData,
+                  mode
+                );
+
+                // Call supplyData for each item (usually just one for AI nodes)
+                const itemIndex = connection.index || 0;
+                const supplyData = await sourceNodeInstance.supplyData(supplyContext, itemIndex);
+
+                // Store the supplied data
+                const connectionKey = `${connectionType}_${itemIndex}`;
+
+                // If we already have data for this connection, make it an array
+                const existingData = aiConnectionData.get(connectionKey);
+                if (existingData) {
+                  if (Array.isArray(existingData)) {
+                    existingData.push(supplyData.response);
+                  } else {
+                    aiConnectionData.set(connectionKey, [existingData, supplyData.response]);
+                  }
+                } else {
+                  aiConnectionData.set(connectionKey, supplyData.response);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return aiConnectionData;
   }
 }

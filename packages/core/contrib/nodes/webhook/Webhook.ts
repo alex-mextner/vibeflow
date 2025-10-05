@@ -7,6 +7,8 @@ import type {
   INodeTypeDescription,
   IWebhookFunctions,
   IWebhookResponseData,
+  IExecuteFunctions,
+  INodeExecutionData,
 } from '../../../src/types/index.ts';
 
 export class Webhook extends WebhookNode {
@@ -146,5 +148,27 @@ export class Webhook extends WebhookNode {
     }
 
     return result;
+  }
+
+  // Webhook nodes are triggers - when executed manually (not via webhook)
+  // Return mock/test data or data from input
+  async execute(context: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+    const inputData = context.getInputData();
+
+    // If there's input data, pass it through
+    if (inputData && inputData.length > 0) {
+      return [inputData];
+    }
+
+    // Otherwise return a single item with webhook metadata
+    // This happens when webhook is the first node and manually executed
+    return [[{
+      json: {
+        headers: {},
+        params: {},
+        query: {},
+        body: {},
+      },
+    }]];
   }
 }

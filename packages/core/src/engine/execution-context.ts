@@ -34,7 +34,8 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
       params: Record<string, string>;
       query: Record<string, string>;
       request: Request;
-    }
+    },
+    private aiConnectionData?: Map<string, any>
   ) {}
 
   getMode(): WorkflowExecuteMode {
@@ -117,6 +118,10 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
     console.log('UI Message:', message);
   }
 
+  continueOnFail(): boolean {
+    return this.node.parameters.continueOnFail === true;
+  }
+
   /**
    * Get data from another node by name
    */
@@ -128,6 +133,30 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
 
     const nodeData = runData[0].data?.main?.[0];
     return nodeData || [];
+  }
+
+  /**
+   * Get AI connection data (LLM models, tools, etc.)
+   * This is called by AI Agent nodes to get connected LLM models
+   */
+  async getInputConnectionData(
+    inputName: NodeConnectionType,
+    itemIndex: number
+  ): Promise<any> {
+    if (!this.aiConnectionData) {
+      return undefined;
+    }
+
+    const connectionKey = `${inputName}_${itemIndex}`;
+    const data = this.aiConnectionData.get(connectionKey);
+
+    // For AI connections, we might have multiple connections
+    // Return array if multiple, single value if one
+    if (Array.isArray(data)) {
+      return data.length === 1 ? data[0] : data;
+    }
+
+    return data;
   }
 
   // IWebhookFunctions specific

@@ -8,6 +8,8 @@ import type {
   INodeExecutionData,
   IWebhookFunctions,
   IWebhookResponseData,
+  ISupplyDataFunctions,
+  SupplyData,
 } from '../../../src/types/index.ts';
 
 export abstract class Node {
@@ -19,5 +21,9 @@ export abstract class Node {
 
   async webhook?(context: IWebhookFunctions): Promise<IWebhookResponseData> {
     throw new Error(`Node ${this.description.name} does not implement webhook method`);
+  }
+
+  async supplyData?(context: ISupplyDataFunctions, itemIndex: number): Promise<SupplyData> {
+    throw new Error(`Node ${this.description.name} does not implement supplyData method`);
   }
 }

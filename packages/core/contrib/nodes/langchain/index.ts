@@ -11,6 +11,9 @@ export { HuggingFaceApi } from './credentials/HuggingFaceApi.ts';
 export { OpenRouterLlm } from './llm/OpenRouterLlm.ts';
 export { HuggingFaceLlm } from './llm/HuggingFaceLlm.ts';
 
+// Agent Nodes
+export { Agent } from './agent/Agent.ts';
+
 // Chain Nodes
 export { ChainLlm } from './chain/ChainLlm.ts';
 
