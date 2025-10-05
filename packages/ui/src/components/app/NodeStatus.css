@@ -5,12 +5,12 @@
 /* Pulse animation for executing nodes */
 @keyframes node-pulse {
   0%, 100% {
-    border-color: #fb923c;
-    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.7);
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7);
   }
   50% {
-    border-color: #f97316;
-    box-shadow: 0 0 0 8px rgba(251, 146, 60, 0);
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
   }
 }
 
@@ -43,11 +43,11 @@
   transition: all 0.2s ease;
 }
 
-/* Executing state - pulsing orange */
+/* Executing state - pulsing orange/yellow */
 .node-executing,
 .node-square.node-executing,
 .ai-node-container.node-executing {
-  border-color: #fb923c;
+  border-color: #fbbf24;
   animation: node-pulse 2s ease-in-out infinite;
 }
 
