@@ -186,15 +186,26 @@ export class HttpRequest extends Node {
         // Add body
         const sendBody = context.getNodeParameter('sendBody', itemIndex, false) as boolean;
         if (sendBody && !['GET', 'HEAD'].includes(method)) {
-          const bodyParameters = context.getNodeParameter('bodyParameters', itemIndex, {}) as any;
+          const specifyBody = context.getNodeParameter('specifyBody', itemIndex, 'keypair') as string;
 
-          if (bodyParameters.parameters) {
-            const bodyData: Record<string, any> = {};
-            bodyParameters.parameters.forEach((param: any) => {
-              bodyData[param.name] = param.value;
-            });
-            fetchOptions.body = JSON.stringify(bodyData);
-            (fetchOptions.headers as Record<string, string>)['Content-Type'] = 'application/json';
+          if (specifyBody === 'json') {
+            // JSON body mode - get jsonBody parameter (can be expression)
+            const jsonBody = context.getNodeParameter('jsonBody', itemIndex, '') as any;
+            if (jsonBody) {
+              fetchOptions.body = typeof jsonBody === 'string' ? jsonBody : JSON.stringify(jsonBody);
+              (fetchOptions.headers as Record<string, string>)['Content-Type'] = 'application/json';
+            }
+          } else {
+            // Key-value pairs mode
+            const bodyParameters = context.getNodeParameter('bodyParameters', itemIndex, {}) as any;
+            if (bodyParameters.parameters) {
+              const bodyData: Record<string, any> = {};
+              bodyParameters.parameters.forEach((param: any) => {
+                bodyData[param.name] = param.value;
+              });
+              fetchOptions.body = JSON.stringify(bodyData);
+              (fetchOptions.headers as Record<string, string>)['Content-Type'] = 'application/json';
+            }
           }
         }
 
@@ -216,13 +227,21 @@ export class HttpRequest extends Node {
           responseData = await response.text();
         }
 
+        console.log('[httpRequest] URL:', finalUrl);
+        console.log('[httpRequest] Response:', JSON.stringify(responseData).slice(0, 200));
+
+        // Check if full response is requested (default: false in n8n v3+)
+        const fullResponse = context.getNodeParameter('options.fullResponse', itemIndex, false) as boolean;
+
         returnData.push({
-          json: {
-            statusCode: response.status,
-            statusMessage: response.statusText,
-            headers: Object.fromEntries(response.headers.entries()),
-            body: responseData,
-          },
+          json: fullResponse
+            ? {
+                statusCode: response.status,
+                statusMessage: response.statusText,
+                headers: Object.fromEntries(response.headers.entries()),
+                body: responseData,
+              }
+            : responseData,
           pairedItem: { item: itemIndex },
         });
       } catch (error) {
