@@ -52,6 +52,10 @@ export interface IExecuteFunctions extends IExecuteFunctionsBase {
   sendResponse?(response: IExecuteResponseData): void;
   sendMessageToUI?(message: string | object): void;
 
+  continueOnFail(): boolean;
+
+  getInputConnectionData?(inputName: NodeConnectionType, itemIndex: number): Promise<any>;
+
   helpers: {
     httpRequest?(options: IHttpRequestOptions): Promise<any>;
     [key: string]: any;
@@ -155,4 +159,63 @@ export interface INodeCredentialDescription {
     show?: { [key: string]: any[] };
     hide?: { [key: string]: any[] };
   };
+}
+
+/**
+ * Credential types for authentication
+ */
+export interface ICredentialType {
+  name: string;
+  displayName: string;
+  documentationUrl?: string;
+  properties: INodeProperties[];
+  authenticate?: IAuthenticateGeneric;
+  test?: ICredentialTestRequest;
+}
+
+export interface IAuthenticateGeneric {
+  type: 'generic';
+  properties: {
+    headers?: { [key: string]: string };
+    body?: { [key: string]: any };
+    qs?: { [key: string]: any };
+  };
+}
+
+export interface ICredentialTestRequest {
+  request: {
+    baseURL?: string;
+    url: string;
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  };
+}
+
+/**
+ * Supply data functions for LLM/AI nodes
+ */
+export interface ISupplyDataFunctions extends IExecuteFunctionsBase {
+  getCredentials(type: string): Promise<{ [key: string]: any }>;
+  getInputConnectionData(inputName: NodeConnectionType, itemIndex: number): Promise<any>;
+  addInputData(
+    connectionType: NodeConnectionType,
+    data: INodeExecutionData[][],
+    runIndex?: number
+  ): { index: number };
+  addOutputData(
+    connectionType: NodeConnectionType,
+    currentNodeRunIndex: number,
+    data: INodeExecutionData[][] | Error,
+    metadata?: any,
+    sourceNodeRunIndex?: number
+  ): void;
+  getNextRunIndex(): number;
+  continueOnFail(): boolean;
+}
+
+/**
+ * Supply data response
+ */
+export interface SupplyData {
+  response: any;
+  closeFunction?(): Promise<void>;
 }
