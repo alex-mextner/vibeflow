@@ -127,15 +127,50 @@ export class Code extends Node {
       items: (data: any[]) => data.map(json => ({ json })),
       // Helper to parse JSON with fallback for markdown code blocks
       parseJSON: (text: string) => {
+        // Try standard JSON.parse first
         try {
           return JSON.parse(text);
         } catch (e) {
           // Try to extract JSON from markdown code block
           const jsonMatch = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
           if (jsonMatch) {
-            return JSON.parse(jsonMatch[1]);
+            try {
+              return JSON.parse(jsonMatch[1]);
+            } catch (markdownError) {
+              // Continue to other recovery attempts
+            }
           }
-          throw new Error(`Failed to parse JSON: ${e instanceof Error ? e.message : String(e)}\nText: ${text.substring(0, 500)}`);
+
+          // Try to fix common JSON issues
+          let fixedText = text.trim();
+
+          // Fix unterminated strings by adding closing quotes
+          // This is a heuristic - count quotes and add missing ones
+          const quoteCount = (fixedText.match(/"/g) || []).length;
+          if (quoteCount % 2 !== 0) {
+            // Odd number of quotes - try to close the last unterminated string
+            fixedText = fixedText + '"';
+          }
+
+          // Try to close unclosed braces/brackets
+          const openBraces = (fixedText.match(/\{/g) || []).length;
+          const closeBraces = (fixedText.match(/\}/g) || []).length;
+          const openBrackets = (fixedText.match(/\[/g) || []).length;
+          const closeBrackets = (fixedText.match(/\]/g) || []).length;
+
+          for (let i = 0; i < openBrackets - closeBrackets; i++) {
+            fixedText += ']';
+          }
+          for (let i = 0; i < openBraces - closeBraces; i++) {
+            fixedText += '}';
+          }
+
+          // Try parsing the fixed text
+          try {
+            return JSON.parse(fixedText);
+          } catch (fixError) {
+            throw new Error(`Failed to parse JSON: ${e instanceof Error ? e.message : String(e)}\nOriginal text: ${text.substring(0, 500)}\nAfter fixes: ${fixedText.substring(0, 500)}`);
+          }
         }
       },
     });
