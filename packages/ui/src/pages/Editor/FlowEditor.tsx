@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+/** biome-ignore-all lint/a11y/noStaticElementInteractions: does not matter here */
+import { useEffect, useRef, useState, type JSX } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
@@ -157,7 +158,6 @@ export const FlowEditor: React.FC = () => {
         x: viewportCenterX - centerX - 100,
         y: viewportCenterY - centerY - 100,
       });
-
     }
   }, [workflow?.nodes]);
 
@@ -253,7 +253,9 @@ export const FlowEditor: React.FC = () => {
 
     const handleLineHover = (e: MouseEvent) => {
       // Получаем все SVG с линиями
-      const svgElements = canvas.querySelectorAll('[data-connection-line="true"]');
+      const svgElements = canvas.querySelectorAll(
+        '[data-connection-line="true"]'
+      );
 
       let foundHoveredLine = false;
 
@@ -263,8 +265,12 @@ export const FlowEditor: React.FC = () => {
         const y = e.clientY - rect.top;
 
         // Находим невидимую толстую линию для проверки попадания
-        const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
-        const visiblePath = svg.querySelector('[data-visible-line="true"]') as SVGPathElement;
+        const hitPath = svg.querySelector(
+          '[data-hit-area="true"]'
+        ) as SVGPathElement;
+        const visiblePath = svg.querySelector(
+          '[data-visible-line="true"]'
+        ) as SVGPathElement;
 
         if (hitPath && visiblePath && (svg as SVGSVGElement).createSVGPoint) {
           const point = (svg as SVGSVGElement).createSVGPoint();
@@ -276,22 +282,30 @@ export const FlowEditor: React.FC = () => {
             if (hoveredLineRef.current !== visiblePath) {
               // Сбрасываем предыдущую линию
               if (hoveredLineRef.current) {
-                hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || '#828282';
-                hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || '2';
+                hoveredLineRef.current.style.stroke =
+                  hoveredLineRef.current.dataset.defaultStroke || "#828282";
+                hoveredLineRef.current.style.strokeWidth =
+                  hoveredLineRef.current.dataset.defaultWidth || "2";
                 // Сбрасываем z-index предыдущего контейнера
-                const prevContainer = hoveredLineRef.current.closest('[data-connection-container]') as HTMLElement;
+                const prevContainer = hoveredLineRef.current.closest(
+                  "[data-connection-container]"
+                ) as HTMLElement;
                 if (prevContainer) {
-                  prevContainer.style.zIndex = '';
+                  prevContainer.style.zIndex = "";
                 }
               }
 
               // Подсвечиваем новую
-              visiblePath.style.stroke = '#60a5fa';
-              visiblePath.style.strokeWidth = String(Number(visiblePath.dataset.defaultWidth || 2) + 2);
+              visiblePath.style.stroke = "#60a5fa";
+              visiblePath.style.strokeWidth = String(
+                Number(visiblePath.dataset.defaultWidth || 2) + 2
+              );
               // Поднимаем контейнер наверх
-              const container = visiblePath.closest('[data-connection-container]') as HTMLElement;
+              const container = visiblePath.closest(
+                "[data-connection-container]"
+              ) as HTMLElement;
               if (container) {
-                container.style.zIndex = '1000';
+                container.style.zIndex = "1000";
               }
               hoveredLineRef.current = visiblePath;
             }
@@ -303,19 +317,23 @@ export const FlowEditor: React.FC = () => {
 
       // Если не нашли ни одной линии под курсором - сбрасываем hover
       if (!foundHoveredLine && hoveredLineRef.current) {
-        hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || '#828282';
-        hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || '2';
+        hoveredLineRef.current.style.stroke =
+          hoveredLineRef.current.dataset.defaultStroke || "#828282";
+        hoveredLineRef.current.style.strokeWidth =
+          hoveredLineRef.current.dataset.defaultWidth || "2";
         // Сбрасываем z-index контейнера
-        const container = hoveredLineRef.current.closest('[data-connection-container]') as HTMLElement;
+        const container = hoveredLineRef.current.closest(
+          "[data-connection-container]"
+        ) as HTMLElement;
         if (container) {
-          container.style.zIndex = '';
+          container.style.zIndex = "";
         }
         hoveredLineRef.current = null;
       }
     };
 
-    canvas.addEventListener('mousemove', handleLineHover);
-    return () => canvas.removeEventListener('mousemove', handleLineHover);
+    canvas.addEventListener("mousemove", handleLineHover);
+    return () => canvas.removeEventListener("mousemove", handleLineHover);
   }, []);
 
   // Touch handlers
