@@ -2,6 +2,14 @@
 
 VibeFlow is a comprehensive workflow runner interface built with React and TypeScript, similar to N8N, NodeRED, and Make.com. It provides a visual, low-code platform for creating and managing AI-powered workflows.
 
+## Architecture
+
+**@repo/config** - Абстракция поверх n8n-совместимого конфига workflow. Предоставляет HTTP API и WebSocket для CRUD операций над нодами, связями, валидации графа.
+
+**@repo/core** - Раннер конфигов. Workflow execution engine, который выполняет n8n-совместимые конфиги с поддержкой встроенных и внешних нод.
+
+**@repo/ui** - UI для отображения конфигов. React-приложение с визуальным редактором workflow, показывает ноды, связи, поддерживает real-time обновления через WebSocket.
+
 ## Features
 
 ### 🎨 Modern UI Design

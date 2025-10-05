@@ -7,11 +7,19 @@ Monorepo для flow-based системы с n8n-совместимым конф
 ```
 vibeflow/
 ├── packages/
-│   ├── config/     # Конфиг-сервер (HTTP API + WebSocket)
-│   ├── ui/         # UI компоненты
-│   ├── core/       # Ядро
+│   ├── config/     # Абстракция поверх n8n-совместимого конфига workflow
+│   ├── core/       # Раннер конфигов (workflow execution engine)
+│   ├── ui/         # UI для отображения конфигов
 │   └── cli/        # CLI утилиты
 ```
+
+## Архитектура
+
+**@repo/config** - Конфиг-сервер с HTTP API и WebSocket для управления n8n-совместимыми workflow конфигами.
+
+**@repo/core** - Workflow execution engine, выполняет конфиги с поддержкой n8n-нод.
+
+**@repo/ui** - React UI для визуального отображения workflow конфигов.
 
 ## Packages
 
