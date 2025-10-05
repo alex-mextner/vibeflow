@@ -121,6 +121,9 @@ export function useExecutionWebSocket(
             const next = new Map(prev);
 
             switch (message.type) {
+              case "workflow.execution.started":
+                // Reset all node statuses when workflow starts
+                return new Map();
               case "node.execution.started":
                 next.set(message.nodeId, "executing");
                 break;

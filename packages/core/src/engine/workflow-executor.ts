@@ -44,6 +44,14 @@ export class WorkflowExecutor {
     const executionId = additionalData.executionId || this.generateExecutionId();
     additionalData.executionId = executionId;
 
+    // Broadcast workflow execution started
+    this.broadcastFn?.({
+      type: "workflow.execution.started",
+      executionId,
+      workflowId: workflow.meta?.instanceId,
+      timestamp: Date.now(),
+    });
+
     const runExecutionData: IRunExecutionData = {
       resultData: {
         runData: {},
@@ -305,6 +313,15 @@ export class WorkflowExecutor {
 
     // Create execution context
     const executionId = this.generateExecutionId();
+
+    // Broadcast workflow execution started
+    this.broadcastFn?.({
+      type: "workflow.execution.started",
+      executionId,
+      workflowId: workflow.meta?.instanceId,
+      timestamp: Date.now(),
+    });
+
     const runExecutionData: IRunExecutionData = {
       resultData: {
         runData: {},
