@@ -154,6 +154,7 @@
  *   Bounding box: left=90, top=190 (с padding=10)
  *   Локальные в SVG: A(10, 10) → B(410, 110)
  */
+/** biome-ignore-all lint/a11y/noStaticElementInteractions: SVG with interaction */
 
 interface ConnectionLineProps {
   x1: number; // Координата X начальной точки (источник)
@@ -351,7 +352,6 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         top: `${top}px`,
         width: `${width}px`,
         height: `${height}px`,
-        pointerEvents: "none", // Линия не перехватывает клики мыши
       }}
     >
       <svg
@@ -360,9 +360,42 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         viewBox={`0 0 ${width} ${height}`}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
+        role="img"
+        aria-label="Connection line"
       >
-        <path d={localPath} stroke={stroke} strokeWidth={strokeWidth} />
+        {/* Невидимая толстая линия для удобного hover */}
+        <path
+          d={localPath}
+          stroke="transparent"
+          strokeWidth={Math.max(strokeWidth + 10, 15)}
+          style={{ cursor: "pointer", pointerEvents: "stroke" }}
+          onMouseEnter={(e) => {
+            const visiblePath = e.currentTarget
+              .nextElementSibling as SVGPathElement;
+            if (visiblePath) {
+              visiblePath.style.stroke = "#60a5fa";
+              visiblePath.style.strokeWidth = String(strokeWidth + 2);
+            }
+          }}
+          onMouseLeave={(e) => {
+            const visiblePath = e.currentTarget
+              .nextElementSibling as SVGPathElement;
+            if (visiblePath) {
+              visiblePath.style.stroke = stroke;
+              visiblePath.style.strokeWidth = String(strokeWidth);
+            }
+          }}
+        />
+        {/* Видимая линия */}
+        <path
+          d={localPath}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          style={{
+            transition: "stroke 0.2s ease, stroke-width 0.2s ease",
+            pointerEvents: "none",
+          }}
+        />
       </svg>
     </div>
   );
