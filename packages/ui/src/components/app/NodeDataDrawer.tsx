@@ -1,6 +1,10 @@
-import { X } from "lucide-react";
-import { Button } from "../ui/button";
-import { ScrollArea } from "../ui/scroll-area";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../ui/sheet";
 import type { NodeExecutionStatus } from "../../hooks/useExecutionWebSocket";
 
 interface NodeData {
@@ -18,34 +22,20 @@ interface NodeDataDrawerProps {
 }
 
 export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
-  if (!node) return null;
-
-  const isExecuting = node.status === "executing";
-  const hasOutput = node.status === "success" || node.status === "error";
+  const isExecuting = node?.status === "executing";
+  const hasOutput = node?.status === "success" || node?.status === "error";
 
   return (
-    <div className="fixed right-0 top-0 bottom-0 w-96 bg-white border-l border-gray-200 shadow-lg z-50 flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200">
-        <div className="flex-1">
-          <h2 className="text-lg font-semibold text-gray-900">{node.name}</h2>
-          <p className="text-sm text-gray-500">{node.type}</p>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClose}
-          className="h-8 w-8 p-0"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
+    <Sheet open={!!node} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>{node?.name || "Node Data"}</SheetTitle>
+          <SheetDescription>{node?.type || ""}</SheetDescription>
+        </SheetHeader>
 
-      {/* Content */}
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-6">
+        <div className="mt-6 space-y-6">
           {/* Status Badge */}
-          {node.status && (
+          {node?.status && (
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-gray-700">Status:</span>
               <span
@@ -65,7 +55,7 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           )}
 
           {/* Input Data */}
-          {node.input && (
+          {node?.input && (
             <div>
               <h3 className="text-sm font-semibold text-gray-900 mb-2">
                 Input Data
@@ -79,7 +69,7 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           )}
 
           {/* Output Data (only if completed) */}
-          {hasOutput && node.output && (
+          {hasOutput && node?.output && (
             <div>
               <h3 className="text-sm font-semibold text-gray-900 mb-2">
                 Output Data
@@ -100,13 +90,13 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           )}
 
           {/* No data message */}
-          {!node.input && !node.output && !isExecuting && (
+          {!node?.input && !node?.output && !isExecuting && (
             <div className="text-sm text-gray-500 italic">
               No execution data available yet
             </div>
           )}
         </div>
-      </ScrollArea>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
