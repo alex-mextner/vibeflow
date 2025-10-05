@@ -112,6 +112,15 @@ export const FlowEditor: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
+  // Refs to hold current values for wheel handler
+  const panRef = useRef(pan);
+  const zoomRef = useRef(zoom);
+
+  useEffect(() => {
+    panRef.current = pan;
+    zoomRef.current = zoom;
+  }, [pan, zoom]);
+
   // Touch state
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(
     null
@@ -205,25 +214,25 @@ export const FlowEditor: React.FC = () => {
 
       // ctrlKey = pinch on macOS trackpad
       if (e.ctrlKey) {
-        // Pinch zoom
-        setPan((prevPan) => {
-          setZoom((prevZoom) => {
-            const canvasX = (mouseX - prevPan.x) / prevZoom;
-            const canvasY = (mouseY - prevPan.y) / prevZoom;
+        // Pinch zoom - use refs to get current values
+        const currentPan = panRef.current;
+        const currentZoom = zoomRef.current;
 
-            const delta = e.deltaY > 0 ? 0.97 : 1.03;
-            const newZoom = Math.min(Math.max(prevZoom * delta, 0.1), 3);
+        // Calculate point under cursor in canvas coordinates
+        const canvasX = (mouseX - currentPan.x) / currentZoom;
+        const canvasY = (mouseY - currentPan.y) / currentZoom;
 
-            const newPan = {
-              x: mouseX - canvasX * newZoom,
-              y: mouseY - canvasY * newZoom,
-            };
+        const delta = e.deltaY > 0 ? 0.97 : 1.03;
+        const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
 
-            setPan(newPan);
-            return newZoom;
-          });
-          return prevPan;
-        });
+        // Update pan to keep the point under cursor fixed
+        const newPan = {
+          x: mouseX - canvasX * newZoom,
+          y: mouseY - canvasY * newZoom,
+        };
+
+        setZoom(newZoom);
+        setPan(newPan);
       } else {
         // Pan (swipe up/down/left/right)
         setPan((prevPan) => ({
@@ -282,7 +291,9 @@ export const FlowEditor: React.FC = () => {
     } else if (e.touches.length === 2 && initialPinchDistance) {
       // Two fingers — pinch zoom
       const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
-      const scale = currentDistance / initialPinchDistance;
+      const rawScale = currentDistance / initialPinchDistance;
+      // Dampen the scale for smoother zoom
+      const scale = 1 + (rawScale - 1) * 0.5;
       const newZoom = Math.min(Math.max(initialZoom * scale, 0.1), 3);
 
       // Get pinch center
