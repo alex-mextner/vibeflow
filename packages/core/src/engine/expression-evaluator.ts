@@ -22,9 +22,9 @@ export interface ExpressionContext {
  */
 export function hasExpression(value: any): boolean {
   if (typeof value !== 'string') return false;
-  // Check for ={{...}} or {{...}} pattern anywhere in string
-  // Allow any characters including } (we'll handle bracket balancing in parsing)
-  return /={{.+?}}|{{.+?}}/.test(value);
+  // Check for ={{...}}, {{...}}, or =expression pattern
+  // =expression is used for template strings with embedded expressions
+  return /^=|={{.+?}}|{{.+?}}/.test(value);
 }
 
 /**
@@ -215,8 +215,9 @@ export function resolveValue(
 
   // Handle expressions
   if (hasExpression(value)) {
-    // Check if it's a pure expression (ONLY ={{...}} with nothing else)
     const trimmed = value.trim();
+
+    // Check if it's a pure expression (ONLY ={{...}} with nothing else)
     const isPureExpression =
       trimmed.startsWith('={{') &&
       trimmed.endsWith('}}') &&
@@ -226,19 +227,30 @@ export function resolveValue(
       // Pure expression - extract and evaluate
       const expr = extractExpression(value);
       return evaluateExpression(expr, context);
-    } else {
-      // Template string with embedded expressions
-      // Manual parsing to handle balanced brackets
-      let result = value;
+    }
 
-      // Replace ={{...}} first
-      result = replaceExpressions(result, '={{', '}}', context);
+    // Check if it's a template string (starts with = but not ={{)
+    if (trimmed.startsWith('=') && !trimmed.startsWith('={{')) {
+      // Template string: =http://example.com/{{var}}
+      // Remove leading = and process {{...}} replacements
+      let result = trimmed.slice(1);
 
-      // Then replace {{...}}
+      // Replace {{...}} expressions
       result = replaceExpressions(result, '{{', '}}', context);
 
       return result;
     }
+
+    // Template string with embedded ={{...}} or {{...}}
+    let result = value;
+
+    // Replace ={{...}} first
+    result = replaceExpressions(result, '={{', '}}', context);
+
+    // Then replace {{...}}
+    result = replaceExpressions(result, '{{', '}}', context);
+
+    return result;
   }
 
   return value;

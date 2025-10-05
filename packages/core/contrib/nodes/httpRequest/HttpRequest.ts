@@ -148,7 +148,7 @@ export class HttpRequest extends Node {
 
     for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
       try {
-        const method = context.getNodeParameter('method', itemIndex) as string;
+        const method = context.getNodeParameter('method', itemIndex, 'GET') as string;
         const url = context.getNodeParameter('url', itemIndex) as string;
         const responseFormat = context.getNodeParameter('responseFormat', itemIndex, 'autodetect') as string;
 
