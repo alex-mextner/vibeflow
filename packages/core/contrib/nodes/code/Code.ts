@@ -82,10 +82,20 @@ export class Code extends Node {
       $item: (itemIndex: number) => items[itemIndex],
       $items: items,
       $json: item?.json || items[0]?.json || {},
-      $node: context.getNode(),
+
+      // $node - Proxy for accessing other nodes data: $node["Node Name"]
+      $node: new Proxy({} as any, {
+        get: (target, prop: string) => {
+          // Get data from node by name
+          const nodeData = (context as any).getNodeOutputData?.(prop) || [];
+          // Return first item's data for convenient access: $node["NodeName"].json
+          return nodeData[index || 0] || { json: {} };
+        }
+      }),
+
       $workflow: context.getWorkflow(),
 
-      // Access data from other nodes: $('Node Name')
+      // Access data from other nodes: $('Node Name') - alternative syntax
       $: (nodeName: string) => {
         const nodeData = (context as any).getNodeOutputData?.(nodeName) || [];
         return {

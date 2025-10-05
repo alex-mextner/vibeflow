@@ -223,27 +223,34 @@ Execute JavaScript с доступом к items:
 - `$input.all()` - все items из входа
 - `$items` - массив items
 - `$json` - json текущего item
-- `$('Node Name')` - доступ к данным других нод
+- `$node["Node Name"]` - прямой доступ к item другой ноды
+  - `.json` - json data
+  - `.binary` - binary data
+- `$('Node Name')` - доступ с методами
   - `.all()` - все items ноды
   - `.first()` - первый item
   - `.last()` - последний item
   - `.item` - item текущего индекса
   - `.itemMatching(index)` - item с matching pairedItem
+- `$workflow` - workflow info
 - `items(data)` - helper для создания items
 
-**Пример с доступом к другим нодам:**
+**Примеры доступа к другим нодам:**
 ```javascript
-// Получить данные из ноды "HTTP Request"
-const apiData = $('HTTP Request').all();
+// Простой доступ (n8n стиль)
+const rawOutput = $node["AI Agent01"].json.output;
+const apiResponse = $node["HTTP Request"].json.body;
 
-// Получить первый результат
+// Доступ через функцию
+const allResults = $('HTTP Request').all();
 const firstResult = $('HTTP Request').first();
 
-// Скомбинировать данные
+// Комбинирование
 return $input.all().map((item, index) => ({
   json: {
     ...item.json,
-    apiResult: $('HTTP Request').itemMatching(index)?.json
+    aiOutput: $node["AI Agent01"].json.output,
+    apiData: $('HTTP Request').itemMatching(index)?.json
   }
 }));
 ```
