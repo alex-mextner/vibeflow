@@ -122,6 +122,9 @@ export const FlowEditor: React.FC = () => {
     output?: any;
   } | null>(null);
 
+  // Hovered webhook node for play button
+  const [hoveredWebhook, setHoveredWebhook] = useState<string | null>(null);
+
   // Pan/zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -536,21 +539,44 @@ export const FlowEditor: React.FC = () => {
             const isAI = node.name.toLowerCase().includes("ai");
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
             const status = getNodeStatus(node.id || node.name);
+            const nodeId = node.id || node.name;
 
             const handleNodeClick = (e: React.MouseEvent) => {
               e.stopPropagation(); // Prevent canvas panning
 
               // Only show drawer if node has execution status
               if (status && status !== 'idle') {
-                const data = getNodeData(node.id || node.name);
+                const data = getNodeData(nodeId);
                 setSelectedNode({
-                  id: node.id || node.name,
+                  id: nodeId,
                   name: node.name,
                   type: node.type,
                   status,
                   input: data?.input,
                   output: data?.output,
                 });
+              }
+            };
+
+            const handleWebhookTrigger = async (e: React.MouseEvent) => {
+              e.stopPropagation();
+
+              const webhookPath = node.parameters?.path || '/';
+              const cleanPath = webhookPath.startsWith('/') ? webhookPath.slice(1) : webhookPath;
+              const httpMethod = node.parameters?.httpMethod || 'POST';
+
+              try {
+                const response = await fetch(`http://localhost:7576/webhook/${cleanPath}`, {
+                  method: httpMethod,
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ triggered: true, timestamp: Date.now() })
+                });
+
+                if (!response.ok) {
+                  console.error('Webhook trigger failed:', await response.text());
+                }
+              } catch (error) {
+                console.error('Webhook trigger error:', error);
               }
             };
 
@@ -564,6 +590,8 @@ export const FlowEditor: React.FC = () => {
                   cursor: status && status !== 'idle' ? 'pointer' : 'default',
                 }}
                 onClick={handleNodeClick}
+                onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
+                onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
               >
                 {isStickyNote ? (
                   <StickyNote
@@ -579,6 +607,8 @@ export const FlowEditor: React.FC = () => {
                     variant={isWebhook ? "Webhook" : "Default"}
                     label={node.name}
                     status={status}
+                    showPlayButton={isWebhook && hoveredWebhook === nodeId}
+                    onPlayClick={handleWebhookTrigger}
                   />
                 )}
               </div>
