@@ -273,7 +273,9 @@ export class VibeflowServer {
             const params: Record<string, string> = { executionId };
             if (suffix) params.suffix = suffix;
 
-            const result = await this.executor?.resumeFromWebhook(
+            // Execute workflow continuation in background (don't await)
+            // This allows us to return HTTP response immediately
+            this.executor?.resumeFromWebhook(
               executionId,
               waitWebhookPath,
               {
@@ -283,9 +285,16 @@ export class VibeflowServer {
                 query,
                 request: req,
               }
-            );
+            ).catch(error => {
+              console.error("Background workflow execution error:", error);
+            });
 
-            return new Response(JSON.stringify(result), {
+            // Return immediate response
+            return new Response(JSON.stringify({
+              status: "ok",
+              message: "Workflow resumed in background",
+              executionId
+            }), {
               headers: { "Content-Type": "application/json" },
             });
           } catch (error) {
