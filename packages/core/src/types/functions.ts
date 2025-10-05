@@ -5,14 +5,15 @@
 import type {
   INode,
   INodeExecutionData,
-  IRunExecutionData,
-  WorkflowExecuteMode,
-  IWorkflowExecuteAdditionalData,
   NodeConnectionType,
-} from './workflow.ts';
+  WorkflowExecuteMode,
+} from "./workflow.ts";
 
 export type NodeParameterValue = string | number | boolean | undefined | null;
-export type NodeParameterValueType = NodeParameterValue | NodeParameterValue[] | { [key: string]: any };
+export type NodeParameterValueType =
+  | NodeParameterValue
+  | NodeParameterValue[]
+  | { [key: string]: any };
 
 export interface IGetNodeParameterOptions {
   extractValue?: boolean;
@@ -35,12 +36,18 @@ export interface IExecuteFunctionsBase {
     options?: IGetNodeParameterOptions
   ): NodeParameterValueType;
 
-  getInputData(inputIndex?: number, connectionType?: NodeConnectionType): INodeExecutionData[];
+  getInputData(
+    inputIndex?: number,
+    connectionType?: NodeConnectionType
+  ): INodeExecutionData[];
 
   getExecutionCancelSignal?(): AbortSignal | undefined;
   onExecutionCancellation?(handler: () => unknown): void;
 
-  evaluateExpression?(expression: string, itemIndex: number): NodeParameterValueType;
+  evaluateExpression?(
+    expression: string,
+    itemIndex: number
+  ): NodeParameterValueType;
 }
 
 /**
@@ -54,7 +61,10 @@ export interface IExecuteFunctions extends IExecuteFunctionsBase {
 
   continueOnFail(): boolean;
 
-  getInputConnectionData?(inputName: NodeConnectionType, itemIndex: number): Promise<any>;
+  getInputConnectionData?(
+    inputName: NodeConnectionType,
+    itemIndex: number
+  ): Promise<any>;
 
   helpers: {
     httpRequest?(options: IHttpRequestOptions): Promise<any>;
@@ -88,7 +98,7 @@ export interface IExecuteResponseData {
 
 export interface IHttpRequestOptions {
   url: string;
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   headers?: { [key: string]: string };
   body?: any;
   qs?: { [key: string]: any };
@@ -144,7 +154,9 @@ export interface INodeProperties {
   default: any;
   description?: string;
   required?: boolean;
-  options?: Array<{ name: string; value: any; description?: string } | INodeProperties>;
+  options?: Array<
+    { name: string; value: any; description?: string } | INodeProperties
+  >;
   displayOptions?: {
     show?: { [key: string]: any[] };
     hide?: { [key: string]: any[] };
@@ -174,7 +186,7 @@ export interface ICredentialType {
 }
 
 export interface IAuthenticateGeneric {
-  type: 'generic';
+  type: "generic";
   properties: {
     headers?: { [key: string]: string };
     body?: { [key: string]: any };
@@ -186,7 +198,7 @@ export interface ICredentialTestRequest {
   request: {
     baseURL?: string;
     url: string;
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method?: "GET" | "POST" | "PUT" | "DELETE";
   };
 }
 
@@ -195,7 +207,10 @@ export interface ICredentialTestRequest {
  */
 export interface ISupplyDataFunctions extends IExecuteFunctionsBase {
   getCredentials(type: string): Promise<{ [key: string]: any }>;
-  getInputConnectionData(inputName: NodeConnectionType, itemIndex: number): Promise<any>;
+  getInputConnectionData(
+    inputName: NodeConnectionType,
+    itemIndex: number
+  ): Promise<any>;
   addInputData(
     connectionType: NodeConnectionType,
     data: INodeExecutionData[][],
