@@ -455,7 +455,7 @@ export const FlowEditor: React.FC = () => {
         {
           x: node.position?.[0] ?? 0,
           y: node.position?.[1] ?? 0,
-          isAI: node.name.toLowerCase().includes("ai"),
+          isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
           isIf: node.type === "n8n-nodes-base.if"
         },
       ])
@@ -544,7 +544,7 @@ export const FlowEditor: React.FC = () => {
           {workflow?.nodes.map((node) => {
             const [x, y] = node.position;
             const isWebhook = node.type.includes("webhook");
-            const isAI = node.name.toLowerCase().includes("ai");
+            const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
             const status = getNodeStatus(node.id || node.name);
             const nodeId = node.id || node.name;
