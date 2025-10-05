@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(bun add:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Read(/Users/ultra/xp/n8n/**)",
+      "Bash(find:*)"
     ],
     "deny": [],
     "ask": []
