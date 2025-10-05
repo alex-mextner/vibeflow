@@ -146,15 +146,32 @@ const store = server.getExecutionStore();
 const registry = server.getWebhookRegistry();
 ```
 
-## Wait Node
+## Supported Nodes
 
-Портированная из n8n Wait нода с поддержкой:
+### Core Nodes (n8n-nodes-base)
 
-- ✅ **Webhook mode** - ждет POST запроса для продолжения
-- ✅ **Time interval** - ждет N секунд/минут/часов/дней
-- ✅ **Specific time** - ждет до определенной даты/времени
+Реализованы базовые ноды для выполнения большинства workflow:
 
-### Параметры Wait Node
+| Node | Type | Description | Status |
+|------|------|-------------|--------|
+| **Wait** | trigger/control | Pause workflow (webhook/time) | ✅ Full |
+| **IF** | transform | Conditional routing (true/false) | ✅ Full |
+| **Code** | transform | Execute JavaScript | ✅ Full |
+| **HTTP Request** | action | Make HTTP requests | ✅ Full |
+| **Switch** | transform | Multi-branch routing | ✅ Basic |
+| **Split Out** | transform | Split arrays to items | ✅ Full |
+| **Webhook** | trigger | Receive webhooks | ✅ Full |
+
+### Node Examples
+
+#### Wait Node
+
+Пауза workflow с поддержкой:
+- **Webhook mode** - ждет POST запроса
+- **Time interval** - ждет N времени
+- **Specific time** - ждет до даты
+
+**Параметры:**
 
 ```typescript
 {
@@ -176,6 +193,81 @@ const registry = server.getWebhookRegistry();
   }
 }
 ```
+
+#### Code Node
+
+Execute JavaScript с доступом к items:
+
+```typescript
+{
+  "type": "n8n-nodes-base.code",
+  "parameters": {
+    "mode": "runOnceForAllItems",  // or "runOnceForEachItem"
+    "jsCode": `
+      // Access all items
+      const items = $input.all();
+
+      // Transform data
+      return items.map(item => ({
+        json: {
+          ...item.json,
+          processed: true
+        }
+      }));
+    `
+  }
+}
+```
+
+**Sandbox context:**
+- `$input.all()` - все items
+- `$items` - массив items
+- `$json` - json текущего item
+- `items(data)` - helper для создания items
+
+#### HTTP Request Node
+
+Make HTTP requests per item:
+
+```typescript
+{
+  "type": "n8n-nodes-base.httpRequest",
+  "parameters": {
+    "method": "POST",
+    "url": "https://api.example.com/data",
+    "sendHeaders": true,
+    "headerParameters": {
+      "parameters": [
+        {"name": "Authorization", "value": "Bearer token"}
+      ]
+    },
+    "sendBody": true,
+    "bodyParameters": {
+      "parameters": [
+        {"name": "data", "value": "={{$json.value}}"}
+      ]
+    },
+    "responseFormat": "json"
+  }
+}
+```
+
+#### IF Node
+
+Conditional routing:
+
+```typescript
+{
+  "type": "n8n-nodes-base.if",
+  "parameters": {
+    "conditions": {
+      // Filter conditions
+    }
+  }
+}
+```
+
+**Outputs:** `[trueItems, falseItems]`
 
 ## API Routes
 
