@@ -198,6 +198,11 @@ export class HttpRequest extends Node {
           }
         }
 
+        // Replace host.docker.internal with localhost if REPLACE_DOCKER_HOST is set
+        if (process.env.REPLACE_DOCKER_HOST === 'true') {
+          finalUrl = finalUrl.replace(/host\.docker\.internal/g, 'localhost');
+        }
+
         // Make request
         const response = await fetch(finalUrl, fetchOptions);
 

@@ -200,7 +200,12 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
   // Helpers
   helpers = {
     async httpRequest(options: any): Promise<any> {
-      const { method = 'GET', url, body, json = false, headers = {} } = options;
+      let { method = 'GET', url, body, json = false, headers = {} } = options;
+
+      // Replace host.docker.internal with localhost if REPLACE_DOCKER_HOST is set
+      if (process.env.REPLACE_DOCKER_HOST === 'true') {
+        url = url.replace(/host\.docker\.internal/g, 'localhost');
+      }
 
       const fetchOptions: RequestInit = {
         method,
