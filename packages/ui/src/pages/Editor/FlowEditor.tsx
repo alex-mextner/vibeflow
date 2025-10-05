@@ -549,6 +549,18 @@ export const FlowEditor: React.FC = () => {
             const status = getNodeStatus(node.id || node.name);
             const nodeId = node.id || node.name;
 
+            // Determine node variant based on type
+            const getNodeVariant = () => {
+              if (node.type === "n8n-nodes-base.code") return "Code";
+              if (node.type === "n8n-nodes-base.httpRequest") return "HTTP";
+              if (node.type === "n8n-nodes-base.if") return "If";
+              if (node.type === "n8n-nodes-base.switch") return "Switch";
+              if (node.type === "n8n-nodes-base.wait") return "Wait";
+              if (node.type === "n8n-nodes-base.telegram") return "Telegram";
+              if (node.type.includes("webhook")) return "Webhook";
+              return "Default";
+            };
+
             const handleNodeClick = (e: React.MouseEvent) => {
               e.stopPropagation(); // Prevent canvas panning
 
@@ -618,7 +630,7 @@ export const FlowEditor: React.FC = () => {
                   <AIAgentNode label={node.name} status={status} />
                 ) : (
                   <BasicNode
-                    variant={isWebhook ? "Webhook" : "Default"}
+                    variant={getNodeVariant()}
                     label={node.name}
                     status={status}
                     showPlayButton={isWebhook && hoveredWebhook === nodeId}

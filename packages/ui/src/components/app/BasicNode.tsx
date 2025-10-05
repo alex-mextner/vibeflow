@@ -6,12 +6,78 @@ import "./NodeStatus.css";
 export type NodeExecutionStatus = "idle" | "executing" | "success" | "error" | "paused";
 
 interface BasicNodeProps {
-  variant?: "Webhook";
+  variant?: "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default";
   label?: string;
   status?: NodeExecutionStatus;
   showPlayButton?: boolean;
   onPlayClick?: (e: React.MouseEvent) => void;
 }
+
+const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
+  switch (variant) {
+    case "Code":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>Code</title>
+          <path d="M16 18L22 12L16 6M8 6L2 12L8 18" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "HTTP":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>HTTP Request</title>
+          <path d="M10 13C10.4295 13.5741 10.9774 14.0491 11.6066 14.3929C12.2357 14.7367 12.9315 14.9411 13.6467 14.9923C14.3618 15.0435 15.0796 14.9403 15.7513 14.6897C16.4231 14.4392 17.0331 14.047 17.54 13.54L20.54 10.54C21.4508 9.59695 21.9548 8.33394 21.9434 7.02296C21.932 5.71198 21.4061 4.45791 20.4791 3.53087C19.5521 2.60383 18.298 2.07799 16.987 2.0666C15.676 2.0552 14.413 2.55918 13.47 3.46997L11.75 5.17997" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M14 11C13.5705 10.4259 13.0226 9.95083 12.3934 9.60707C11.7642 9.26331 11.0684 9.05889 10.3533 9.00768C9.63816 8.95646 8.92037 9.05965 8.24861 9.31023C7.57685 9.5608 6.96684 9.95303 6.45996 10.46L3.45996 13.46C2.54917 14.403 2.04519 15.666 2.05659 16.977C2.06798 18.288 2.59382 19.5421 3.52086 20.4691C4.4479 21.3961 5.70197 21.922 7.01295 21.9334C8.32393 21.9448 9.58694 21.4408 10.53 20.53L12.24 18.82" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "If":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>If</title>
+          <path d="M7 20L17 4M7 4V8M17 16V20" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "Switch":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>Switch</title>
+          <path d="M16 3L21 8L16 13M8 11L3 16L8 21M21 8H9M3 16H15" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "Wait":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>Wait</title>
+          <circle cx="12" cy="12" r="9" stroke="#787878" strokeWidth="2"/>
+          <path d="M12 7V12L15 15" stroke="#787878" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+      );
+    case "Telegram":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>Telegram</title>
+          <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="#787878" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "Webhook":
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <title>Webhook</title>
+          <path d="M29.9999 28.3H20.0166C18.1833 28.3 16.7666 29.8667 15.8833 31.4667C15.184 32.7787 14.0662 33.8194 12.7076 34.4233C11.349 35.0271 9.82752 35.1595 8.38504 34.7994C6.94255 34.4392 5.66184 33.6072 4.7465 32.4356C3.83116 31.264 3.33372 29.8201 3.33325 28.3333C3.34992 27.1667 3.66659 26 4.28325 25" stroke="#787878" strokeWidth="3.33333" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M10 28.3333L15.2167 18.7C16.1 17.0833 15.3833 15.0667 14.3833 13.5333C13.9114 12.7785 13.5953 11.9368 13.4539 11.0578C13.3125 10.1789 13.3486 9.28055 13.56 8.41577C13.7714 7.55099 14.1538 6.73732 14.6848 6.02274C15.2158 5.30817 15.8845 4.70718 16.6515 4.25523C17.4184 3.80327 18.2682 3.50951 19.1505 3.39127C20.0329 3.27304 20.93 3.33272 21.7889 3.5668C22.6478 3.80088 23.4511 4.20462 24.1515 4.7542C24.8519 5.30377 25.435 5.98805 25.8667 6.76666" stroke="#787878" strokeWidth="3.33333" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M20 10L25.2167 19.55C26.1 21.1667 28.1667 21.6667 30 21.6667C31.7681 21.6667 33.4638 22.369 34.714 23.6193C35.9643 24.8695 36.6667 26.5652 36.6667 28.3333C36.6667 30.1014 35.9643 31.7971 34.714 33.0474C33.4638 34.2976 31.7681 35 30 35" stroke="#787878" strokeWidth="3.33333" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    default:
+      return (
+        <svg className="webhook-icon" width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <title>Node</title>
+          <circle cx="12" cy="12" r="9" stroke="#787878" strokeWidth="2"/>
+          <circle cx="12" cy="12" r="3" fill="#787878"/>
+        </svg>
+      );
+  }
+};
 
 export const BasicNode: React.FC<BasicNodeProps> = ({
   variant = "Webhook",
@@ -22,7 +88,11 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
 }) => {
   return (
     <div className="basic-node">
-      <div className={cn("node-square webhook-node", `node-${status}`)}>
+      <div className={cn(
+        "node-square",
+        variant === "Webhook" ? "webhook-node" : "default-node",
+        `node-${status}`
+      )}>
         {showPlayButton ? (
           <button
             type="button"
@@ -39,37 +109,7 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
             </svg>
           </button>
         ) : (
-          <svg
-            className="webhook-icon"
-            width="40"
-            height="40"
-            viewBox="0 0 40 40"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <title>Webhook</title>
-            <path
-              d="M29.9999 28.3H20.0166C18.1833 28.3 16.7666 29.8667 15.8833 31.4667C15.184 32.7787 14.0662 33.8194 12.7076 34.4233C11.349 35.0271 9.82752 35.1595 8.38504 34.7994C6.94255 34.4392 5.66184 33.6072 4.7465 32.4356C3.83116 31.264 3.33372 29.8201 3.33325 28.3333C3.34992 27.1667 3.66659 26 4.28325 25"
-              stroke="#787878"
-              strokeWidth="3.33333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M10 28.3333L15.2167 18.7C16.1 17.0833 15.3833 15.0667 14.3833 13.5333C13.9114 12.7785 13.5953 11.9368 13.4539 11.0578C13.3125 10.1789 13.3486 9.28055 13.56 8.41577C13.7714 7.55099 14.1538 6.73732 14.6848 6.02274C15.2158 5.30817 15.8845 4.70718 16.6515 4.25523C17.4184 3.80327 18.2682 3.50951 19.1505 3.39127C20.0329 3.27304 20.93 3.33272 21.7889 3.5668C22.6478 3.80088 23.4511 4.20462 24.1515 4.7542C24.8519 5.30377 25.435 5.98805 25.8667 6.76666"
-              stroke="#787878"
-              strokeWidth="3.33333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M20 10L25.2167 19.55C26.1 21.1667 28.1667 21.6667 30 21.6667C31.7681 21.6667 33.4638 22.369 34.714 23.6193C35.9643 24.8695 36.6667 26.5652 36.6667 28.3333C36.6667 30.1014 35.9643 31.7971 34.714 33.0474C33.4638 34.2976 31.7681 35 30 35"
-              stroke="#787878"
-              strokeWidth="3.33333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <NodeIcon variant={variant} />
         )}
         <div className="connection-port-right"></div>
       </div>

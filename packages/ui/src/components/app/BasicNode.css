@@ -27,13 +27,32 @@
   border-radius: 48px 16px 16px 48px;
 }
 
-.webhook-icon {
+.default-node {
+  padding: 30px;
+  border-radius: 16px;
+  justify-content: center;
+}
+
+.default-node .webhook-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.webhook-node .webhook-icon {
   width: 40px;
   height: 40px;
   aspect-ratio: 1/1;
   position: absolute;
   left: 24px;
   top: 20px;
+}
+
+.webhook-icon {
+  width: 40px;
+  height: 40px;
+  aspect-ratio: 1/1;
 }
 
 .connection-port-right {
