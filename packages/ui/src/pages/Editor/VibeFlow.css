@@ -10,7 +10,7 @@
 .vibeflow-container {
   width: 100vw;
   height: 100vh;
-  background: #fff;
+  background: var(--bg-primary);
   position: relative;
   overflow: hidden;
 }
@@ -22,9 +22,9 @@
   top: 0;
   width: 194px;
   height: 100vh;
-  background: #fff;
-  box-shadow: 0px 1px 4px 0px rgba(12, 12, 13, 0.1),
-    0px 1px 4px 0px rgba(12, 12, 13, 0.05);
+  background: var(--bg-primary);
+  box-shadow: 0px 1px 4px 0px var(--shadow-color),
+    0px 1px 4px 0px var(--shadow-color);
   display: flex;
   flex-direction: column;
   padding: 0 16px 16px 16px;
@@ -54,7 +54,7 @@
 }
 
 .logo-text {
-  color: #000;
+  color: var(--text-primary);
   font-size: 22px;
   font-weight: 700;
   line-height: 28px;
@@ -68,7 +68,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: #333;
+  color: var(--text-secondary);
 }
 
 .app-menu {
@@ -79,7 +79,7 @@
 }
 
 .menu-item {
-  color: #000;
+  color: var(--text-primary);
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -89,7 +89,7 @@
 }
 
 .menu-item:hover {
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .flows-submenu {
@@ -107,7 +107,7 @@
 }
 
 .flows-header span {
-  color: #000;
+  color: var(--text-primary);
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -140,7 +140,7 @@
   justify-content: center;
   align-items: center;
   gap: 10px;
-  color: #8e8e93;
+  color: var(--text-tertiary);
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
@@ -150,12 +150,12 @@
 }
 
 .submenu-item.active {
-  color: #000;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
 .submenu-item:hover {
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .aux-menu {
@@ -183,8 +183,8 @@
   padding: 0 32px;
   justify-content: space-between;
   align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
   transition: left 0.3s ease, width 0.3s ease;
 }
 
@@ -262,7 +262,7 @@
 }
 
 .flow-title {
-  color: #000;
+  color: var(--text-primary);
   font-size: 22px;
   font-weight: 400;
   line-height: 28px;
@@ -286,7 +286,7 @@
   top: 66px;
   width: calc(100% - 194px);
   height: calc(100% - 66px);
-  background: #fff;
+  background: var(--bg-primary);
   overflow: hidden;
   transition: left 0.3s ease, width 0.3s ease;
 }
@@ -299,7 +299,7 @@
 .dots-background {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, #d8d8d8 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -333,8 +333,8 @@
   gap: 26px;
   align-self: stretch;
   aspect-ratio: 1/1;
-  border: 10px solid rgba(0, 0, 0, 0.1);
-  background: #fff;
+  border: 10px solid var(--node-border);
+  background: var(--bg-primary);
   position: relative;
 }
 
@@ -366,7 +366,7 @@
 }
 
 .node-title {
-  color: #000;
+  color: var(--text-primary);
   text-align: center;
   font-size: 15px;
   font-weight: 400;
@@ -447,8 +447,8 @@
   justify-content: center;
   align-items: center;
   align-self: stretch;
-  background: rgba(255, 255, 255, 0.5);
-  color: #000;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   text-align: center;
   font-size: 12px;
   font-weight: 400;
@@ -476,8 +476,8 @@
   align-items: center;
   gap: 46px;
   flex-shrink: 0;
-  border: 10px solid rgba(0, 0, 0, 0.1);
-  background: #fff;
+  border: 10px solid var(--node-border);
+  background: var(--bg-primary);
 }
 
 .mashroom-source-point {
@@ -511,7 +511,7 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--bg-primary);
   position: absolute;
   left: -4px;
   top: -20px;
@@ -526,7 +526,7 @@
   width: 72px;
   transform: rotate(90deg);
   flex-shrink: 0;
-  color: #000;
+  color: var(--text-primary);
   text-align: center;
   font-size: 12px;
   font-weight: 400;
@@ -550,7 +550,7 @@
   justify-content: center;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: var(--bg-primary);
   z-index: 3;
 }
 
@@ -697,7 +697,7 @@
   border: none;
   background: transparent;
   outline: none;
-  color: #000;
+  color: var(--text-primary);
   font-size: 17px;
   width: 100%;
 }

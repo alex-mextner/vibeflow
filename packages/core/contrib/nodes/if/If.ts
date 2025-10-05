@@ -9,6 +9,10 @@ import type {
   IExecuteFunctions,
   INodeExecutionData,
 } from '../../../src/types/index.ts';
+import {
+  createExpressionContext,
+  resolveValue,
+} from '../../../src/engine/expression-evaluator.ts';
 
 export class If extends Node {
   description: INodeTypeDescription = {
@@ -66,8 +70,50 @@ export class If extends Node {
           // Evaluate filter conditions
           if (conditions && Array.isArray(conditions.conditions)) {
             const conditionResults = conditions.conditions.map((condition: any) => {
-              const leftValue = condition.leftValue;
-              const rightValue = condition.rightValue;
+              // Get values - these might be expressions that need evaluation
+              // Use getNodeParameter to ensure expressions are evaluated
+              let leftValue = condition.leftValue;
+              let rightValue = condition.rightValue;
+
+              // If the values are expression strings (={{...}}), we need to evaluate them
+              // Since they're nested in the conditions object, getNodeParameter won't auto-evaluate
+              // We need to manually trigger evaluation via the expression evaluator
+              if (typeof leftValue === 'string' && leftValue.startsWith('={{')) {
+                // Helper to get node data - works with ExecutionContext
+                const getNodeData = (nodeName: string) => {
+                  // ExecutionContext has this method, but it's not in IExecuteFunctions interface
+                  if ('getNodeOutputData' in context && typeof (context as any).getNodeOutputData === 'function') {
+                    return (context as any).getNodeOutputData(nodeName);
+                  }
+                  return [];
+                };
+
+                const expressionContext = createExpressionContext(
+                  context.getInputData(),
+                  itemIndex,
+                  undefined,
+                  getNodeData
+                );
+                leftValue = resolveValue(leftValue, expressionContext);
+              }
+
+              if (typeof rightValue === 'string' && rightValue.startsWith('={{')) {
+                const getNodeData = (nodeName: string) => {
+                  if ('getNodeOutputData' in context && typeof (context as any).getNodeOutputData === 'function') {
+                    return (context as any).getNodeOutputData(nodeName);
+                  }
+                  return [];
+                };
+
+                const expressionContext = createExpressionContext(
+                  context.getInputData(),
+                  itemIndex,
+                  undefined,
+                  getNodeData
+                );
+                rightValue = resolveValue(rightValue, expressionContext);
+              }
+
               const operator = condition.operator;
 
               if (!operator || !operator.type) {

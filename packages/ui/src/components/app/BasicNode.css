@@ -17,8 +17,8 @@
   gap: 26px;
   align-self: stretch;
   aspect-ratio: 1/1;
-  border: 10px solid rgba(0, 0, 0, 0.1);
-  background: #fff;
+  border: 10px solid var(--node-border);
+  background: var(--bg-primary);
   position: relative;
 }
 
@@ -71,14 +71,14 @@
   justify-content: center;
   align-items: center;
   align-self: stretch;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-secondary);
   position: relative;
 }
 
 .node-label-text {
   width: 100px;
   align-self: stretch;
-  color: #000;
+  color: var(--text-primary);
   text-align: center;
   font-feature-settings: "liga" off, "clig" off;
   font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;

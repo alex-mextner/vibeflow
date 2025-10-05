@@ -39,16 +39,16 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           {/* Status Badge */}
           {node?.status && (
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-gray-700">Status:</span>
+              <span className="text-sm font-medium text-foreground/70">Status:</span>
               <span
                 className={`px-2 py-1 text-xs font-medium rounded-full ${
                   node.status === "executing"
-                    ? "bg-orange-100 text-orange-700"
+                    ? "bg-orange-500/20 text-orange-400"
                     : node.status === "success"
-                    ? "bg-green-100 text-green-700"
+                    ? "bg-green-500/20 text-green-400"
                     : node.status === "error"
-                    ? "bg-red-100 text-red-700"
-                    : "bg-gray-100 text-gray-700"
+                    ? "bg-red-500/20 text-red-400"
+                    : "bg-muted text-muted-foreground"
                 }`}
               >
                 {node.status}
@@ -59,11 +59,11 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           {/* Input Data */}
           {node?.input && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
+              <h3 className="text-sm font-semibold text-foreground mb-2">
                 Input Data
               </h3>
-              <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                <pre className="text-xs text-gray-700 whitespace-pre-wrap break-words font-mono">
+              <div className="bg-muted/50 rounded-lg p-3 border border-border">
+                <pre className="text-xs text-muted-foreground whitespace-pre-wrap break-words font-mono">
                   {JSON.stringify(node.input, null, 2)}
                 </pre>
               </div>
@@ -73,11 +73,11 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
           {/* Output Data (only if completed) */}
           {hasOutput && node?.output && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
+              <h3 className="text-sm font-semibold text-foreground mb-2">
                 Output Data
               </h3>
-              <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                <pre className="text-xs text-gray-700 whitespace-pre-wrap break-words font-mono">
+              <div className="bg-muted/50 rounded-lg p-3 border border-border">
+                <pre className="text-xs text-muted-foreground whitespace-pre-wrap break-words font-mono">
                   {JSON.stringify(node.output, null, 2)}
                 </pre>
               </div>
@@ -86,14 +86,14 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
 
           {/* Executing message */}
           {isExecuting && !hasOutput && (
-            <div className="text-sm text-gray-500 italic">
+            <div className="text-sm text-muted-foreground italic">
               Node is currently executing...
             </div>
           )}
 
           {/* No data message */}
           {!node?.input && !node?.output && !isExecuting && (
-            <div className="text-sm text-gray-500 italic">
+            <div className="text-sm text-muted-foreground italic">
               No execution data available yet
             </div>
           )}

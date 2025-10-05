@@ -16,8 +16,8 @@
   gap: 12px;
   flex-shrink: 0;
   border-radius: 24px;
-  border: 10px solid rgba(0, 0, 0, 0.10);
-  background: #FFF;
+  border: 10px solid var(--node-border);
+  background: var(--bg-primary);
   position: relative;
 }
 
@@ -30,7 +30,7 @@
 }
 
 .ai-agent-label {
-  color: #000;
+  color: var(--text-primary);
   text-align: center;
   font-feature-settings: 'liga' off, 'clig' off;
   font-family: 'SF Pro', -apple-system, Roboto, Helvetica, sans-serif;
@@ -143,7 +143,7 @@
   position: absolute;
   left: 21px;
   top: -24px;
-  background: rgba(255, 255, 255, 0.50);
+  background: var(--bg-secondary);
 }
 
 .label-top-right {
@@ -155,7 +155,7 @@
   position: absolute;
   right: 21px;
   top: -24px;
-  background: rgba(255, 255, 255, 0.50);
+  background: var(--bg-secondary);
 }
 
 /* Bottom labels */
@@ -168,7 +168,7 @@
   position: absolute;
   left: 21px;
   bottom: -24px;
-  background: rgba(255, 255, 255, 0.50);
+  background: var(--bg-secondary);
 }
 
 .label-bottom-center {
@@ -180,7 +180,7 @@
   position: absolute;
   left: 79px;
   bottom: -24px;
-  background: rgba(255, 255, 255, 0.50);
+  background: var(--bg-secondary);
 }
 
 .label-bottom-right {
@@ -192,5 +192,5 @@
   position: absolute;
   right: 22px;
   bottom: -24px;
-  background: rgba(255, 255, 255, 0.50);
+  background: var(--bg-secondary);
 }
