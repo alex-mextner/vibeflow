@@ -476,6 +476,180 @@ bun test
 }
 ```
 
+# External n8n Nodes Support
+
+Vibeflow автоматически загружает и поддерживает внешние n8n ноды из npm пакетов.
+
+## Как это работает
+
+1. **NodeLoader** сканирует `node_modules` в поисках пакетов с полем `n8n.nodes` в `package.json`
+2. Автоматически импортирует и регистрирует найденные ноды
+3. Ноды становятся доступны в workflow наравне со встроенными
+
+## Установка внешних нод
+
+### Brave Search
+
+```bash
+bun add @brave/n8n-nodes-brave-search
+```
+
+### Playwright Scripts
+
+```bash
+bun add n8n-nodes-playwright-scripts
+```
+
+## Тестирование
+
+### 1. Установите тестовые пакеты
+
+```bash
+cd packages/core
+bun add @brave/n8n-nodes-brave-search
+bun add n8n-nodes-playwright-scripts
+```
+
+### 2. Запустите тестовый сервер
+
+```bash
+bun run test-external-nodes.ts
+```
+
+### 3. Проверьте загруженные ноды
+
+```bash
+# Список всех нод
+curl http://localhost:3001/nodes
+
+# Статус сервера (включая количество загруженных внешних нод)
+curl http://localhost:3001/status
+```
+
+## Использование в коде
+
+```typescript
+import { VibeflowServer } from '@vibeflow/core';
+
+const server = new VibeflowServer(
+  {
+    // Ваши встроенные ноды
+    'n8n-nodes-base.if': If,
+    'n8n-nodes-base.code': Code,
+  },
+  {
+    port: 3000,
+    autoLoadExternalNodes: true, // По умолчанию true
+  }
+);
+
+// Инициализация загружает внешние ноды
+await server.init();
+
+// Запуск сервера
+server.start();
+
+// Проверка загруженных пакетов
+console.log(server.getLoadedNodes());
+```
+
+## Отключение автозагрузки
+
+```typescript
+const server = new VibeflowServer(
+  builtinNodes,
+  {
+    autoLoadExternalNodes: false, // Отключить автозагрузку
+  }
+);
+```
+
+## Структура n8n пакета
+
+Внешний пакет должен иметь в `package.json`:
+
+```json
+{
+  "name": "@my/custom-nodes",
+  "n8n": {
+    "nodes": [
+      "dist/nodes/MyNode/MyNode.node.js"
+    ],
+    "credentials": [
+      "dist/credentials/MyNodeApi.credentials.js"
+    ]
+  }
+}
+```
+
+## Поддерживаемые пакеты
+
+✅ **Протестировано:**
+
+- `@brave/n8n-nodes-brave-search` - Brave Search API
+- `n8n-nodes-playwright-scripts` - Playwright automation
+
+✅ **Должно работать с любыми n8n community nodes:**
+
+- Любой пакет с полем `n8n.nodes` в package.json
+- Совместимость с n8n node API
+
+## Troubleshooting
+
+### Нода не загружается
+
+1. Проверьте, что пакет установлен: `ls node_modules/@brave/`
+2. Проверьте `package.json` пакета на наличие поля `n8n.nodes`
+3. Посмотрите логи при запуске сервера
+
+### Ошибки при инициализации
+
+Сервер логирует все ошибки загрузки:
+
+```
+⚠ Failed to load 1 package(s):
+  - @brave/n8n-nodes-brave-search: Cannot find module...
+```
+
+## API Endpoints
+
+### GET /nodes
+
+Возвращает список всех доступных нод:
+
+```json
+{
+  "nodes": [
+    "n8n-nodes-base.code",
+    "n8n-nodes-base.if",
+    "@brave/n8n-nodes-brave-search.braveSearch"
+  ],
+  "externalPackages": [
+    "@brave/n8n-nodes-brave-search",
+    "n8n-nodes-playwright-scripts"
+  ]
+}
+```
+
+### GET /status
+
+Включает информацию о загруженных нодах:
+
+```json
+{
+  "status": "running",
+  "executions": 0,
+  "webhooks": 0,
+  "nodes": {
+    "total": 15,
+    "external": [
+      "@brave/n8n-nodes-brave-search",
+      "n8n-nodes-playwright-scripts"
+    ]
+  }
+}
+```
+
 ## Лицензия
 
 MIT

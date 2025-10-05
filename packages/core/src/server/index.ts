@@ -5,23 +5,47 @@
 import { WorkflowExecutor, type NodeRegistry } from '../engine/workflow-executor.ts';
 import { ExecutionStore } from '../engine/execution-store.ts';
 import { WebhookRegistry } from '../engine/webhook-registry.ts';
+import { NodeLoader } from '../engine/node-loader.ts';
 import type { IWorkflowBase } from '../types/index.ts';
 
 export interface ServerConfig {
   port?: number;
   hostname?: string;
   baseUrl?: string;
+  /**
+   * Automatically load external n8n nodes from node_modules
+   * @default true
+   */
+  autoLoadExternalNodes?: boolean;
+  /**
+   * Project root path for node loading
+   * @default process.cwd()
+   */
+  projectRoot?: string;
 }
 
 export class VibeflowServer {
   private executor: WorkflowExecutor;
   private executionStore = new ExecutionStore();
   private webhookRegistry = new WebhookRegistry();
+  private nodeRegistry: NodeRegistry;
+  private loadedNodes: string[] = [];
 
   constructor(
-    private nodeRegistry: NodeRegistry,
+    builtinNodeRegistry: NodeRegistry,
     private config: ServerConfig = {}
   ) {
+    this.nodeRegistry = builtinNodeRegistry;
+  }
+
+  /**
+   * Initialize server and load external nodes if enabled
+   */
+  async init(): Promise<void> {
+    if (this.config.autoLoadExternalNodes !== false) {
+      await this.loadExternalNodes();
+    }
+
     this.executor = new WorkflowExecutor(
       this.executionStore,
       this.webhookRegistry,
@@ -29,7 +53,41 @@ export class VibeflowServer {
     );
   }
 
+  /**
+   * Load external nodes from node_modules
+   */
+  private async loadExternalNodes(): Promise<void> {
+    const loader = new NodeLoader(this.config.projectRoot);
+    const result = await loader.loadExternalNodes(this.nodeRegistry);
+
+    this.nodeRegistry = result.registry;
+    this.loadedNodes = result.loaded;
+
+    if (result.loaded.length > 0) {
+      console.log(`✓ Loaded ${result.loaded.length} external node package(s):`);
+      result.loaded.forEach((pkg) => console.log(`  - ${pkg}`));
+    }
+
+    if (result.failed.length > 0) {
+      console.warn(`⚠ Failed to load ${result.failed.length} package(s):`);
+      result.failed.forEach(({ package: pkg, error }) => {
+        console.warn(`  - ${pkg}: ${error}`);
+      });
+    }
+  }
+
+  /**
+   * Get list of loaded external node packages
+   */
+  getLoadedNodes(): string[] {
+    return this.loadedNodes;
+  }
+
   start() {
+    if (!this.executor) {
+      throw new Error('Server not initialized. Call await server.init() before start()');
+    }
+
     const port = this.config.port || 3000;
     const hostname = this.config.hostname || 'localhost';
 
@@ -158,6 +216,23 @@ export class VibeflowServer {
               status: 'running',
               executions: this.executionStore.getAllExecutions().length,
               webhooks: this.webhookRegistry.getAllWebhooks().size,
+              nodes: {
+                total: Object.keys(this.nodeRegistry).length,
+                external: this.loadedNodes,
+              },
+            }),
+            {
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+        }
+
+        // Nodes route: GET /nodes
+        if (req.method === 'GET' && path === '/nodes') {
+          return new Response(
+            JSON.stringify({
+              nodes: Object.keys(this.nodeRegistry).sort(),
+              externalPackages: this.loadedNodes,
             }),
             {
               headers: { 'Content-Type': 'application/json' },
@@ -174,6 +249,7 @@ export class VibeflowServer {
     console.log(`   POST ${baseUrl}/execute - Execute workflow`);
     console.log(`   POST ${baseUrl}/webhook/:executionId/:suffix - Resume webhook`);
     console.log(`   GET  ${baseUrl}/status - Server status`);
+    console.log(`   GET  ${baseUrl}/nodes - List all available nodes`);
 
     return server;
   }

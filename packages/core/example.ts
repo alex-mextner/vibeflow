@@ -1,5 +1,5 @@
 /**
- * Example: Running a Wait workflow
+ * Example: Running a Wait workflow with auto-loaded external nodes
  */
 
 import {
@@ -10,10 +10,13 @@ import {
   HttpRequest,
   Switch,
   SplitOut,
-  Webhook
+  Webhook,
+  Telegram,
+  Markdown,
+  SplitInBatches,
 } from './index.ts';
 
-// Create server with node registry
+// Create server with builtin node registry
 const server = new VibeflowServer(
   {
     'n8n-nodes-base.wait': Wait,
@@ -23,14 +26,19 @@ const server = new VibeflowServer(
     'n8n-nodes-base.switch': Switch,
     'n8n-nodes-base.splitOut': SplitOut,
     'n8n-nodes-base.webhook': Webhook,
+    'n8n-nodes-base.telegram': Telegram,
+    'n8n-nodes-base.markdown': Markdown,
+    'n8n-nodes-base.splitInBatches': SplitInBatches,
   },
   {
     port: 3000,
     baseUrl: 'http://localhost:3000',
+    autoLoadExternalNodes: true, // This will auto-load nodes from node_modules
   }
 );
 
-// Start server
+// Initialize and start server
+await server.init();
 server.start();
 
 // Example workflow with Wait node
