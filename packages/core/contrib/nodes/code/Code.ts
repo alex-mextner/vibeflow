@@ -125,6 +125,19 @@ export class Code extends Node {
       },
       // Helper to create new items
       items: (data: any[]) => data.map(json => ({ json })),
+      // Helper to parse JSON with fallback for markdown code blocks
+      parseJSON: (text: string) => {
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          // Try to extract JSON from markdown code block
+          const jsonMatch = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+          if (jsonMatch) {
+            return JSON.parse(jsonMatch[1]);
+          }
+          throw new Error(`Failed to parse JSON: ${e instanceof Error ? e.message : String(e)}\nText: ${text.substring(0, 500)}`);
+        }
+      },
     });
 
     try {
