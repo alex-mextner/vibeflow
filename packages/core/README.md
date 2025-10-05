@@ -1,0 +1,276 @@
+# Vibeflow Core
+
+**Универсальный движок выполнения workflow, совместимый с n8n конфигами.**
+
+## Что это?
+
+Vibeflow Core - это lightweight execution engine для воркфлоу, который:
+
+- ✅ **Совместим с n8n** - читает и выполняет n8n workflow JSON
+- 🚀 **Работает на Bun** - быстрый, современный runtime
+- 🔗 **Поддерживает Wait/Webhook** - паузит и возобновляет воркфлоу через webhook
+- 📦 **Модульная архитектура** - ноды как отдельные пакеты (в будущем)
+
+## Архитектура
+
+```
+packages/core/
+├── src/
+│   ├── types/           # n8n-совместимые типы
+│   ├── engine/          # Execution Engine
+│   │   ├── workflow-executor.ts
+│   │   ├── node-executor.ts
+│   │   ├── execution-context.ts
+│   │   ├── webhook-registry.ts
+│   │   └── execution-store.ts
+│   └── server/          # Bun HTTP Server
+└── contrib/nodes/       # Базовые ноды
+    ├── base/            # Node, WebhookNode
+    └── wait/            # Wait нода (из n8n)
+```
+
+## Быстрый старт
+
+### 1. Установка
+
+```bash
+cd packages/core
+bun install
+```
+
+### 2. Запуск примера
+
+```bash
+bun run dev
+```
+
+Это запустит сервер на `http://localhost:3000` с примером Wait-ноды.
+
+### 3. Использование API
+
+#### Выполнить workflow:
+
+```bash
+curl -X POST http://localhost:3000/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow": {
+      "nodes": [{
+        "id": "wait-01",
+        "name": "Wait for Input",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1,
+        "position": [100, 100],
+        "parameters": {
+          "resume": "webhook",
+          "options": {
+            "webhookSuffix": "/step1"
+          }
+        }
+      }],
+      "connections": {}
+    }
+  }'
+```
+
+**Ответ:**
+```json
+{
+  "executionId": "exec_1759661199836_2ohzb5mxj",
+  "result": [[]],
+  "webhooks": [{
+    "path": "exec_1759661199836_2ohzb5mxj/step1",
+    "url": "http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1",
+    "info": {
+      "executionId": "exec_1759661199836_2ohzb5mxj",
+      "workflowId": "default",
+      "nodeName": "Wait for Input"
+    }
+  }]
+}
+```
+
+#### Продолжить через webhook:
+
+```bash
+curl -X POST http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1 \
+  -H "Content-Type: application/json" \
+  -d '{"answer": "yes", "data": 123}'
+```
+
+**Ответ:**
+```json
+{
+  "status": "success"
+}
+```
+
+#### Проверить статус сервера:
+
+```bash
+curl http://localhost:3000/status
+```
+
+**Ответ:**
+```json
+{
+  "status": "running",
+  "executions": 1,
+  "webhooks": 1
+}
+```
+
+## Программное использование
+
+```typescript
+import { VibeflowServer, Wait } from 'core';
+
+// Создать сервер с registry нод
+const server = new VibeflowServer(
+  {
+    'n8n-nodes-base.wait': Wait,
+    // Добавь свои ноды здесь
+  },
+  {
+    port: 3000,
+    baseUrl: 'http://localhost:3000'
+  }
+);
+
+// Запустить
+server.start();
+
+// Получить доступ к компонентам
+const executor = server.getExecutor();
+const store = server.getExecutionStore();
+const registry = server.getWebhookRegistry();
+```
+
+## Wait Node
+
+Портированная из n8n Wait нода с поддержкой:
+
+- ✅ **Webhook mode** - ждет POST запроса для продолжения
+- ✅ **Time interval** - ждет N секунд/минут/часов/дней
+- ✅ **Specific time** - ждет до определенной даты/времени
+
+### Параметры Wait Node
+
+```typescript
+{
+  "type": "n8n-nodes-base.wait",
+  "parameters": {
+    "resume": "webhook",  // "webhook" | "timeInterval" | "specificTime"
+
+    // Для webhook:
+    "options": {
+      "webhookSuffix": "/step1"  // URL suffix
+    },
+
+    // Для timeInterval:
+    "amount": 5,
+    "unit": "seconds",  // "seconds" | "minutes" | "hours" | "days"
+
+    // Для specificTime:
+    "dateTime": "2024-12-31T23:59:59Z"
+  }
+}
+```
+
+## API Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/execute` | Выполнить workflow |
+| POST | `/webhook/:executionId/:suffix` | Продолжить паузнутый workflow |
+| GET | `/status` | Статус сервера (executions, webhooks) |
+
+## Как это работает
+
+### Webhook Flow:
+
+1. **Execute** → Воркфлоу доходит до Wait ноды с `resume: "webhook"`
+2. **Pause** → Execution сохраняется в ExecutionStore
+3. **Register** → Webhook регистрируется в WebhookRegistry
+4. **Wait** → Возвращается webhook URL клиенту
+5. **Resume** → POST на webhook URL продолжает execution
+6. **Cleanup** → Execution и webhook удаляются
+
+### Time-based Flow:
+
+- **< 65 сек**: Простой `setTimeout`, execution остается активным
+- **> 65 сек**: `putExecutionToWait()`, сохраняется в store для resume позже
+
+## Совместимость с n8n
+
+### Что работает:
+- ✅ Базовая структура workflow (nodes, connections)
+- ✅ Wait node в webhook режиме
+- ✅ Execution context (getNodeParameter, getInputData)
+- ✅ Webhook механизм
+
+### Что пока не реализовано:
+- ❌ Credentials system
+- ❌ Expression evaluation (`={{...}}`)
+- ❌ Complex node connections (parallel execution)
+- ❌ Error handling & retry logic
+- ❌ Execution history & persistence
+
+## Roadmap
+
+- [ ] Expression evaluator
+- [ ] Database persistence (SQLite через Bun)
+- [ ] Parallel node execution
+- [ ] Credentials system (optional)
+- [ ] Custom vibeflow.* namespace для наших нод
+- [ ] NPM packages для contrib nodes
+- [ ] UI для визуализации (интеграция с packages/ui)
+
+## Разработка
+
+```bash
+# Запуск с hot reload
+bun run dev
+
+# Запуск без reload
+bun run start
+
+# Тесты (coming soon)
+bun test
+```
+
+## Структура Workflow
+
+Пример n8n-совместимого workflow:
+
+```json
+{
+  "nodes": [
+    {
+      "id": "unique-id",
+      "name": "Node Name",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [x, y],
+      "parameters": { /* node-specific */ }
+    }
+  ],
+  "connections": {
+    "Node Name": {
+      "main": [[{
+        "node": "Next Node",
+        "type": "main",
+        "index": 0
+      }]]
+    }
+  }
+}
+```
+
+## Лицензия
+
+MIT
+
+---
+
+**Сделано с ❤️ для vibeflow**
