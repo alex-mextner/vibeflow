@@ -434,32 +434,36 @@ export const FlowEditor: React.FC = () => {
     const nodePositions = new Map(
       workflow.nodes.map((node) => [
         node.name,
-        { x: node.position?.[0] ?? 0, y: node.position?.[1] ?? 0 },
+        {
+          x: node.position?.[0] ?? 0,
+          y: node.position?.[1] ?? 0,
+          isAI: node.name.toLowerCase().includes("ai")
+        },
       ])
     );
 
     const lines: JSX.Element[] = [];
 
     Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
-      const fromPos = nodePositions.get(fromNodeName);
-      if (!fromPos) return;
+      const fromNode = nodePositions.get(fromNodeName);
+      if (!fromNode) return;
 
       conns.main?.forEach((outputGroup, outputIndex) => {
         outputGroup.forEach((conn, connIndex) => {
-          const toPos = nodePositions.get(conn.node);
-          if (!toPos) return;
+          const toNode = nodePositions.get(conn.node);
+          if (!toNode) return;
 
-          // Approximate node width/height for connection points
-          const nodeWidth = 100;
+          // AI Agent nodes are 200px wide, basic nodes are 100px
+          const fromWidth = fromNode.isAI ? 200 : 100;
           const nodeHeight = 100;
 
           lines.push(
             <ConnectionLine
               key={`${fromNodeName}-${conn.node}-${outputIndex}-${connIndex}`}
-              x1={fromPos.x + nodeWidth}
-              y1={fromPos.y + nodeHeight / 2}
-              x2={toPos.x}
-              y2={toPos.y + nodeHeight / 2}
+              x1={fromNode.x + fromWidth}
+              y1={fromNode.y + nodeHeight / 2}
+              x2={toNode.x}
+              y2={toNode.y + nodeHeight / 2}
             />
           );
         });
