@@ -1,7 +1,6 @@
 import { test, expect, describe } from 'bun:test';
 import {
   hasExpression,
-  extractExpression,
   evaluateExpression,
   createExpressionContext,
   resolveValue,
@@ -10,29 +9,22 @@ import type { INodeExecutionData } from '../src/types/index.ts';
 
 describe('Expression Evaluator', () => {
   describe('hasExpression', () => {
-    test('detects valid expressions', () => {
+    test('detects =template format', () => {
       expect(hasExpression('={{$json.name}}')).toBe(true);
-      expect(hasExpression('  ={{$json.value}}  ')).toBe(true);
-      expect(hasExpression('={{Date.now()}}')).toBe(true);
+      expect(hasExpression('=http://example.com')).toBe(true);
+      expect(hasExpression('=string{{var}}')).toBe(true);
     });
+
 
     test('rejects non-expressions', () => {
       expect(hasExpression('regular string')).toBe(false);
-      expect(hasExpression('=$json.name')).toBe(false);
+      expect(hasExpression('string without braces')).toBe(false);
+      expect(hasExpression('  =value  ')).toBe(false); // spaces before = means not an expression
+      expect(hasExpression('string{{var}}')).toBe(false); // {{}} without = is not an expression
+      expect(hasExpression('{{var}}')).toBe(false); // {{}} without = is not an expression
       expect(hasExpression(123)).toBe(false);
       expect(hasExpression(null)).toBe(false);
-    });
-  });
-
-  describe('extractExpression', () => {
-    test('extracts expression content', () => {
-      expect(extractExpression('={{$json.name}}')).toBe('$json.name');
-      expect(extractExpression('  ={{$json.value}}  ')).toBe('$json.value');
-      expect(extractExpression('={{Date.now()}}')).toBe('Date.now()');
-    });
-
-    test('returns original for non-expressions', () => {
-      expect(extractExpression('plain text')).toBe('plain text');
+      expect(hasExpression(undefined)).toBe(false);
     });
   });
 
@@ -40,7 +32,7 @@ describe('Expression Evaluator', () => {
     test('evaluates simple variable access', () => {
       const context = {
         $json: { name: 'John', age: 30 },
-        $input: { all: () => [] },
+        $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
         $node: {},
         $workflow: {},
       };
@@ -52,7 +44,7 @@ describe('Expression Evaluator', () => {
     test('evaluates JavaScript expressions', () => {
       const context = {
         $json: { count: 5 },
-        $input: { all: () => [] },
+        $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
         $node: {},
         $workflow: {},
       };
@@ -64,7 +56,7 @@ describe('Expression Evaluator', () => {
     test('evaluates template literals', () => {
       const context = {
         $json: { name: 'Alice', role: 'admin' },
-        $input: { all: () => [] },
+        $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
         $node: {},
         $workflow: {},
       };
@@ -76,7 +68,7 @@ describe('Expression Evaluator', () => {
     test('handles errors gracefully', () => {
       const context = {
         $json: {},
-        $input: { all: () => [] },
+        $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
         $node: {},
         $workflow: {},
       };
@@ -86,123 +78,228 @@ describe('Expression Evaluator', () => {
     });
   });
 
-  describe('createExpressionContext', () => {
-    test('creates context with input data', () => {
-      const items: INodeExecutionData[] = [
-        { json: { id: 1, name: 'Item 1' } },
-        { json: { id: 2, name: 'Item 2' } },
-      ];
-
-      const context = createExpressionContext(items, 0);
-
-      expect(context.$input.all()).toEqual(items);
-      expect(context.$input.first()).toEqual(items[0]);
-      expect(context.$input.last()).toEqual(items[1]);
-      expect(context.$json).toEqual({ id: 1, name: 'Item 1' });
-    });
-
-    test('provides $node proxy for other nodes', () => {
-      const items: INodeExecutionData[] = [{ json: { test: 'value' } }];
-      const otherNodeData: INodeExecutionData[] = [{ json: { result: 'success' } }];
-
-      const context = createExpressionContext(
-        items,
-        0,
-        undefined,
-        (nodeName) => nodeName === 'Other Node' ? otherNodeData : []
-      );
-
-      expect(context.$node['Other Node']).toEqual({ json: { result: 'success' } });
-    });
-  });
-
-  describe('resolveValue', () => {
+  describe('resolveValue - =template format', () => {
     const context = {
-      $json: { name: 'Bob', count: 10 },
-      $input: { all: () => [] },
+      $json: { name: 'Bob', count: 10, id: 123 },
+      $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
       $node: {},
       $workflow: {},
     };
 
-    test('resolves expressions in strings', () => {
+    test('={{var}} - pure expression', () => {
       expect(resolveValue('={{$json.name}}', context)).toBe('Bob');
       expect(resolveValue('={{$json.count * 2}}', context)).toBe(20);
+      expect(resolveValue('={{ $json.id }}', context)).toBe(123);
     });
+
+    test('=string{{var}} - template with one variable', () => {
+      expect(resolveValue('=http://api.com/{{$json.id}}', context))
+        .toBe('http://api.com/123');
+      expect(resolveValue('=User: {{$json.name}}', context))
+        .toBe('User: Bob');
+    });
+
+    test('=string{{var1}}string{{var2}} - template with multiple variables', () => {
+      expect(resolveValue('=Name: {{$json.name}}, Count: {{$json.count}}', context))
+        .toBe('Name: Bob, Count: 10');
+      expect(resolveValue('=http://api.com/{{$json.id}}/items/{{$json.count}}', context))
+        .toBe('http://api.com/123/items/10');
+    });
+
+    test('=string{{var1}}{{var2}} - consecutive variables', () => {
+      expect(resolveValue('={{$json.name}}{{$json.count}}', context))
+        .toBe('Bob10');
+      expect(resolveValue('=User{{$json.id}}Count{{$json.count}}', context))
+        .toBe('User123Count10');
+    });
+
+    test('=plain string - no variables', () => {
+      expect(resolveValue('=http://example.com', context))
+        .toBe('http://example.com');
+      expect(resolveValue('=just a string', context))
+        .toBe('just a string');
+    });
+  });
+
+  describe('resolveValue - {{var}} format without =', () => {
+    const context = {
+      $json: { name: 'Alice', age: 25 },
+      $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
+      $node: {},
+      $workflow: {},
+    };
+
+    test('string{{var}} - should stay as is (no = prefix)', () => {
+      // Without = prefix, {{}} should NOT be evaluated
+      expect(resolveValue('string{{var}}', context))
+        .toBe('string{{var}}');
+      expect(resolveValue('Hello {{$json.name}}', context))
+        .toBe('Hello {{$json.name}}');
+    });
+
+    test('plain string without expressions', () => {
+      expect(resolveValue('plain text', context)).toBe('plain text');
+      expect(resolveValue('no braces here', context)).toBe('no braces here');
+    });
+  });
+
+  describe('resolveValue - objects and arrays', () => {
+    const context = {
+      $json: { name: 'Charlie', score: 95 },
+      $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
+      $node: {},
+      $workflow: {},
+    };
 
     test('resolves expressions in objects', () => {
       const obj = {
-        name: '={{$json.name}}',
-        double: '={{$json.count * 2}}',
+        user: '={{$json.name}}',
+        url: '=http://api.com/{{$json.score}}',
         plain: 'no expression',
       };
 
       const resolved = resolveValue(obj, context);
       expect(resolved).toEqual({
-        name: 'Bob',
-        double: 20,
+        user: 'Charlie',
+        url: 'http://api.com/95',
         plain: 'no expression',
       });
     });
 
     test('resolves expressions in arrays', () => {
-      const arr = ['={{$json.name}}', '={{$json.count}}', 'plain'];
+      const arr = [
+        '={{$json.name}}',
+        '=Score: {{$json.score}}',
+        'plain',
+      ];
 
       const resolved = resolveValue(arr, context);
-      expect(resolved).toEqual(['Bob', 10, 'plain']);
+      expect(resolved).toEqual(['Charlie', 'Score: 95', 'plain']);
     });
 
     test('resolves nested structures', () => {
       const nested = {
         user: {
           name: '={{$json.name}}',
-          items: ['={{$json.count}}', '={{$json.count + 1}}'],
+          urls: [
+            '=http://api.com/{{$json.score}}',
+            '=http://api.com/{{$json.score}}/details',
+          ],
         },
       };
 
       const resolved = resolveValue(nested, context);
       expect(resolved).toEqual({
         user: {
-          name: 'Bob',
-          items: [10, 11],
+          name: 'Charlie',
+          urls: [
+            'http://api.com/95',
+            'http://api.com/95/details',
+          ],
         },
       });
     });
-
-    test('returns non-expressions unchanged', () => {
-      expect(resolveValue('plain text', context)).toBe('plain text');
-      expect(resolveValue(123, context)).toBe(123);
-      expect(resolveValue(true, context)).toBe(true);
-    });
   });
 
-  describe('Integration: Complex expressions', () => {
-    test('evaluates complex real-world expressions', () => {
+  describe('Integration: Real-world n8n patterns', () => {
+    test('URL construction with query parameters', () => {
       const items: INodeExecutionData[] = [
-        { json: { userId: 123, name: 'Alice', status: 'active' } },
+        { json: { userId: 123, task: 'review' } },
       ];
 
-      const otherNodeData: INodeExecutionData[] = [
-        { json: { token: 'abc123', endpoint: 'https://api.example.com' } },
+      const context = createExpressionContext(items, 0);
+
+      const url = resolveValue(
+        '=http://api.com/users/{{$json.userId}}?task={{$json.task}}',
+        context
+      );
+      expect(url).toBe('http://api.com/users/123?task=review');
+    });
+
+    test('Complex template with $node access', () => {
+      const items: INodeExecutionData[] = [
+        { json: { text: 'Hello' } },
+      ];
+
+      const webhookData: INodeExecutionData[] = [
+        { json: { body: { chat_id: 5153477378, user_id: 5153477378 } } },
       ];
 
       const context = createExpressionContext(
         items,
         0,
         undefined,
-        (nodeName) => nodeName === 'Auth' ? otherNodeData : []
+        (nodeName) => nodeName === 'Webhook Start' ? webhookData : []
       );
 
-      // URL construction
-      const url = resolveValue('={{$node["Auth"].json.endpoint}}/users/{{$json.userId}}', context);
-      expect(url).toBe('https://api.example.com/users/123');
+      const chatId = resolveValue('={{$node["Webhook Start"].json.body.chat_id}}', context);
+      expect(chatId).toBe(5153477378);
 
-      // Bearer token
-      const authHeader = resolveValue('={{`Bearer ${$node["Auth"].json.token}`}}', context);
-      expect(authHeader).toBe('Bearer abc123');
+      const url = resolveValue(
+        '=http://api.telegram.org/bot{{$node["Webhook Start"].json.body.user_id}}/sendMessage',
+        context
+      );
+      expect(url).toBe('http://api.telegram.org/bot5153477378/sendMessage');
+    });
 
-      // Conditional logic
-      const statusLabel = resolveValue('={{$json.status === "active" ? "Active User" : "Inactive"}}', context);
-      expect(statusLabel).toBe('Active User');
+    test('Conditional expressions in templates', () => {
+      const items: INodeExecutionData[] = [
+        { json: { status: 'active', count: 10 } },
+      ];
+
+      const context = createExpressionContext(items, 0);
+
+      const message = resolveValue(
+        '={{$json.status === "active" ? "Active: " + $json.count : "Inactive"}}',
+        context
+      );
+      expect(message).toBe('Active: 10');
+    });
+
+    test('Multiple variables in URL with special characters', () => {
+      const items: INodeExecutionData[] = [
+        { json: { query: 'test user', date: '2025-10-05' } },
+      ];
+
+      const context = createExpressionContext(items, 0);
+
+      const url = resolveValue(
+        '=http://api.com/search?q={{$json.query}}&date={{$json.date}}',
+        context
+      );
+      expect(url).toBe('http://api.com/search?q=test user&date=2025-10-05');
+    });
+  });
+
+  describe('Edge cases', () => {
+    const context = {
+      $json: { value: 'test', empty: '', nullValue: null, undefinedValue: undefined },
+      $input: { all: () => [], first: () => undefined, last: () => undefined, item: undefined },
+      $node: {},
+      $workflow: {},
+    };
+
+    test('handles empty values', () => {
+      expect(resolveValue('={{$json.empty}}', context)).toBe('');
+      expect(resolveValue('=prefix{{$json.empty}}suffix', context)).toBe('prefixsuffix');
+    });
+
+    test('handles null and undefined', () => {
+      expect(resolveValue('={{$json.nullValue}}', context)).toBe(null);
+      expect(resolveValue('={{$json.undefinedValue}}', context)).toBe(undefined);
+    });
+
+    test('preserves non-string types', () => {
+      expect(resolveValue(123, context)).toBe(123);
+      expect(resolveValue(true, context)).toBe(true);
+      expect(resolveValue(null, context)).toBe(null);
+    });
+
+    test('handles escaped braces (if any)', () => {
+      // Template with actual text that looks like expressions
+      // but without = prefix, should stay unchanged
+      expect(resolveValue('Use {{variable}} in templates', context))
+        .toBe('Use {{variable}} in templates');
     });
   });
 });

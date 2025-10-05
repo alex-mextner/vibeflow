@@ -22,10 +22,9 @@ export interface ExpressionContext {
  */
 export function hasExpression(value: any): boolean {
   if (typeof value !== 'string') return false;
-  // Check for =template or {{...}} pattern
-  // =template is used for template strings with embedded {{ }} expressions
-  // {{ }} can be used standalone in regular strings
-  return /^=|{{.+?}}/.test(value);
+  // Only =template format is supported
+  // Template strings starting with = can contain {{...}} for variable substitution
+  return /^=/.test(value);
 }
 
 /**
@@ -206,25 +205,24 @@ export function resolveValue(
   // Handle expressions
   if (hasExpression(value)) {
     const trimmed = value.trim();
+    // Remove leading =
+    const template = trimmed.slice(1);
 
-    // Check if it's a template string (starts with =)
-    if (trimmed.startsWith('=')) {
-      // Template string: =http://example.com/{{var}} or just =someValue
-      // Remove leading = and process {{...}} replacements
-      let result = trimmed.slice(1);
+    // Check if it's a pure expression: ={{expression}} with nothing else
+    // This means the entire template is {{...}} with no other text
+    const isPureExpression =
+      template.trim().startsWith('{{') &&
+      template.trim().endsWith('}}') &&
+      template.trim().indexOf('}}') === template.trim().length - 2;
 
-      // Replace {{...}} expressions in the template
-      result = replaceExpressions(result, '{{', '}}', context);
-
-      return result;
+    if (isPureExpression) {
+      // Extract expression from {{...}} and evaluate directly
+      const expr = template.trim().slice(2, -2).trim();
+      return evaluateExpression(expr, context);
     }
 
-    // Regular string with {{...}} expressions
-    let result = value;
-
-    // Replace {{...}} expressions
-    result = replaceExpressions(result, '{{', '}}', context);
-
+    // Template string with {{...}} replacements
+    const result = replaceExpressions(template, '{{', '}}', context);
     return result;
   }
 
