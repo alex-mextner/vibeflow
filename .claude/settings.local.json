@@ -5,7 +5,9 @@
       "Bash(mkdir:*)",
       "Read(/Users/ultra/xp/n8n/**)",
       "Bash(find:*)",
-      "Bash(bun build:*)"
+      "Bash(bun build:*)",
+      "Bash(bun test:*)",
+      "Bash(bun run:*)"
     ],
     "deny": [],
     "ask": []

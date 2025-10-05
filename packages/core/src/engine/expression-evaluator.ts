@@ -22,7 +22,9 @@ export interface ExpressionContext {
  */
 export function hasExpression(value: any): boolean {
   if (typeof value !== 'string') return false;
-  return value.trim().startsWith('={{') && value.trim().endsWith('}}');
+  // Check for ={{...}} or {{...}} pattern anywhere in string
+  // Allow any characters including } (we'll handle bracket balancing in parsing)
+  return /={{.+?}}|{{.+?}}/.test(value);
 }
 
 /**
@@ -102,6 +104,95 @@ export function createExpressionContext(
 }
 
 /**
+ * Replace expressions in template string with balanced bracket handling
+ */
+function replaceExpressions(
+  str: string,
+  startMarker: string,
+  endMarker: string,
+  context: ExpressionContext
+): string {
+  let result = '';
+  let pos = 0;
+
+  while (pos < str.length) {
+    const startIdx = str.indexOf(startMarker, pos);
+    if (startIdx === -1) {
+      result += str.slice(pos);
+      break;
+    }
+
+    // Add everything before the marker
+    result += str.slice(pos, startIdx);
+
+    // Find matching closing }} with proper bracket balancing
+    // We need to handle object literals like { key: value } inside expressions
+    let endIdx = startIdx + startMarker.length;
+    let inString = false;
+    let stringChar = '';
+    let braceDepth = 0;
+
+    while (endIdx < str.length - 1) {
+      const char = str[endIdx];
+      const nextChar = str[endIdx + 1];
+
+      // Handle strings to avoid counting braces inside them
+      if ((char === '"' || char === "'" || char === '`') && str[endIdx - 1] !== '\\') {
+        if (!inString) {
+          inString = true;
+          stringChar = char;
+        } else if (char === stringChar) {
+          inString = false;
+        }
+      }
+
+      if (!inString) {
+        if (char === '{') {
+          braceDepth++;
+          endIdx++;
+        }
+        else if (char === '}') {
+          if (nextChar === '}') {
+            // Found }} - check if it's the closing marker
+            if (braceDepth === 0) {
+              // This is our closing }}
+              const expr = str.slice(startIdx + startMarker.length, endIdx);
+              const evalResult = evaluateExpression(expr.trim(), context);
+              result += evalResult !== undefined ? String(evalResult) : (startMarker + expr + endMarker);
+              pos = endIdx + 2; // Skip }}
+              break;
+            } else {
+              // This is }} closing an object literal
+              braceDepth--;
+              endIdx += 2; // Skip both }
+            }
+          } else {
+            // Single } closing an object literal
+            if (braceDepth > 0) {
+              braceDepth--;
+            }
+            endIdx++;
+          }
+        }
+        else {
+          endIdx++;
+        }
+      } else {
+        endIdx++;
+      }
+    }
+
+    // If we didn't find a match, keep the original
+    if (endIdx >= str.length) {
+      result += str.slice(startIdx);
+      break;
+    }
+  }
+
+  return result;
+}
+
+/**
  * Resolve value - evaluate if expression, return as-is otherwise
  */
 export function resolveValue(
@@ -124,8 +215,30 @@ export function resolveValue(
 
   // Handle expressions
   if (hasExpression(value)) {
-    const expr = extractExpression(value);
-    return evaluateExpression(expr, context);
+    // Check if it's a pure expression (ONLY ={{...}} with nothing else)
+    const trimmed = value.trim();
+    const isPureExpression =
+      trimmed.startsWith('={{') &&
+      trimmed.endsWith('}}') &&
+      trimmed.indexOf('}}') === trimmed.length - 2; // Only one }}
+
+    if (isPureExpression) {
+      // Pure expression - extract and evaluate
+      const expr = extractExpression(value);
+      return evaluateExpression(expr, context);
+    } else {
+      // Template string with embedded expressions
+      // Manual parsing to handle balanced brackets
+      let result = value;
+
+      // Replace ={{...}} first
+      result = replaceExpressions(result, '={{', '}}', context);
+
+      // Then replace {{...}}
+      result = replaceExpressions(result, '{{', '}}', context);
+
+      return result;
+    }
   }
 
   return value;
