@@ -48,7 +48,7 @@ bun run dev
 
 ### 3. Использование API
 
-#### Выполнить workflow:
+#### Выполнить workflow
 
 ```bash
 curl -X POST http://localhost:3000/execute \
@@ -74,6 +74,7 @@ curl -X POST http://localhost:3000/execute \
 ```
 
 **Ответ:**
+
 ```json
 {
   "executionId": "exec_1759661199836_2ohzb5mxj",
@@ -90,7 +91,7 @@ curl -X POST http://localhost:3000/execute \
 }
 ```
 
-#### Продолжить через webhook:
+#### Продолжить через webhook
 
 ```bash
 curl -X POST http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1 \
@@ -99,19 +100,21 @@ curl -X POST http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1 \
 ```
 
 **Ответ:**
+
 ```json
 {
   "status": "success"
 }
 ```
 
-#### Проверить статус сервера:
+#### Проверить статус сервера
 
 ```bash
 curl http://localhost:3000/status
 ```
 
 **Ответ:**
+
 ```json
 {
   "status": "running",
@@ -167,6 +170,7 @@ const registry = server.getWebhookRegistry();
 #### Wait Node
 
 Пауза workflow с поддержкой:
+
 - **Webhook mode** - ждет POST запроса
 - **Time interval** - ждет N времени
 - **Specific time** - ждет до даты
@@ -220,6 +224,7 @@ Execute JavaScript с доступом к items:
 ```
 
 **Sandbox context:**
+
 - `$input.all()` - все items из входа
 - `$items` - массив items
 - `$json` - json текущего item
@@ -236,6 +241,7 @@ Execute JavaScript с доступом к items:
 - `items(data)` - helper для создания items
 
 **Примеры доступа к другим нодам:**
+
 ```javascript
 // Простой доступ (n8n стиль)
 const rawOutput = $node["AI Agent01"].json.output;
@@ -299,6 +305,85 @@ Conditional routing:
 
 **Outputs:** `[trueItems, falseItems]`
 
+## Expression Evaluation
+
+Vibeflow поддерживает n8n expressions в параметрах нод через синтаксис `={{...}}`:
+
+### Синтаксис
+
+```typescript
+{
+  "parameters": {
+    "url": "={{$json.apiUrl}}",
+    "body": "={{$node['Previous Node'].json.data}}"
+  }
+}
+```
+
+### Доступные переменные в expressions
+
+- `$json` - JSON data текущего item
+- `$input.all()` - все input items
+- `$input.first()` - первый item
+- `$input.item` - текущий item
+- `$node['Node Name']` - данные другой ноды
+- `$workflow.id` - ID workflow
+- `$items` - массив всех items
+
+### Примеры
+
+```typescript
+// Простые значения
+"url": "={{$json.baseUrl}}/users"
+
+// Комбинирование
+"message": "Hello {{$json.name}}, your order #{{$json.orderId}} is ready"
+
+// Доступ к другим нодам
+"data": "={{$node['HTTP Request'].json.response}}"
+
+// Условия
+"status": "={{$json.count > 10 ? 'high' : 'low'}}"
+
+// Функции JavaScript
+"timestamp": "={{new Date().toISOString()}}"
+"upper": "={{$json.name.toUpperCase()}}"
+```
+
+### Пример в HTTP Request
+
+```json
+{
+  "type": "n8n-nodes-base.httpRequest",
+  "parameters": {
+    "method": "POST",
+    "url": "={{$json.apiEndpoint}}",
+    "sendHeaders": true,
+    "headerParameters": {
+      "parameters": [
+        {
+          "name": "Authorization",
+          "value": "={{`Bearer ${$node['Get Token'].json.token}`}}"
+        }
+      ]
+    },
+    "sendBody": true,
+    "bodyParameters": {
+      "parameters": [
+        {
+          "name": "userId",
+          "value": "={{$json.id}}"
+        },
+        {
+          "name": "timestamp",
+          "value": "={{Date.now()}}"
+        }
+      ]
+    }
+  }
+}
+```
+
 ## API Routes
 
 | Method | Path | Description |
@@ -309,7 +394,7 @@ Conditional routing:
 
 ## Как это работает
 
-### Webhook Flow:
+### Webhook Flow
 
 1. **Execute** → Воркфлоу доходит до Wait ноды с `resume: "webhook"`
 2. **Pause** → Execution сохраняется в ExecutionStore
@@ -318,20 +403,22 @@ Conditional routing:
 5. **Resume** → POST на webhook URL продолжает execution
 6. **Cleanup** → Execution и webhook удаляются
 
-### Time-based Flow:
+### Time-based Flow
 
 - **< 65 сек**: Простой `setTimeout`, execution остается активным
 - **> 65 сек**: `putExecutionToWait()`, сохраняется в store для resume позже
 
 ## Совместимость с n8n
 
-### Что работает:
+### Что работает
+
 - ✅ Базовая структура workflow (nodes, connections)
 - ✅ Wait node в webhook режиме
 - ✅ Execution context (getNodeParameter, getInputData)
 - ✅ Webhook механизм
 
-### Что пока не реализовано:
+### Что пока не реализовано
+
 - ❌ Credentials system
 - ❌ Expression evaluation (`={{...}}`)
 - ❌ Complex node connections (parallel execution)
@@ -392,7 +479,3 @@ bun test
 ## Лицензия
 
 MIT
-
----
-
-**Сделано с ❤️ для vibeflow**

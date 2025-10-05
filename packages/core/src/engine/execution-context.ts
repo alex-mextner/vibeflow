@@ -15,6 +15,11 @@ import type {
   NodeConnectionType,
   IExecuteResponseData,
 } from '../types/index.ts';
+import {
+  hasExpression,
+  createExpressionContext,
+  resolveValue,
+} from './expression-evaluator.ts';
 
 export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
   constructor(
@@ -63,8 +68,18 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
       throw new Error(`Parameter "${parameterName}" not found in node "${this.node.name}"`);
     }
 
-    // TODO: Handle expressions if they start with '='
-    // For now, return raw value
+    // Handle expressions ={{...}}
+    if (hasExpression(value)) {
+      const context = createExpressionContext(
+        this.inputData,
+        itemIndex || 0,
+        this.runExecutionData,
+        (nodeName) => this.getNodeOutputData(nodeName)
+      );
+
+      return resolveValue(value, context);
+    }
+
     return value;
   }
 
