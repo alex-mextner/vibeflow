@@ -455,7 +455,8 @@ export const FlowEditor: React.FC = () => {
         {
           x: node.position?.[0] ?? 0,
           y: node.position?.[1] ?? 0,
-          isAI: node.name.toLowerCase().includes("ai")
+          isAI: node.name.toLowerCase().includes("ai"),
+          isIf: node.type === "n8n-nodes-base.if"
         },
       ])
     );
@@ -475,11 +476,18 @@ export const FlowEditor: React.FC = () => {
           const fromWidth = fromNode.isAI ? 200 : 100;
           const nodeHeight = 100;
 
+          // If node has multiple outputs at different heights
+          let fromY = fromNode.y + nodeHeight / 2;
+          if (fromNode.isIf) {
+            // output 0 = true (top), output 1 = false (bottom)
+            fromY = fromNode.y + (outputIndex === 0 ? nodeHeight * 0.3 : nodeHeight * 0.7);
+          }
+
           lines.push(
             <ConnectionLine
               key={`${fromNodeName}-${conn.node}-${outputIndex}-${connIndex}`}
               x1={fromNode.x + fromWidth}
-              y1={fromNode.y + nodeHeight / 2}
+              y1={fromY}
               x2={toNode.x}
               y2={toNode.y + nodeHeight / 2}
             />
