@@ -27,7 +27,7 @@ export interface ServerConfig {
 }
 
 export class VibeflowServer {
-  private executor: WorkflowExecutor;
+  private executor: WorkflowExecutor | undefined;
   private executionStore = new ExecutionStore();
   private webhookRegistry = new WebhookRegistry();
   private nodeRegistry: NodeRegistry;
@@ -137,7 +137,7 @@ export class VibeflowServer {
               query[key] = value;
             });
 
-            const result = await this.executor.resumeFromWebhook(
+            const result = await this.executor?.resumeFromWebhook(
               executionId,
               webhookPath,
               {
@@ -191,7 +191,7 @@ export class VibeflowServer {
               .toString(36)
               .substr(2, 9)}`;
 
-            const result = await this.executor.execute(workflow, {
+            const result = await this.executor?.execute(workflow, {
               executionId,
               webhookWaitingBaseUrl: baseUrl,
             });
@@ -278,7 +278,7 @@ export class VibeflowServer {
     return server;
   }
 
-  getExecutor(): WorkflowExecutor {
+  getExecutor(): WorkflowExecutor | undefined {
     return this.executor;
   }
 

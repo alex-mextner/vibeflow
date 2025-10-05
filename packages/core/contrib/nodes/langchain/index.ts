@@ -17,5 +17,20 @@ export { Agent } from './agent/Agent.ts';
 // Chain Nodes
 export { ChainLlm } from './chain/ChainLlm.ts';
 
+// Output Parser Nodes
+export { OutputParserStructured } from './output_parser/OutputParserStructured.ts';
+
+// Document Loader Nodes
+export { DocumentDefaultDataLoader } from './document_loader/DocumentDefaultDataLoader.ts';
+
+// Vector Store Nodes
+export { VectorStoreInMemory } from './vector_store/VectorStoreInMemory.ts';
+
+// Embeddings Nodes
+export { EmbeddingsHuggingFaceInference } from './embeddings/EmbeddingsHuggingFaceInference.ts';
+
+// Text Splitter Nodes
+export { TextSplitterCharacterTextSplitter } from './text_splitter/TextSplitterCharacterTextSplitter.ts';
+
 // Utils
 export { LangfuseTracing } from './utils/LangfuseTracing.ts';
