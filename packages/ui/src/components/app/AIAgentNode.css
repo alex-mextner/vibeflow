@@ -4,6 +4,7 @@
   height: 100px;
   flex-shrink: 0;
   position: relative;
+  z-index: 10;
 }
 
 .ai-node-container {

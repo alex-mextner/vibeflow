@@ -5,6 +5,8 @@
   align-items: center;
   gap: 4px;
   height: 120px;
+  z-index: 10;
+  position: relative;
 }
 
 .node-square {
