@@ -21,3 +21,9 @@ export { WebhookNode } from '../contrib/nodes/base/Webhook.ts';
 
 // Contrib nodes
 export { Wait } from '../contrib/nodes/wait/index.ts';
+export { If } from '../contrib/nodes/if/index.ts';
+export { Code } from '../contrib/nodes/code/index.ts';
+export { HttpRequest } from '../contrib/nodes/httpRequest/index.ts';
+export { Switch } from '../contrib/nodes/switch/index.ts';
+export { SplitOut } from '../contrib/nodes/splitOut/index.ts';
+export { Webhook } from '../contrib/nodes/webhook/index.ts';

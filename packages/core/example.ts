@@ -2,12 +2,27 @@
  * Example: Running a Wait workflow
  */
 
-import { VibeflowServer, Wait } from './index.ts';
+import {
+  VibeflowServer,
+  Wait,
+  If,
+  Code,
+  HttpRequest,
+  Switch,
+  SplitOut,
+  Webhook
+} from './index.ts';
 
 // Create server with node registry
 const server = new VibeflowServer(
   {
     'n8n-nodes-base.wait': Wait,
+    'n8n-nodes-base.if': If,
+    'n8n-nodes-base.code': Code,
+    'n8n-nodes-base.httpRequest': HttpRequest,
+    'n8n-nodes-base.switch': Switch,
+    'n8n-nodes-base.splitOut': SplitOut,
+    'n8n-nodes-base.webhook': Webhook,
   },
   {
     port: 3000,

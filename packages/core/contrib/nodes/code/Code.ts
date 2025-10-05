@@ -1,0 +1,150 @@
+/**
+ * Code Node - execute JavaScript code
+ * Simplified version using Bun's built-in eval
+ */
+
+import { Node } from '../base/index.ts';
+import type {
+  INodeTypeDescription,
+  IExecuteFunctions,
+  INodeExecutionData,
+} from '../../../src/types/index.ts';
+
+export class Code extends Node {
+  description: INodeTypeDescription = {
+    displayName: 'Code',
+    name: 'n8n-nodes-base.code',
+    icon: 'file:code.svg',
+    iconColor: 'blue',
+    group: ['transform'],
+    version: [1, 2],
+    description: 'Run custom JavaScript code',
+    defaults: {
+      name: 'Code',
+    },
+    inputs: ['main'],
+    outputs: ['main'],
+    properties: [
+      {
+        displayName: 'Mode',
+        name: 'mode',
+        type: 'options',
+        default: 'runOnceForAllItems',
+        options: [
+          {
+            name: 'Run Once for All Items',
+            value: 'runOnceForAllItems',
+            description: 'Run this code only once, no matter how many input items there are',
+          },
+          {
+            name: 'Run Once for Each Item',
+            value: 'runOnceForEachItem',
+            description: 'Run this code as many times as there are input items',
+          },
+        ],
+      },
+      {
+        displayName: 'Language',
+        name: 'language',
+        type: 'options',
+        default: 'javaScript',
+        options: [
+          {
+            name: 'JavaScript',
+            value: 'javaScript',
+          },
+        ],
+      },
+      {
+        displayName: 'JavaScript Code',
+        name: 'jsCode',
+        type: 'string',
+        default: '// Access items using $input.all()\n// Return items to pass to next node\nreturn $input.all();',
+        description: 'JavaScript code to execute',
+      },
+    ],
+  };
+
+  async execute(context: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+    const mode = context.getNodeParameter('mode', 0) as string;
+    const code = context.getNodeParameter('jsCode', 0) as string;
+    const items = context.getInputData();
+
+    // Create sandbox context
+    const createContext = (item?: INodeExecutionData, index?: number) => ({
+      $input: {
+        all: () => items,
+        first: () => items[0],
+        last: () => items[items.length - 1],
+        item: item || items[0],
+        params: context.getNode().parameters,
+      },
+      $item: (itemIndex: number) => items[itemIndex],
+      $items: items,
+      $json: item?.json || items[0]?.json || {},
+      $node: context.getNode(),
+      $workflow: context.getWorkflow(),
+      console: {
+        log: (...args: any[]) => console.log('[Code Node]', ...args),
+        error: (...args: any[]) => console.error('[Code Node]', ...args),
+        warn: (...args: any[]) => console.warn('[Code Node]', ...args),
+      },
+      // Helper to create new items
+      items: (data: any[]) => data.map(json => ({ json })),
+    });
+
+    try {
+      if (mode === 'runOnceForAllItems') {
+        // Run code once with all items
+        const ctx = createContext();
+        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+        const fn = new AsyncFunction(...Object.keys(ctx), code);
+        const result = await fn(...Object.values(ctx));
+
+        // Ensure result is array of items
+        if (Array.isArray(result)) {
+          // Check if items are already in correct format
+          if (result.length > 0 && result[0]?.json !== undefined) {
+            return [result as INodeExecutionData[]];
+          }
+          // Convert plain objects to items
+          return [result.map(json => ({ json }))];
+        }
+
+        // Single item returned
+        if (result && typeof result === 'object') {
+          return [[{ json: result }]];
+        }
+
+        return [[]];
+      } else {
+        // Run code for each item
+        const resultItems: INodeExecutionData[] = [];
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i]!;
+          const ctx = createContext(item, i);
+          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          const fn = new AsyncFunction(...Object.keys(ctx), code);
+          const result = await fn(...Object.values(ctx));
+
+          // Handle result
+          if (result && typeof result === 'object') {
+            if (result.json !== undefined) {
+              resultItems.push(result as INodeExecutionData);
+            } else {
+              resultItems.push({ json: result });
+            }
+          } else if (result !== undefined && result !== null) {
+            resultItems.push({ json: { result } });
+          }
+        }
+
+        return [resultItems];
+      }
+    } catch (error) {
+      console.error('Code execution error:', error);
+      throw new Error(`Code execution failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
