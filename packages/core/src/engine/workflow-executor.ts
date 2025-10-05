@@ -12,6 +12,7 @@ import type {
   WorkflowExecuteMode,
   NodeConnectionType,
 } from '../types/index.ts';
+import type { ExecutionStatusMessage } from '../types/execution-status.ts';
 import { WAIT_INDEFINITELY, NodeConnectionTypes } from '../types/index.ts';
 import { NodeExecutor } from './node-executor.ts';
 import { ExecutionStore, type StoredExecution } from './execution-store.ts';
@@ -28,7 +29,8 @@ export class WorkflowExecutor {
   constructor(
     private executionStore: ExecutionStore,
     private webhookRegistry: WebhookRegistry,
-    private nodeRegistry: NodeRegistry
+    private nodeRegistry: NodeRegistry,
+    private broadcastFn?: (message: ExecutionStatusMessage) => void
   ) {}
 
   /**
@@ -98,15 +100,57 @@ export class WorkflowExecutor {
     );
 
     const startTime = Date.now();
-    const result = await this.nodeExecutor.executeNode(
-      nodeInstance,
-      node,
-      inputData,
-      runExecutionData,
-      additionalData,
-      mode,
-      aiConnectionData
-    );
+
+    // Broadcast node execution started
+    this.broadcastFn?.({
+      type: "node.execution.started",
+      executionId: additionalData.executionId || 'unknown',
+      nodeId: node.id || node.name,
+      nodeName: node.name,
+      timestamp: startTime,
+    });
+
+    let result: INodeExecutionData[][];
+    let executionError: Error | undefined;
+
+    try {
+      result = await this.nodeExecutor.executeNode(
+        nodeInstance,
+        node,
+        inputData,
+        runExecutionData,
+        additionalData,
+        mode,
+        aiConnectionData
+      );
+
+      // Broadcast node execution finished
+      this.broadcastFn?.({
+        type: "node.execution.finished",
+        executionId: additionalData.executionId || 'unknown',
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        timestamp: Date.now(),
+        duration: Date.now() - startTime,
+      });
+    } catch (error) {
+      executionError = error as Error;
+
+      // Broadcast node execution error
+      this.broadcastFn?.({
+        type: "node.execution.error",
+        executionId: additionalData.executionId || 'unknown',
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        timestamp: Date.now(),
+        error: {
+          message: executionError.message,
+          stack: executionError.stack,
+        },
+      });
+
+      throw error;
+    }
 
     // Store node execution result
     if (!runExecutionData.resultData) {

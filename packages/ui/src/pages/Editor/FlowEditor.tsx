@@ -6,6 +6,7 @@ import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
+import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
@@ -103,6 +104,9 @@ export const FlowEditor: React.FC = () => {
     useLayout();
 
   const { data: workflow } = useFlow(flowId || "");
+
+  // WebSocket for execution status updates
+  const { getNodeStatus, isConnected } = useExecutionWebSocket();
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -520,6 +524,7 @@ export const FlowEditor: React.FC = () => {
             const isWebhook = node.type.includes("webhook");
             const isAI = node.name.toLowerCase().includes("ai");
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
+            const status = getNodeStatus(node.id || node.name);
 
             return (
               <div
@@ -538,11 +543,12 @@ export const FlowEditor: React.FC = () => {
                     height={node.parameters?.height}
                   />
                 ) : isAI ? (
-                  <AIAgentNode label={node.name} />
+                  <AIAgentNode label={node.name} status={status} />
                 ) : (
                   <BasicNode
                     variant={isWebhook ? "Webhook" : "Default"}
                     label={node.name}
+                    status={status}
                   />
                 )}
               </div>

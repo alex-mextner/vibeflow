@@ -1,0 +1,66 @@
+/**
+ * Node execution status animations and styles
+ */
+
+/* Pulse animation for executing nodes */
+@keyframes node-pulse {
+  0%, 100% {
+    border-color: #fb923c;
+    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.7);
+  }
+  50% {
+    border-color: #f97316;
+    box-shadow: 0 0 0 8px rgba(251, 146, 60, 0);
+  }
+}
+
+/* Success flash animation */
+@keyframes node-success-flash {
+  0% {
+    border-color: #22c55e;
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+  }
+  100% {
+    border-color: #22c55e;
+  }
+}
+
+/* Error shake animation */
+@keyframes node-error-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Idle state - default gray */
+.node-idle {
+  border: 2px solid #e5e7eb;
+  transition: all 0.2s ease;
+}
+
+/* Executing state - pulsing orange */
+.node-executing {
+  border: 2px solid #fb923c;
+  animation: node-pulse 2s ease-in-out infinite;
+}
+
+/* Success state - green with flash */
+.node-success {
+  border: 2px solid #22c55e;
+  animation: node-success-flash 0.6s ease-out;
+}
+
+/* Error state - red with shake */
+.node-error {
+  border: 2px solid #ef4444;
+  animation: node-error-shake 0.4s ease-in-out;
+}
+
+/* Paused state - blue */
+.node-paused {
+  border: 2px solid #3b82f6;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
+}

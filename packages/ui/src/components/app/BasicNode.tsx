@@ -1,18 +1,32 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 import './BasicNode.css';
+import './NodeStatus.css';
+
+export type NodeExecutionStatus =
+  | "idle"
+  | "executing"
+  | "success"
+  | "error"
+  | "paused";
 
 interface BasicNodeProps {
   variant?: 'Webhook';
   label?: string;
+  status?: NodeExecutionStatus;
 }
 
-export const BasicNode: React.FC<BasicNodeProps> = ({ 
-  variant = 'Webhook', 
-  label = 'Webhook 1' 
+export const BasicNode: React.FC<BasicNodeProps> = ({
+  variant = 'Webhook',
+  label = 'Webhook 1',
+  status = 'idle'
 }) => {
   return (
     <div className="basic-node">
-      <div className="node-square webhook-node">
+      <div className={cn(
+        "node-square webhook-node",
+        `node-${status}`
+      )}>
         <svg 
           className="webhook-icon" 
           width="40" 

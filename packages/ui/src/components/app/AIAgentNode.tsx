@@ -1,16 +1,30 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 import './AIAgentNode.css';
+import './NodeStatus.css';
+
+export type NodeExecutionStatus =
+  | "idle"
+  | "executing"
+  | "success"
+  | "error"
+  | "paused";
 
 interface AIAgentNodeProps {
   label?: string;
+  status?: NodeExecutionStatus;
 }
 
-export const AIAgentNode: React.FC<AIAgentNodeProps> = ({ 
-  label = 'AI Agent' 
+export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
+  label = 'AI Agent',
+  status = 'idle'
 }) => {
   return (
     <div className="ai-agent-node">
-      <div className="ai-node-container">
+      <div className={cn(
+        "ai-node-container",
+        `node-${status}`
+      )}>
         <svg 
           className="ai-icon" 
           width="32" 

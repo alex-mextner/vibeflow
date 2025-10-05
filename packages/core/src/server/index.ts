@@ -1,7 +1,8 @@
 /**
- * Bun HTTP Server with webhook routes
+ * Bun HTTP Server with webhook routes and WebSocket execution status
  */
 
+import type { ServerWebSocket } from "bun";
 import { ExecutionStore } from "../engine/execution-store.ts";
 import { NodeLoader } from "../engine/node-loader.ts";
 import { WebhookRegistry } from "../engine/webhook-registry.ts";
@@ -9,6 +10,7 @@ import {
   type NodeRegistry,
   WorkflowExecutor,
 } from "../engine/workflow-executor.ts";
+import type { ExecutionStatusMessage } from "../types/execution-status.ts";
 
 export interface ServerConfig {
   port?: number;
@@ -32,6 +34,7 @@ export class VibeflowServer {
   private webhookRegistry = new WebhookRegistry();
   private nodeRegistry: NodeRegistry;
   private loadedNodes: string[] = [];
+  private wsClients = new Set<ServerWebSocket<unknown>>();
 
   constructor(
     builtinNodeRegistry: NodeRegistry,
@@ -51,7 +54,9 @@ export class VibeflowServer {
     this.executor = new WorkflowExecutor(
       this.executionStore,
       this.webhookRegistry,
-      this.nodeRegistry
+      this.nodeRegistry,
+      // Pass broadcast function to executor
+      (message) => this.broadcastExecutionStatus(message)
     );
   }
 
@@ -125,6 +130,16 @@ export class VibeflowServer {
     }
   }
 
+  /**
+   * Broadcast execution status to all connected WebSocket clients
+   */
+  private broadcastExecutionStatus(message: ExecutionStatusMessage): void {
+    const data = JSON.stringify(message);
+    for (const ws of this.wsClients) {
+      ws.send(data);
+    }
+  }
+
   start() {
     if (!this.executor) {
       throw new Error(
@@ -139,9 +154,18 @@ export class VibeflowServer {
       port,
       hostname,
 
-      fetch: async (req) => {
+      fetch: async (req, server) => {
         const url = new URL(req.url);
         const path = url.pathname;
+
+        // WebSocket upgrade for execution status
+        if (path === "/ws/execution") {
+          const upgraded = server.upgrade(req);
+          if (upgraded) {
+            return undefined;
+          }
+          return new Response("WebSocket upgrade failed", { status: 400 });
+        }
 
         // Webhook route: POST /webhook/{path} or POST /webhook/{executionId}/{suffix}
         if (path.startsWith("/webhook/")) {
@@ -324,9 +348,28 @@ export class VibeflowServer {
 
         return new Response("Not Found", { status: 404 });
       },
+
+      // WebSocket handlers
+      websocket: {
+        open: (ws) => {
+          this.wsClients.add(ws);
+          console.log(`WebSocket client connected (total: ${this.wsClients.size})`);
+        },
+
+        close: (ws) => {
+          this.wsClients.delete(ws);
+          console.log(`WebSocket client disconnected (total: ${this.wsClients.size})`);
+        },
+
+        message: (ws, message) => {
+          // Handle incoming messages if needed in the future
+          // For now, this is server->client only
+        },
+      },
     });
 
     const baseUrl = this.config.baseUrl || `http://${hostname}:${port}`;
+    const wsUrl = `ws://${hostname}:${port}`;
     console.log(`🚀 Vibeflow server running at ${baseUrl}`);
     console.log(`   POST/GET ${baseUrl}/webhook/{path} - Activation webhooks`);
     console.log(
@@ -334,6 +377,7 @@ export class VibeflowServer {
     );
     console.log(`   GET  ${baseUrl}/status - Server status`);
     console.log(`   GET  ${baseUrl}/nodes - List all available nodes`);
+    console.log(`   WS   ${wsUrl}/ws/execution - Execution status updates`);
 
     return server;
   }
