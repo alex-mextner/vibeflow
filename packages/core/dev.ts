@@ -1,8 +1,9 @@
 /**
- * Run big.json workflow
+ * Development server - activates all workflows from WORKFLOWS_DIR
  */
 
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   VibeflowServer,
   Wait,
@@ -27,7 +28,7 @@ import {
 } from './contrib/nodes/langchain/index.ts';
 
 // Load environment variables
-const envPath = '/Users/ultra/xp/vibeflow/.env';
+const envPath = join(process.cwd(), '.env');
 try {
   const envContent = await readFile(envPath, 'utf-8');
   envContent.split('\n').forEach((line) => {
@@ -44,9 +45,10 @@ try {
   console.warn('⚠ Could not load .env file:', error);
 }
 
-// Get port from environment or use default
+// Get configuration from environment
 const port = parseInt(process.env.PORT || '7576', 10);
 const baseUrl = process.env.BASE_URL || `http://localhost:${port}`;
+const workflowsDir = process.env.WORKFLOWS_DIR || 'workflows';
 
 // Create server with builtin nodes
 const server = new VibeflowServer(
@@ -84,22 +86,36 @@ await server.init();
 // Start server
 server.start();
 
-// Load big.json workflow
-const bigJsonPath = '/Users/ultra/xp/vibeflow/packages/config/configs/big.json';
+// Load and activate all workflows from directory
+console.log(`\n📂 Loading workflows from: ${workflowsDir}\n`);
+
 try {
-  const workflowContent = await readFile(bigJsonPath, 'utf-8');
-  const workflow = JSON.parse(workflowContent);
+  const workflowPath = join(process.cwd(), workflowsDir);
+  const files = await readdir(workflowPath);
+  const jsonFiles = files.filter(f => f.endsWith('.json'));
 
-  console.log(`\n📋 Loaded workflow: ${workflow.name || 'big.json'}`);
-  console.log(`   Nodes: ${workflow.nodes?.length || 0}`);
-  console.log(`   Node types used:`);
+  if (jsonFiles.length === 0) {
+    console.log('⚠ No workflow files (.json) found in directory');
+  } else {
+    for (const file of jsonFiles) {
+      try {
+        const content = await readFile(join(workflowPath, file), 'utf-8');
+        const workflow = JSON.parse(content);
 
-  const nodeTypes = new Set(workflow.nodes?.map((n: any) => n.type) || []);
-  nodeTypes.forEach((type) => console.log(`     - ${type}`));
+        // Activate workflow
+        await server.activateWorkflow(workflow);
 
-  console.log('\n🔧 To execute workflow:');
-  console.log(`   curl -X POST ${baseUrl}/execute -H "Content-Type: application/json" -d @packages/config/configs/big.json`);
-  console.log('\n✅ Server ready!');
+        console.log(`✓ Activated: ${workflow.name || file} (${workflow.nodes?.length || 0} nodes)`);
+      } catch (error) {
+        console.error(`✗ Failed to activate ${file}:`, error instanceof Error ? error.message : error);
+      }
+    }
+
+    console.log(`\n✅ ${jsonFiles.length} workflow(s) activated!`);
+  }
 } catch (error) {
-  console.error('\n❌ Failed to load big.json:', error);
+  console.error('\n❌ Failed to load workflows:', error);
 }
+
+console.log(`\n🌐 Server running at ${baseUrl}`);
+console.log('   Webhooks are active and ready to receive requests\n');

@@ -164,7 +164,7 @@ export class WorkflowExecutor {
   }
 
   /**
-   * Resume execution from webhook call
+   * Resume execution from webhook call (Wait node webhooks)
    */
   async resumeFromWebhook(
     executionId: string,
@@ -228,6 +228,95 @@ export class WorkflowExecutor {
         execution.additionalData,
         'webhook'
       );
+    }
+
+    return webhookResult.webhookResponse || { status: 'success' };
+  }
+
+  /**
+   * Execute workflow starting from webhook node (activation webhooks)
+   */
+  async executeFromWebhook(
+    workflow: IWorkflowBase,
+    webhookNodeName: string,
+    webhookData: {
+      body: any;
+      headers: Record<string, string>;
+      params: Record<string, string>;
+      query: Record<string, string>;
+      request: Request;
+    }
+  ): Promise<any> {
+    // Find webhook node
+    const webhookNode = workflow.nodes.find((n) => n.name === webhookNodeName);
+    if (!webhookNode) {
+      throw new Error(`Webhook node not found: ${webhookNodeName}`);
+    }
+
+    // Get node class
+    const NodeClass = this.nodeRegistry[webhookNode.type];
+    if (!NodeClass) {
+      throw new Error(`Node type "${webhookNode.type}" not found`);
+    }
+
+    // Create execution context
+    const executionId = this.generateExecutionId();
+    const runExecutionData: IRunExecutionData = {
+      resultData: {
+        runData: {},
+      },
+      executionData: {
+        contextData: {},
+        nodeExecutionStack: [],
+        waitingExecution: {},
+      },
+    };
+
+    const additionalData: IWorkflowExecuteAdditionalData = {
+      executionId,
+      webhookWaitingBaseUrl: '',
+    };
+
+    // Execute webhook method
+    const nodeInstance = new NodeClass();
+    const webhookResult = await this.nodeExecutor.executeWebhook(
+      nodeInstance,
+      webhookNode,
+      [],
+      runExecutionData,
+      additionalData,
+      'webhook',
+      webhookData
+    );
+
+    // Check if webhook wants to return immediately
+    // responseMode can be in parameters.responseMode or parameters.options.responseData
+    const responseMode = webhookNode.parameters.responseMode ||
+      (webhookNode.parameters.options?.responseData === 'allEntries' ? 'lastNode' : 'onReceived');
+
+    if (responseMode === 'onReceived') {
+      return webhookResult.webhookResponse || { status: 'success' };
+    }
+
+    // Continue workflow execution from webhook node
+    const nextNodes = this.getNextNodes(workflow, webhookNode);
+    if (nextNodes.length > 0 && webhookResult.workflowData) {
+      const finalResult = await this.executeFromNode(
+        workflow,
+        nextNodes[0]!,
+        webhookResult.workflowData[0] || [],
+        runExecutionData,
+        additionalData,
+        'webhook'
+      );
+
+      // Return last node's result as webhook response
+      if (responseMode === 'lastNode') {
+        return {
+          status: 200,
+          body: finalResult[0]?.map(item => item.json) || [],
+        };
+      }
     }
 
     return webhookResult.webhookResponse || { status: 'success' };

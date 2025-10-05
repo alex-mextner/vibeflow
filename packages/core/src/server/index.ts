@@ -85,6 +85,46 @@ export class VibeflowServer {
     return this.loadedNodes;
   }
 
+  /**
+   * Activate workflow - register webhooks from Webhook nodes
+   */
+  async activateWorkflow(workflow: any): Promise<void> {
+    if (!this.executor) {
+      throw new Error(
+        "Server not initialized. Call await server.init() before activateWorkflow()"
+      );
+    }
+
+    // Find all Webhook nodes in the workflow
+    const webhookNodes = workflow.nodes?.filter(
+      (node: any) => node.type === "n8n-nodes-base.webhook"
+    ) || [];
+
+    if (webhookNodes.length === 0) {
+      console.warn(`No webhook nodes found in workflow: ${workflow.name || 'unnamed'}`);
+      return;
+    }
+
+    // Register each webhook node
+    for (const webhookNode of webhookNodes) {
+      const path = webhookNode.parameters?.path || '/';
+      const httpMethod = webhookNode.parameters?.httpMethod || 'POST';
+
+      // Clean path (remove leading slash)
+      const cleanPath = path.startsWith('/') ? path.slice(1) : path;
+
+      this.webhookRegistry.registerActivation(cleanPath, {
+        workflow,
+        webhookNodeName: webhookNode.name,
+        path: cleanPath,
+        httpMethod,
+      });
+
+      const baseUrl = this.config.baseUrl || `http://${this.config.hostname || 'localhost'}:${this.config.port || 3000}`;
+      console.log(`  → ${httpMethod} ${baseUrl}/webhook/${cleanPath}`);
+    }
+  }
+
   start() {
     if (!this.executor) {
       throw new Error(
@@ -103,23 +143,19 @@ export class VibeflowServer {
         const url = new URL(req.url);
         const path = url.pathname;
 
-        // Webhook route: POST /webhook/:executionId/:suffix
-        if (req.method === "POST" && path.startsWith("/webhook/")) {
-          const parts = path.slice("/webhook/".length).split("/");
-          const executionId = parts[0];
-          const suffix = parts.slice(1).join("/") || "";
+        // Webhook route: POST /webhook/{path} or POST /webhook/{executionId}/{suffix}
+        if (path.startsWith("/webhook/")) {
+          const webhookPath = path.slice("/webhook/".length);
 
-          if (!executionId) {
+          if (!webhookPath) {
             return new Response(
-              JSON.stringify({ error: "Missing execution ID" }),
+              JSON.stringify({ error: "Missing webhook path" }),
               {
                 status: 400,
                 headers: { "Content-Type": "application/json" },
               }
             );
           }
-
-          const webhookPath = suffix ? `${executionId}/${suffix}` : executionId;
 
           try {
             const body = await req.json().catch(() => ({}));
@@ -128,18 +164,81 @@ export class VibeflowServer {
               headers[key] = value;
             });
 
-            // Parse params and query from URL
-            const params: Record<string, string> = { executionId };
-            if (suffix) params.suffix = suffix;
-
             const query: Record<string, string> = {};
             url.searchParams.forEach((value, key) => {
               query[key] = value;
             });
 
+            // Check if this is an activation webhook first
+            const activationWebhook = this.webhookRegistry.getActivation(webhookPath);
+            if (activationWebhook) {
+              // Verify HTTP method matches
+              if (req.method !== activationWebhook.httpMethod) {
+                return new Response(
+                  JSON.stringify({
+                    error: `Method not allowed. Expected ${activationWebhook.httpMethod}`
+                  }),
+                  {
+                    status: 405,
+                    headers: { "Content-Type": "application/json" },
+                  }
+                );
+              }
+
+              // Execute workflow from webhook node
+              const result = await this.executor?.executeFromWebhook(
+                activationWebhook.workflow,
+                activationWebhook.webhookNodeName,
+                {
+                  body,
+                  headers,
+                  params: {},
+                  query,
+                  request: req,
+                }
+              );
+
+              // Handle webhook response
+              if (result && typeof result === 'object' && 'status' in result) {
+                return new Response(
+                  JSON.stringify(result.body || result),
+                  {
+                    status: result.status || 200,
+                    headers: { "Content-Type": "application/json" },
+                  }
+                );
+              }
+
+              return new Response(JSON.stringify(result), {
+                headers: { "Content-Type": "application/json" },
+              });
+            }
+
+            // If not activation webhook, try Wait webhook pattern (executionId/suffix)
+            const parts = webhookPath.split("/");
+            const executionId = parts[0];
+            const suffix = parts.slice(1).join("/") || "";
+
+            const waitWebhookPath = suffix ? `${executionId}/${suffix}` : executionId;
+            const waitWebhook = this.webhookRegistry.get(waitWebhookPath);
+
+            if (!waitWebhook) {
+              return new Response(
+                JSON.stringify({ error: `Webhook not found: ${webhookPath}` }),
+                {
+                  status: 404,
+                  headers: { "Content-Type": "application/json" },
+                }
+              );
+            }
+
+            // Parse params for Wait webhook
+            const params: Record<string, string> = { executionId };
+            if (suffix) params.suffix = suffix;
+
             const result = await this.executor?.resumeFromWebhook(
               executionId,
-              webhookPath,
+              waitWebhookPath,
               {
                 body,
                 headers,
@@ -166,78 +265,26 @@ export class VibeflowServer {
           }
         }
 
-        // Execute workflow route: POST /execute
-        if (req.method === "POST" && path === "/execute") {
-          try {
-            const body = (await req.json()) as any;
-
-            // Support both formats:
-            // 1. {"workflow": {...}} - wrapped format
-            // 2. {...} - direct n8n workflow format
-            const workflow = body.workflow || (body.nodes ? body : null);
-
-            if (!workflow) {
-              return new Response(
-                JSON.stringify({ error: "Missing workflow" }),
-                {
-                  status: 400,
-                  headers: { "Content-Type": "application/json" },
-                }
-              );
-            }
-
-            const baseUrl = this.config.baseUrl || `http://${hostname}:${port}`;
-            const executionId = `exec_${Date.now()}_${Math.random()
-              .toString(36)
-              .substr(2, 9)}`;
-
-            const result = await this.executor?.execute(workflow, {
-              executionId,
-              webhookWaitingBaseUrl: baseUrl,
-            });
-
-            // Get webhook info if execution is waiting
-            const webhooks = Array.from(
-              this.webhookRegistry.getAllWebhooks().entries()
-            )
-              .filter(([path]) => path.startsWith(executionId))
-              .map(([path, info]) => ({
-                path,
-                url: `${baseUrl}/webhook/${path}`,
-                info,
-              }));
-
-            return new Response(
-              JSON.stringify({
-                executionId,
-                result,
-                webhooks: webhooks.length > 0 ? webhooks : undefined,
-              }),
-              {
-                headers: { "Content-Type": "application/json" },
-              }
-            );
-          } catch (error) {
-            console.error("Execution error:", error);
-            return new Response(
-              JSON.stringify({
-                error: error instanceof Error ? error.message : "Unknown error",
-              }),
-              {
-                status: 500,
-                headers: { "Content-Type": "application/json" },
-              }
-            );
-          }
-        }
-
         // Status route: GET /status
         if (req.method === "GET" && path === "/status") {
+          const activationWebhooks = Array.from(
+            this.webhookRegistry.getAllActivationWebhooks().entries()
+          ).map(([path, info]) => ({
+            path,
+            httpMethod: info.httpMethod,
+            workflow: info.workflow.name || 'unnamed',
+            webhookNode: info.webhookNodeName,
+          }));
+
           return new Response(
             JSON.stringify({
               status: "running",
               executions: this.executionStore.getAllExecutions().length,
-              webhooks: this.webhookRegistry.getAllWebhooks().size,
+              webhooks: {
+                wait: this.webhookRegistry.getAllWebhooks().size,
+                activation: this.webhookRegistry.getAllActivationWebhooks().size,
+              },
+              activationWebhooks,
               nodes: {
                 total: Object.keys(this.nodeRegistry).length,
                 external: this.loadedNodes,
@@ -268,9 +315,9 @@ export class VibeflowServer {
 
     const baseUrl = this.config.baseUrl || `http://${hostname}:${port}`;
     console.log(`🚀 Vibeflow server running at ${baseUrl}`);
-    console.log(`   POST ${baseUrl}/execute - Execute workflow`);
+    console.log(`   POST/GET ${baseUrl}/webhook/{path} - Activation webhooks`);
     console.log(
-      `   POST ${baseUrl}/webhook/:executionId/:suffix - Resume webhook`
+      `   POST ${baseUrl}/webhook/{executionId}/{suffix} - Wait webhooks`
     );
     console.log(`   GET  ${baseUrl}/status - Server status`);
     console.log(`   GET  ${baseUrl}/nodes - List all available nodes`);
