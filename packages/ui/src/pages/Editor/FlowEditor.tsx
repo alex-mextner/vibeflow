@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
-import { StickyNote } from "../../components/app/StickyNote";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
+import { StickyNote } from "../../components/app/StickyNote";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
@@ -103,11 +103,23 @@ export const FlowEditor: React.FC = () => {
 
   const { data: workflow } = useFlow(flowId || "");
 
+  // Canvas ref for native event listeners
+  const canvasRef = useRef<HTMLDivElement>(null);
+
   // Pan/zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  // Touch state
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(
+    null
+  );
+  const [initialPinchDistance, setInitialPinchDistance] = useState<
+    number | null
+  >(null);
+  const [initialZoom, setInitialZoom] = useState<number>(1);
 
   // Center canvas on nodes when workflow loads
   useEffect(() => {
@@ -159,7 +171,7 @@ export const FlowEditor: React.FC = () => {
     const isLeftClick = e.button === 0;
 
     if (isLeftClick || isMiddleButton || isSpacePressed) {
-      e.preventDefault();
+      // Don't preventDefault here - let nodes handle their own clicks
       setIsDragging(true);
       setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
     }
@@ -178,28 +190,135 @@ export const FlowEditor: React.FC = () => {
     setIsDragging(false);
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
+  // Native wheel handler with { passive: false } to allow preventDefault
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault(); // This works because passive: false
+      e.stopPropagation();
 
-    // Mouse position in canvas coordinates (before zoom)
-    const canvasX = (mouseX - pan.x) / zoom;
-    const canvasY = (mouseY - pan.y) / zoom;
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
 
-    const delta = e.deltaY > 0 ? 0.97 : 1.03;
-    const newZoom = Math.min(Math.max(zoom * delta, 0.1), 3);
+      // ctrlKey = pinch on macOS trackpad
+      if (e.ctrlKey) {
+        // Pinch zoom
+        setPan((prevPan) => {
+          setZoom((prevZoom) => {
+            const canvasX = (mouseX - prevPan.x) / prevZoom;
+            const canvasY = (mouseY - prevPan.y) / prevZoom;
 
-    // Adjust pan to keep mouse position fixed
-    const newPan = {
-      x: mouseX - canvasX * newZoom,
-      y: mouseY - canvasY * newZoom,
+            const delta = e.deltaY > 0 ? 0.97 : 1.03;
+            const newZoom = Math.min(Math.max(prevZoom * delta, 0.1), 3);
+
+            const newPan = {
+              x: mouseX - canvasX * newZoom,
+              y: mouseY - canvasY * newZoom,
+            };
+
+            setPan(newPan);
+            return newZoom;
+          });
+          return prevPan;
+        });
+      } else {
+        // Pan (swipe up/down/left/right)
+        setPan((prevPan) => ({
+          x: prevPan.x - e.deltaX,
+          y: prevPan.y - e.deltaY,
+        }));
+      }
     };
 
-    setZoom(newZoom);
-    setPan(newPan);
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", handleWheel);
+  }, []);
+
+  // Touch handlers
+  const getTouchDistance = (touch1: React.Touch, touch2: React.Touch) => {
+    const dx = touch1.clientX - touch2.clientX;
+    const dy = touch1.clientY - touch2.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    e.preventDefault(); // Prevent browser touch actions
+    e.stopPropagation(); // Don't bubble to parents
+
+    if (e.touches.length === 1) {
+      // Single finger — start pan
+      const touch = e.touches[0];
+      setTouchStart({ x: touch.clientX, y: touch.clientY });
+      setIsDragging(true);
+    } else if (e.touches.length === 2) {
+      // Two fingers — start pinch zoom
+      const distance = getTouchDistance(e.touches[0], e.touches[1]);
+      setInitialPinchDistance(distance);
+      setInitialZoom(zoom);
+      setTouchStart(null);
+      setIsDragging(false);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.preventDefault(); // Prevent browser touch actions
+    e.stopPropagation(); // Don't bubble to parents
+
+    if (e.touches.length === 1 && touchStart) {
+      // Single finger — pan
+      const touch = e.touches[0];
+      const dx = touch.clientX - touchStart.x;
+      const dy = touch.clientY - touchStart.y;
+
+      setPan({
+        x: pan.x + dx,
+        y: pan.y + dy,
+      });
+
+      setTouchStart({ x: touch.clientX, y: touch.clientY });
+    } else if (e.touches.length === 2 && initialPinchDistance) {
+      // Two fingers — pinch zoom
+      const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
+      const scale = currentDistance / initialPinchDistance;
+      const newZoom = Math.min(Math.max(initialZoom * scale, 0.1), 3);
+
+      // Get pinch center
+      const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+
+      // Keep pinch center fixed
+      const canvasX = (centerX - pan.x) / zoom;
+      const canvasY = (centerY - pan.y) / zoom;
+
+      const newPan = {
+        x: centerX - canvasX * newZoom,
+        y: centerY - canvasY * newZoom,
+      };
+
+      setZoom(newZoom);
+      setPan(newPan);
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    e.preventDefault(); // Prevent browser touch actions
+    e.stopPropagation(); // Don't bubble to parents
+
+    if (e.touches.length === 0) {
+      // All fingers lifted
+      setTouchStart(null);
+      setInitialPinchDistance(null);
+      setIsDragging(false);
+    } else if (e.touches.length === 1) {
+      // One finger remains — switch to pan
+      const touch = e.touches[0];
+      setTouchStart({ x: touch.clientX, y: touch.clientY });
+      setInitialPinchDistance(null);
+      setIsDragging(true);
+    }
   };
 
   // Keyboard shortcuts
@@ -221,7 +340,7 @@ export const FlowEditor: React.FC = () => {
 
     const lines: JSX.Element[] = [];
 
-    console.log('🔗 Rendering connections from config:', workflow.connections);
+    console.log("🔗 Rendering connections from config:", workflow.connections);
 
     Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
       const fromPos = nodePositions.get(fromNodeName);
@@ -234,7 +353,9 @@ export const FlowEditor: React.FC = () => {
         outputGroup.forEach((conn, connIndex) => {
           const toPos = nodePositions.get(conn.node);
           if (!toPos) {
-            console.warn(`⚠️ Target node "${conn.node}" not found in positions`);
+            console.warn(
+              `⚠️ Target node "${conn.node}" not found in positions`
+            );
             return;
           }
 
@@ -267,23 +388,29 @@ export const FlowEditor: React.FC = () => {
   return (
     <>
       <div
+        ref={canvasRef}
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         style={{
           cursor: isDragging ? "grabbing" : "grab",
           overflow: "hidden",
           position: "relative",
+          touchAction: "none", // Prevent browser default touch actions
         }}
       >
         <div
           className="dots-background"
           style={{
             backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
-            backgroundPosition: `${pan.x % (20 * zoom)}px ${pan.y % (20 * zoom)}px`,
+            backgroundPosition: `${pan.x % (20 * zoom)}px ${
+              pan.y % (20 * zoom)
+            }px`,
           }}
         ></div>
 
