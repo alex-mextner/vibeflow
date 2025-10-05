@@ -48,50 +48,7 @@ bun run dev
 
 ### 3. Использование API
 
-#### Выполнить workflow
-
-```bash
-curl -X POST http://localhost:3000/execute \
-  -H "Content-Type: application/json" \
-  -d '{
-    "workflow": {
-      "nodes": [{
-        "id": "wait-01",
-        "name": "Wait for Input",
-        "type": "n8n-nodes-base.wait",
-        "typeVersion": 1,
-        "position": [100, 100],
-        "parameters": {
-          "resume": "webhook",
-          "options": {
-            "webhookSuffix": "/step1"
-          }
-        }
-      }],
-      "connections": {}
-    }
-  }'
-```
-
-**Ответ:**
-
-```json
-{
-  "executionId": "exec_1759661199836_2ohzb5mxj",
-  "result": [[]],
-  "webhooks": [{
-    "path": "exec_1759661199836_2ohzb5mxj/step1",
-    "url": "http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1",
-    "info": {
-      "executionId": "exec_1759661199836_2ohzb5mxj",
-      "workflowId": "default",
-      "nodeName": "Wait for Input"
-    }
-  }]
-}
-```
-
-#### Продолжить через webhook
+#### Выполнить через webhook
 
 ```bash
 curl -X POST http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1 \
@@ -388,8 +345,7 @@ Vibeflow поддерживает n8n expressions в параметрах нод
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/execute` | Выполнить workflow |
-| POST | `/webhook/:executionId/:suffix` | Продолжить паузнутый workflow |
+| POST | `/webhook/:executionId/:suffix` | Выполнить паузнутый workflow |
 | GET | `/status` | Статус сервера (executions, webhooks) |
 
 ## Как это работает
@@ -606,7 +562,7 @@ const server = new VibeflowServer(
 
 Сервер логирует все ошибки загрузки:
 
-```
+```plain
 ⚠ Failed to load 1 package(s):
   - @brave/n8n-nodes-brave-search: Cannot find module...
 ```
@@ -681,7 +637,7 @@ bun run run-big.ts
 
 Вы увидите:
 
-```
+```plain
 ✓ Loaded environment variables from .env
 🚀 Initializing Vibeflow server...
 ✓ Loaded 2 external node package(s):
@@ -692,39 +648,7 @@ bun run run-big.ts
 
 ## Выполнение workflow
 
-### Вариант 1: Выполнить big.json (уже загружен)
-
-```bash
-curl -X POST http://localhost:7576/execute \
-  -H "Content-Type: application/json" \
-  -d @packages/config/configs/big.json
-```
-
-### Вариант 2: Выполнить свой workflow
-
-```bash
-curl -X POST http://localhost:7576/execute \
-  -H "Content-Type: application/json" \
-  -d '{
-    "workflow": {
-      "nodes": [
-        {
-          "id": "code-1",
-          "name": "Code",
-          "type": "n8n-nodes-base.code",
-          "typeVersion": 1,
-          "position": [250, 300],
-          "parameters": {
-            "jsCode": "return [{json: {message: \"Hello from Vibeflow!\"}}];"
-          }
-        }
-      ],
-      "connections": {}
-    }
-  }'
-```
-
-### Вариант 3: Использовать файл
+### Вариант 1: Использовать файл
 
 Создайте `my-workflow.json`:
 
@@ -746,14 +670,6 @@ curl -X POST http://localhost:7576/execute \
     "connections": {}
   }
 }
-```
-
-Выполните:
-
-```bash
-curl -X POST http://localhost:7576/execute \
-  -H "Content-Type: application/json" \
-  -d @my-workflow.json
 ```
 
 ## Проверка статуса
@@ -957,14 +873,6 @@ curl http://localhost:7576/status | jq
     "connections": {}
   }
 }
-```
-
-### 2. Выполните workflow
-
-```bash
-curl -X POST http://localhost:7576/execute \
-  -H "Content-Type: application/json" \
-  -d @wait-workflow.json
 ```
 
 Получите ответ с webhook URL:

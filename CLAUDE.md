@@ -478,10 +478,10 @@ Server starts at `http://localhost:7576`
 
 ### API Endpoints
 
-- `POST /execute` - Execute workflow
+- `POST /webhook/{path}` - Trigger activated workflow webhooks (e.g., `/webhook/proofpro-db`)
+- `POST /webhook/{executionId}/{suffix}` - Resume paused workflows (Wait nodes)
 - `GET /nodes` - List all available nodes
 - `GET /status` - Server status
-- `POST /webhook/:executionId/:suffix` - Webhook callbacks
 
 ### Supported Nodes (12 total)
 
