@@ -42,6 +42,22 @@ export type ExecutionStatusMessage =
       timestamp: number;
       duration: number;
       status: string;
+    }
+  | {
+      type: "execution.state.snapshot";
+      executionId: string;
+      workflowId?: string;
+      nodeStates: Array<{
+        nodeId: string;
+        nodeName: string;
+        status: NodeExecutionStatus;
+        input?: any;
+        output?: any;
+        startTime?: number;
+        endTime?: number;
+        error?: { message: string; stack?: string };
+      }>;
+      timestamp: number;
     };
 
 export type NodeExecutionStatus =
@@ -127,6 +143,12 @@ export function useExecutionWebSocket(
             const next = new Map(prev);
 
             switch (message.type) {
+              case "execution.state.snapshot":
+                // Handle state snapshot on connection - merge with existing
+                for (const nodeState of message.nodeStates) {
+                  next.set(nodeState.nodeId, nodeState.status);
+                }
+                break;
               case "workflow.execution.started":
                 // Reset all node statuses when workflow starts
                 return new Map();
@@ -149,6 +171,15 @@ export function useExecutionWebSocket(
             const next = new Map(prev);
 
             switch (message.type) {
+              case "execution.state.snapshot":
+                // Handle state snapshot on connection - merge with existing
+                for (const nodeState of message.nodeStates) {
+                  next.set(nodeState.nodeId, {
+                    input: nodeState.input,
+                    output: nodeState.output,
+                  });
+                }
+                break;
               case "workflow.execution.started":
                 // Reset all node data when workflow starts
                 return new Map();

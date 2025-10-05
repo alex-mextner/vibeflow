@@ -44,6 +44,9 @@ export class WorkflowExecutor {
     const executionId = additionalData.executionId || this.generateExecutionId();
     additionalData.executionId = executionId;
 
+    // Create active execution tracking
+    this.executionStore.createActiveExecution(executionId, workflow.meta?.instanceId);
+
     // Broadcast workflow execution started
     this.broadcastFn?.({
       type: "workflow.execution.started",
@@ -109,6 +112,15 @@ export class WorkflowExecutor {
 
     const startTime = Date.now();
 
+    // Update node state: started
+    this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+      nodeId: node.id || node.name,
+      nodeName: node.name,
+      status: 'executing',
+      input: inputData,
+      startTime,
+    });
+
     // Broadcast node execution started with input data
     this.broadcastFn?.({
       type: "node.execution.started",
@@ -133,6 +145,17 @@ export class WorkflowExecutor {
         aiConnectionData
       );
 
+      // Update node state: success
+      this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        status: 'success',
+        input: inputData,
+        output: result,
+        startTime,
+        endTime: Date.now(),
+      });
+
       // Broadcast node execution finished with output data
       this.broadcastFn?.({
         type: "node.execution.finished",
@@ -145,6 +168,20 @@ export class WorkflowExecutor {
       });
     } catch (error) {
       executionError = error as Error;
+
+      // Update node state: error
+      this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        status: 'error',
+        input: inputData,
+        startTime,
+        endTime: Date.now(),
+        error: {
+          message: executionError.message,
+          stack: executionError.stack,
+        },
+      });
 
       // Broadcast node execution error with input data
       this.broadcastFn?.({
@@ -185,6 +222,10 @@ export class WorkflowExecutor {
       // Register webhook if needed
       await this.handleWaitNode(workflow, node, runExecutionData, additionalData);
 
+      // Get current node states from active execution
+      const activeExec = this.executionStore.getActiveExecution(additionalData.executionId!);
+      const nodeStates = activeExec?.nodeStates || new Map();
+
       // Store execution state
       const storedExecution: StoredExecution = {
         id: additionalData.executionId!,
@@ -194,9 +235,25 @@ export class WorkflowExecutor {
         currentNodeName: node.name,
         waitTill: runExecutionData.waitTill,
         inputData: result[0] || [],
+        nodeStates, // Transfer node states to stored execution
       };
 
       this.executionStore.save(storedExecution);
+
+      // Update node state: paused
+      this.executionStore.updateNodeState(additionalData.executionId!, {
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        status: 'paused',
+        input: inputData,
+        output: result,
+        startTime,
+        endTime: Date.now(),
+      });
+
+      // Delete active execution (now it's stored as paused)
+      this.executionStore.deleteActiveExecution(additionalData.executionId!);
+
       return result;
     }
 
@@ -316,6 +373,9 @@ export class WorkflowExecutor {
 
     // Create execution context
     const executionId = this.generateExecutionId();
+
+    // Create active execution tracking
+    this.executionStore.createActiveExecution(executionId, workflow.meta?.instanceId);
 
     // Broadcast workflow execution started
     this.broadcastFn?.({

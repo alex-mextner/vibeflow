@@ -7,7 +7,8 @@ export type ExecutionStatusMessage =
   | NodeExecutionFinished
   | NodeExecutionError
   | WorkflowExecutionStarted
-  | WorkflowExecutionFinished;
+  | WorkflowExecutionFinished
+  | ExecutionStateSnapshot;
 
 export interface NodeExecutionStarted {
   type: "node.execution.started";
@@ -63,3 +64,20 @@ export type NodeExecutionStatus =
   | "success"
   | "error"
   | "paused";
+
+export interface ExecutionStateSnapshot {
+  type: "execution.state.snapshot";
+  executionId: string;
+  workflowId?: string;
+  nodeStates: Array<{
+    nodeId: string;
+    nodeName: string;
+    status: NodeExecutionStatus;
+    input?: any;
+    output?: any;
+    startTime?: number;
+    endTime?: number;
+    error?: { message: string; stack?: string };
+  }>;
+  timestamp: number;
+}

@@ -140,6 +140,63 @@ export class VibeflowServer {
     }
   }
 
+  /**
+   * Send execution state snapshots to a specific WebSocket client
+   */
+  private sendExecutionStateSnapshot(ws: ServerWebSocket<unknown>): void {
+    // Send snapshots for all active executions
+    const activeExecutions = this.executionStore.getAllActiveExecutions();
+
+    for (const execution of activeExecutions) {
+      const nodeStates = Array.from(execution.nodeStates.values()).map(state => ({
+        nodeId: state.nodeId,
+        nodeName: state.nodeName,
+        status: state.status,
+        input: state.input,
+        output: state.output,
+        startTime: state.startTime,
+        endTime: state.endTime,
+        error: state.error,
+      }));
+
+      const snapshot: ExecutionStatusMessage = {
+        type: "execution.state.snapshot",
+        executionId: execution.id,
+        workflowId: execution.workflowId,
+        nodeStates,
+        timestamp: Date.now(),
+      };
+
+      ws.send(JSON.stringify(snapshot));
+    }
+
+    // Also send snapshots for paused/waiting executions
+    const storedExecutions = this.executionStore.getAllExecutions();
+
+    for (const execution of storedExecutions) {
+      const nodeStates = Array.from(execution.nodeStates.values()).map(state => ({
+        nodeId: state.nodeId,
+        nodeName: state.nodeName,
+        status: state.status,
+        input: state.input,
+        output: state.output,
+        startTime: state.startTime,
+        endTime: state.endTime,
+        error: state.error,
+      }));
+
+      const snapshot: ExecutionStatusMessage = {
+        type: "execution.state.snapshot",
+        executionId: execution.id,
+        workflowId: execution.workflow.meta?.instanceId,
+        nodeStates,
+        timestamp: Date.now(),
+      };
+
+      ws.send(JSON.stringify(snapshot));
+    }
+  }
+
   start() {
     if (!this.executor) {
       throw new Error(
@@ -363,6 +420,9 @@ export class VibeflowServer {
         open: (ws) => {
           this.wsClients.add(ws);
           console.log(`WebSocket client connected (total: ${this.wsClients.size})`);
+
+          // Send current execution state snapshots to the new client
+          this.sendExecutionStateSnapshot(ws);
         },
 
         close: (ws) => {
