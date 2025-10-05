@@ -179,6 +179,14 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   const validX2 = Number.isFinite(x2) ? x2 : 0;
   const validY2 = Number.isFinite(y2) ? y2 : 0;
 
+  // Если точки слишком близко (< 10px общее расстояние) - не рисуем линию
+  const distanceX = Math.abs(validX2 - validX1);
+  const distanceY = Math.abs(validY2 - validY1);
+  const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+  if (totalDistance < 10) {
+    return null;
+  }
+
   // Константы для расчета пути
   const minSegmentLength = 40; // Минимальная длина горизонтального сегмента при выходе/входе
   const nodeHeight = 100; // Примерная высота узла (для определения перекрытий)
