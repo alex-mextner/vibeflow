@@ -155,9 +155,6 @@ export const FlowEditor: React.FC = () => {
         y: viewportCenterY - centerY - 100,
       });
 
-      console.log(
-        `🎯 Centering canvas on nodes: bounds [${minX}, ${minY}] to [${maxX}, ${maxY}], center at [${centerX}, ${centerY}]`
-      );
     }
   }, [workflow?.nodes]);
 
@@ -335,7 +332,6 @@ export const FlowEditor: React.FC = () => {
   // Keyboard shortcuts
   useHotkeys("shift+0", () => {
     setZoom(1);
-    console.log("🔄 Reset zoom to 1x");
   });
 
   // Render connections from workflow config
@@ -351,28 +347,14 @@ export const FlowEditor: React.FC = () => {
 
     const lines: JSX.Element[] = [];
 
-    console.log("🔗 Rendering connections from config:", workflow.connections);
-
     Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
       const fromPos = nodePositions.get(fromNodeName);
-      if (!fromPos) {
-        console.warn(`⚠️ Source node "${fromNodeName}" not found in positions`);
-        return;
-      }
+      if (!fromPos) return;
 
       conns.main?.forEach((outputGroup, outputIndex) => {
         outputGroup.forEach((conn, connIndex) => {
           const toPos = nodePositions.get(conn.node);
-          if (!toPos) {
-            console.warn(
-              `⚠️ Target node "${conn.node}" not found in positions`
-            );
-            return;
-          }
-
-          console.log(
-            `🔗 Connection: "${fromNodeName}" [${fromPos.x}, ${fromPos.y}] → "${conn.node}" [${toPos.x}, ${toPos.y}] (output: ${outputIndex}, input: ${conn.index})`
-          );
+          if (!toPos) return;
 
           // Approximate node width/height for connection points
           const nodeWidth = 100;
@@ -390,8 +372,6 @@ export const FlowEditor: React.FC = () => {
         });
       });
     });
-
-    console.log(`✅ Rendered ${lines.length} connection lines`);
 
     return lines;
   };
@@ -443,11 +423,6 @@ export const FlowEditor: React.FC = () => {
             const isWebhook = node.type.includes("webhook");
             const isAI = node.name.toLowerCase().includes("ai");
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
-
-            console.log(
-              `📍 Rendering node: "${node.name}" (${node.type}) at [${x}, ${y}]`,
-              { isWebhook, isAI, isStickyNote }
-            );
 
             return (
               <div
