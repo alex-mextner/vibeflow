@@ -353,6 +353,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         width: `${width}px`,
         height: `${height}px`,
       }}
+      data-connection-container="true"
     >
       <svg
         width={width}
@@ -362,35 +363,25 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         role="img"
         aria-label="Connection line"
+        data-connection-line="true"
       >
-        {/* Невидимая толстая линия для удобного hover */}
+        {/* Невидимая толстая линия для определения попадания курсора */}
         <path
           d={localPath}
           stroke="transparent"
           strokeWidth={Math.max(strokeWidth + 10, 15)}
-          style={{ cursor: "pointer", pointerEvents: "stroke" }}
-          onMouseEnter={(e) => {
-            const visiblePath = e.currentTarget
-              .nextElementSibling as SVGPathElement;
-            if (visiblePath) {
-              visiblePath.style.stroke = "#60a5fa";
-              visiblePath.style.strokeWidth = String(strokeWidth + 2);
-            }
-          }}
-          onMouseLeave={(e) => {
-            const visiblePath = e.currentTarget
-              .nextElementSibling as SVGPathElement;
-            if (visiblePath) {
-              visiblePath.style.stroke = stroke;
-              visiblePath.style.strokeWidth = String(strokeWidth);
-            }
-          }}
+          fill="none"
+          data-hit-area="true"
         />
         {/* Видимая линия */}
         <path
           d={localPath}
           stroke={stroke}
           strokeWidth={strokeWidth}
+          fill="none"
+          data-visible-line="true"
+          data-default-stroke={stroke}
+          data-default-width={strokeWidth}
           style={{
             transition: "stroke 0.2s ease, stroke-width 0.2s ease",
             pointerEvents: "none",

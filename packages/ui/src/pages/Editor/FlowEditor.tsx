@@ -112,6 +112,9 @@ export const FlowEditor: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
+  // Connection line hover - managed at editor level
+  const hoveredLineRef = useRef<SVGPathElement | null>(null);
+
   // Refs to hold current values for wheel handler
   const panRef = useRef(pan);
   const zoomRef = useRef(zoom);
@@ -241,6 +244,78 @@ export const FlowEditor: React.FC = () => {
 
     canvas.addEventListener("wheel", handleWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", handleWheel);
+  }, []);
+
+  // Connection line hover detection - single handler for all lines
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleLineHover = (e: MouseEvent) => {
+      // Получаем все SVG с линиями
+      const svgElements = canvas.querySelectorAll('[data-connection-line="true"]');
+
+      let foundHoveredLine = false;
+
+      for (const svg of Array.from(svgElements)) {
+        const rect = svg.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        // Находим невидимую толстую линию для проверки попадания
+        const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
+        const visiblePath = svg.querySelector('[data-visible-line="true"]') as SVGPathElement;
+
+        if (hitPath && visiblePath && (svg as SVGSVGElement).createSVGPoint) {
+          const point = (svg as SVGSVGElement).createSVGPoint();
+          point.x = x;
+          point.y = y;
+
+          if (hitPath.isPointInStroke?.(point)) {
+            // Курсор на этой линии
+            if (hoveredLineRef.current !== visiblePath) {
+              // Сбрасываем предыдущую линию
+              if (hoveredLineRef.current) {
+                hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || '#828282';
+                hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || '2';
+                // Сбрасываем z-index предыдущего контейнера
+                const prevContainer = hoveredLineRef.current.closest('[data-connection-container]') as HTMLElement;
+                if (prevContainer) {
+                  prevContainer.style.zIndex = '';
+                }
+              }
+
+              // Подсвечиваем новую
+              visiblePath.style.stroke = '#60a5fa';
+              visiblePath.style.strokeWidth = String(Number(visiblePath.dataset.defaultWidth || 2) + 2);
+              // Поднимаем контейнер наверх
+              const container = visiblePath.closest('[data-connection-container]') as HTMLElement;
+              if (container) {
+                container.style.zIndex = '1000';
+              }
+              hoveredLineRef.current = visiblePath;
+            }
+            foundHoveredLine = true;
+            break;
+          }
+        }
+      }
+
+      // Если не нашли ни одной линии под курсором - сбрасываем hover
+      if (!foundHoveredLine && hoveredLineRef.current) {
+        hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || '#828282';
+        hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || '2';
+        // Сбрасываем z-index контейнера
+        const container = hoveredLineRef.current.closest('[data-connection-container]') as HTMLElement;
+        if (container) {
+          container.style.zIndex = '';
+        }
+        hoveredLineRef.current = null;
+      }
+    };
+
+    canvas.addEventListener('mousemove', handleLineHover);
+    return () => canvas.removeEventListener('mousemove', handleLineHover);
   }, []);
 
   // Touch handlers
