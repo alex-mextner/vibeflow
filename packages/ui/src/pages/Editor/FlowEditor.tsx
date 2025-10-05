@@ -544,9 +544,12 @@ export const FlowEditor: React.FC = () => {
             const handleNodeClick = (e: React.MouseEvent) => {
               e.stopPropagation(); // Prevent canvas panning
 
+              console.log('Node clicked:', nodeId, 'status:', status);
+
               // Only show drawer if node has execution status
               if (status && status !== 'idle') {
                 const data = getNodeData(nodeId);
+                console.log('Opening drawer with data:', { nodeId, status, data });
                 setSelectedNode({
                   id: nodeId,
                   name: node.name,
@@ -555,6 +558,8 @@ export const FlowEditor: React.FC = () => {
                   input: data?.input,
                   output: data?.output,
                 });
+              } else {
+                console.log('Not opening drawer - status is idle or undefined');
               }
             };
 
@@ -588,6 +593,7 @@ export const FlowEditor: React.FC = () => {
                   left: `${x}px`,
                   top: `${y}px`,
                   cursor: status && status !== 'idle' ? 'pointer' : 'default',
+                  pointerEvents: 'auto', // Ensure node can receive events
                 }}
                 onClick={handleNodeClick}
                 onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}

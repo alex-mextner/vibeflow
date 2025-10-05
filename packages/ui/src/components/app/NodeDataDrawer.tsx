@@ -25,6 +25,8 @@ export function NodeDataDrawer({ node, onClose }: NodeDataDrawerProps) {
   const isExecuting = node?.status === "executing";
   const hasOutput = node?.status === "success" || node?.status === "error";
 
+  console.log('NodeDataDrawer render:', { node, open: !!node });
+
   return (
     <Sheet open={!!node} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">

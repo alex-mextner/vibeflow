@@ -26,8 +26,11 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
         {showPlayButton ? (
           <button
             type="button"
-            onClick={onPlayClick}
-            className="absolute inset-0 m-auto w-12 h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white transition-colors rounded-full"
+            onClick={(e) => {
+              console.log('Play button clicked!');
+              onPlayClick?.(e);
+            }}
+            className="absolute inset-0 m-auto w-12 h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white transition-colors rounded-full pointer-events-auto cursor-pointer z-10"
             title="Trigger webhook"
           >
             <svg className="w-8 h-8 ml-0.5" fill="currentColor" viewBox="0 0 24 24">

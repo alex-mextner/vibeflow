@@ -207,6 +207,20 @@ export class VibeflowServer {
     const port = this.config.port || 3000;
     const hostname = this.config.hostname || "localhost";
 
+    // CORS headers helper
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    };
+
+    const jsonResponse = (data: any, status = 200) => {
+      return new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    };
+
     const server = Bun.serve({
       port,
       hostname,
@@ -214,6 +228,14 @@ export class VibeflowServer {
       fetch: async (req, server) => {
         const url = new URL(req.url);
         const path = url.pathname;
+
+        // Handle CORS preflight
+        if (req.method === "OPTIONS") {
+          return new Response(null, {
+            status: 204,
+            headers: corsHeaders,
+          });
+        }
 
         // WebSocket upgrade for execution status
         if (path === "/ws/execution") {
@@ -229,13 +251,7 @@ export class VibeflowServer {
           const webhookPath = path.slice("/webhook/".length);
 
           if (!webhookPath) {
-            return new Response(
-              JSON.stringify({ error: "Missing webhook path" }),
-              {
-                status: 400,
-                headers: { "Content-Type": "application/json" },
-              }
-            );
+            return jsonResponse({ error: "Missing webhook path" }, 400);
           }
 
           try {
