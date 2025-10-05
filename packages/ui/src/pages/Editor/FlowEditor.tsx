@@ -11,6 +11,7 @@ import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
 import { StickyNote } from "../../components/app/StickyNote";
+import { NodeDataDrawer } from "../../components/app/NodeDataDrawer";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
@@ -106,10 +107,20 @@ export const FlowEditor: React.FC = () => {
   const { data: workflow } = useFlow(flowId || "");
 
   // WebSocket for execution status updates
-  const { getNodeStatus, isConnected } = useExecutionWebSocket();
+  const { getNodeStatus, getNodeData, isConnected, nodeStatuses, lastMessage } = useExecutionWebSocket();
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
+
+  // Selected node for drawer
+  const [selectedNode, setSelectedNode] = useState<{
+    id: string;
+    name: string;
+    type: string;
+    status?: string;
+    input?: any;
+    output?: any;
+  } | null>(null);
 
   // Pan/zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -526,6 +537,23 @@ export const FlowEditor: React.FC = () => {
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
             const status = getNodeStatus(node.id || node.name);
 
+            const handleNodeClick = (e: React.MouseEvent) => {
+              e.stopPropagation(); // Prevent canvas panning
+
+              // Only show drawer if node has execution status
+              if (status && status !== 'idle') {
+                const data = getNodeData(node.id || node.name);
+                setSelectedNode({
+                  id: node.id || node.name,
+                  name: node.name,
+                  type: node.type,
+                  status,
+                  input: data?.input,
+                  output: data?.output,
+                });
+              }
+            };
+
             return (
               <div
                 key={node.id}
@@ -533,7 +561,9 @@ export const FlowEditor: React.FC = () => {
                   position: "absolute",
                   left: `${x}px`,
                   top: `${y}px`,
+                  cursor: status && status !== 'idle' ? 'pointer' : 'default',
                 }}
+                onClick={handleNodeClick}
               >
                 {isStickyNote ? (
                   <StickyNote
@@ -562,6 +592,12 @@ export const FlowEditor: React.FC = () => {
 
       <AIAssistantPanel />
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
+
+      {/* Node Data Drawer */}
+      <NodeDataDrawer
+        node={selectedNode}
+        onClose={() => setSelectedNode(null)}
+      />
     </>
   );
 };

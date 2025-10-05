@@ -109,13 +109,14 @@ export class WorkflowExecutor {
 
     const startTime = Date.now();
 
-    // Broadcast node execution started
+    // Broadcast node execution started with input data
     this.broadcastFn?.({
       type: "node.execution.started",
       executionId: additionalData.executionId || 'unknown',
       nodeId: node.id || node.name,
       nodeName: node.name,
       timestamp: startTime,
+      input: inputData, // Include input data
     });
 
     let result: INodeExecutionData[][];
@@ -132,7 +133,7 @@ export class WorkflowExecutor {
         aiConnectionData
       );
 
-      // Broadcast node execution finished
+      // Broadcast node execution finished with output data
       this.broadcastFn?.({
         type: "node.execution.finished",
         executionId: additionalData.executionId || 'unknown',
@@ -140,11 +141,12 @@ export class WorkflowExecutor {
         nodeName: node.name,
         timestamp: Date.now(),
         duration: Date.now() - startTime,
+        output: result, // Include output data
       });
     } catch (error) {
       executionError = error as Error;
 
-      // Broadcast node execution error
+      // Broadcast node execution error with input data
       this.broadcastFn?.({
         type: "node.execution.error",
         executionId: additionalData.executionId || 'unknown',
@@ -155,6 +157,7 @@ export class WorkflowExecutor {
           message: executionError.message,
           stack: executionError.stack,
         },
+        input: inputData, // Include input data that caused the error
       });
 
       throw error;

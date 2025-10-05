@@ -15,6 +15,7 @@ export interface NodeExecutionStarted {
   nodeId: string;
   nodeName: string;
   timestamp: number;
+  input?: any; // Input data for the node
 }
 
 export interface NodeExecutionFinished {
@@ -24,6 +25,7 @@ export interface NodeExecutionFinished {
   nodeName: string;
   timestamp: number;
   duration: number;
+  output?: any; // Output data from the node
 }
 
 export interface NodeExecutionError {
@@ -36,6 +38,7 @@ export interface NodeExecutionError {
     message: string;
     stack?: string;
   };
+  input?: any; // Input data that caused the error
 }
 
 export interface WorkflowExecutionStarted {

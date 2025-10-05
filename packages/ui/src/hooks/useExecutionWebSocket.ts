@@ -11,6 +11,7 @@ export type ExecutionStatusMessage =
       nodeId: string;
       nodeName: string;
       timestamp: number;
+      input?: any;
     }
   | {
       type: "node.execution.finished";
@@ -19,6 +20,7 @@ export type ExecutionStatusMessage =
       nodeName: string;
       timestamp: number;
       duration: number;
+      output?: any;
     }
   | {
       type: "node.execution.error";
@@ -27,6 +29,7 @@ export type ExecutionStatusMessage =
       nodeName: string;
       timestamp: number;
       error: { message: string; stack?: string };
+      input?: any;
     }
   | {
       type: "workflow.execution.started";
@@ -74,6 +77,9 @@ export function useExecutionWebSocket(
 
   const [nodeStatuses, setNodeStatuses] = useState<
     Map<string, NodeExecutionStatus>
+  >(new Map());
+  const [nodeData, setNodeData] = useState<
+    Map<string, { input?: any; output?: any }>
   >(new Map());
   const [isConnected, setIsConnected] = useState(false);
   const [lastMessage, setLastMessage] = useState<ExecutionStatusMessage | null>(
@@ -137,6 +143,43 @@ export function useExecutionWebSocket(
 
             return next;
           });
+
+          // Update node data
+          setNodeData((prev) => {
+            const next = new Map(prev);
+
+            switch (message.type) {
+              case "workflow.execution.started":
+                // Reset all node data when workflow starts
+                return new Map();
+              case "node.execution.started":
+                if (message.input) {
+                  next.set(message.nodeId, {
+                    input: message.input,
+                    output: prev.get(message.nodeId)?.output
+                  });
+                }
+                break;
+              case "node.execution.finished":
+                if (message.output) {
+                  next.set(message.nodeId, {
+                    input: prev.get(message.nodeId)?.input,
+                    output: message.output
+                  });
+                }
+                break;
+              case "node.execution.error":
+                if (message.input) {
+                  next.set(message.nodeId, {
+                    input: message.input,
+                    output: prev.get(message.nodeId)?.output
+                  });
+                }
+                break;
+            }
+
+            return next;
+          });
         } catch (error) {
           console.error("Failed to parse WebSocket message:", error);
         }
@@ -159,6 +202,7 @@ export function useExecutionWebSocket(
 
   const resetStatuses = () => {
     setNodeStatuses(new Map());
+    setNodeData(new Map());
     setLastMessage(null);
   };
 
@@ -166,11 +210,17 @@ export function useExecutionWebSocket(
     return nodeStatuses.get(nodeId) || "idle";
   };
 
+  const getNodeData = (nodeId: string) => {
+    return nodeData.get(nodeId);
+  };
+
   return {
     nodeStatuses,
+    nodeData,
     isConnected,
     lastMessage,
     resetStatuses,
     getNodeStatus,
+    getNodeData,
   };
 }
