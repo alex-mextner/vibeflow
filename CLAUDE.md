@@ -437,3 +437,95 @@ function App() {
 ```
 
 Similar issues exist with using object getters & setters. Since the it isn't easily statically analyzable that a getter or setter is backed by a signal, the Babel plugin may miss some components that use signals in this way. Similarly, setting Babel's plugin to mode: all will fix this issue.
+
+---
+
+## Vibeflow Core - Workflow Execution Engine
+
+### Quick Start
+
+```bash
+# Install dependencies
+bun install
+
+# Configure environment
+cd /Users/ultra/xp/vibeflow
+# Edit .env with your API keys
+PORT=7576
+TELEGRAM_BOT_TOKEN=your_token
+HUGGINGFACE_API_KEY=your_key
+BRAVE_SEARCH_API_KEY=your_key
+
+# Run server
+cd packages/core
+bun run run-big.ts
+```
+
+Server starts at `http://localhost:7576`
+
+### Test Workflow
+
+```bash
+# Simple test
+./test-simple.sh
+
+# Expected output:
+{
+  "executionId": "exec_...",
+  "result": [[{"json": {"message": "Hello from Vibeflow!"}}]]
+}
+```
+
+### API Endpoints
+
+- `POST /execute` - Execute workflow
+- `GET /nodes` - List all available nodes
+- `GET /status` - Server status
+- `POST /webhook/:executionId/:suffix` - Webhook callbacks
+
+### Supported Nodes (12 total)
+
+**Built-in (10):**
+- code, httpRequest, if, markdown, splitInBatches, splitOut, switch, telegram, wait, webhook
+
+**External (auto-loaded from npm):**
+- braveSearch (`@brave/n8n-nodes-brave-search`)
+- playwright (`n8n-nodes-playwright-scripts`)
+
+### Example Workflow
+
+```bash
+curl -X POST http://localhost:7576/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow": {
+      "nodes": [{
+        "id": "code-1",
+        "name": "Hello",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "return [{json: {message: \"Hello!\"}}];"
+        }
+      }],
+      "connections": {}
+    }
+  }'
+```
+
+### External Node Loading
+
+NodeLoader automatically scans `node_modules` for packages with `n8n.nodes` field in package.json. Install any n8n community node:
+
+```bash
+bun add @brave/n8n-nodes-brave-search
+bun add n8n-nodes-playwright-scripts
+# Server auto-loads them on startup
+```
+
+### Development
+
+See `packages/core/README.md` for detailed documentation.

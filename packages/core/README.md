@@ -650,6 +650,412 @@ const server = new VibeflowServer(
 }
 ```
 
-## Лицензия
+# 🚀 Vibeflow Quick Start
+
+## Запуск сервера
+
+### 1. Установка зависимостей
+
+```bash
+bun install
+```
+
+### 2. Настройка окружения
+
+Скопируйте `.env.example` в `.env` или используйте существующий `.env`:
+
+```bash
+# Уже настроено в .env
+PORT=7576
+TELEGRAM_BOT_TOKEN=your_token_here
+HUGGINGFACE_API_KEY=your_key_here
+BRAVE_SEARCH_API_KEY=your_key_here
+```
+
+### 3. Запуск сервера
+
+```bash
+cd packages/core
+bun run run-big.ts
+```
+
+Вы увидите:
+
+```
+✓ Loaded environment variables from .env
+🚀 Initializing Vibeflow server...
+✓ Loaded 2 external node package(s):
+  - n8n-nodes-playwright-scripts
+  - @brave/n8n-nodes-brave-search
+🚀 Vibeflow server running at http://localhost:7576
+```
+
+## Выполнение workflow
+
+### Вариант 1: Выполнить big.json (уже загружен)
+
+```bash
+curl -X POST http://localhost:7576/execute \
+  -H "Content-Type: application/json" \
+  -d @packages/config/configs/big.json
+```
+
+### Вариант 2: Выполнить свой workflow
+
+```bash
+curl -X POST http://localhost:7576/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow": {
+      "nodes": [
+        {
+          "id": "code-1",
+          "name": "Code",
+          "type": "n8n-nodes-base.code",
+          "typeVersion": 1,
+          "position": [250, 300],
+          "parameters": {
+            "jsCode": "return [{json: {message: \"Hello from Vibeflow!\"}}];"
+          }
+        }
+      ],
+      "connections": {}
+    }
+  }'
+```
+
+### Вариант 3: Использовать файл
+
+Создайте `my-workflow.json`:
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "code-1",
+        "name": "Code",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "jsCode": "return [{json: {result: 2 + 2}}];"
+        }
+      }
+    ],
+    "connections": {}
+  }
+}
+```
+
+Выполните:
+
+```bash
+curl -X POST http://localhost:7576/execute \
+  -H "Content-Type: application/json" \
+  -d @my-workflow.json
+```
+
+## Проверка статуса
+
+### Список доступных нод
+
+```bash
+curl http://localhost:7576/nodes | jq
+```
+
+Ответ:
+
+```json
+{
+  "nodes": [
+    "braveSearch",
+    "n8n-nodes-base.code",
+    "n8n-nodes-base.httpRequest",
+    "n8n-nodes-base.if",
+    "n8n-nodes-base.markdown",
+    "n8n-nodes-base.splitInBatches",
+    "n8n-nodes-base.splitOut",
+    "n8n-nodes-base.switch",
+    "n8n-nodes-base.telegram",
+    "n8n-nodes-base.wait",
+    "n8n-nodes-base.webhook",
+    "playwright"
+  ],
+  "externalPackages": [
+    "n8n-nodes-playwright-scripts",
+    "@brave/n8n-nodes-brave-search"
+  ]
+}
+```
+
+### Статус сервера
+
+```bash
+curl http://localhost:7576/status | jq
+```
+
+Ответ:
+
+```json
+{
+  "status": "running",
+  "executions": 0,
+  "webhooks": 0,
+  "nodes": {
+    "total": 12,
+    "external": [
+      "n8n-nodes-playwright-scripts",
+      "@brave/n8n-nodes-brave-search"
+    ]
+  }
+}
+```
+
+## Примеры workflow
+
+### Hello World
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "code-1",
+        "name": "Hello World",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "jsCode": "return [{json: {message: 'Hello World!'}}];"
+        }
+      }
+    ],
+    "connections": {}
+  }
+}
+```
+
+### HTTP Request
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "http-1",
+        "name": "Get IP",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "url": "https://api.ipify.org?format=json",
+          "method": "GET"
+        }
+      }
+    ],
+    "connections": {}
+  }
+}
+```
+
+### Telegram Message
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "telegram-1",
+        "name": "Send Message",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "resource": "message",
+          "operation": "sendMessage",
+          "chatId": "YOUR_CHAT_ID",
+          "text": "Hello from Vibeflow!"
+        }
+      }
+    ],
+    "connections": {}
+  }
+}
+```
+
+### Markdown Conversion
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "code-1",
+        "name": "Create Data",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "jsCode": "return [{json: {text: '# Hello\\n**Bold text**'}}];"
+        }
+      },
+      {
+        "id": "markdown-1",
+        "name": "Convert to HTML",
+        "type": "n8n-nodes-base.markdown",
+        "typeVersion": 1,
+        "position": [450, 300],
+        "parameters": {
+          "operation": "markdownToHtml",
+          "inputField": "text",
+          "outputField": "html"
+        }
+      }
+    ],
+    "connections": {
+      "Create Data": {
+        "main": [
+          [
+            {
+              "node": "Convert to HTML",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  }
+}
+```
+
+## Webhook workflow
+
+### 1. Создайте workflow с Wait node
+
+```json
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "wait-1",
+        "name": "Wait for Input",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "parameters": {
+          "resume": "webhook",
+          "httpMethod": "POST",
+          "options": {
+            "webhookSuffix": "/user-input"
+          }
+        },
+        "webhookId": "wait-webhook-001"
+      }
+    ],
+    "connections": {}
+  }
+}
+```
+
+### 2. Выполните workflow
+
+```bash
+curl -X POST http://localhost:7576/execute \
+  -H "Content-Type: application/json" \
+  -d @wait-workflow.json
+```
+
+Получите ответ с webhook URL:
+
+```json
+{
+  "executionId": "exec_1234567890_abc123",
+  "result": [[]],
+  "webhooks": [
+    {
+      "path": "exec_1234567890_abc123/user-input",
+      "url": "http://localhost:7576/webhook/exec_1234567890_abc123/user-input"
+    }
+  ]
+}
+```
+
+### 3. Продолжите выполнение через webhook
+
+```bash
+curl -X POST http://localhost:7576/webhook/exec_1234567890_abc123/user-input \
+  -H "Content-Type: application/json" \
+  -d '{"answer": "yes"}'
+```
+
+## Остановка сервера
+
+```bash
+# Найти процесс
+lsof -ti:7576
+
+# Остановить
+kill $(lsof -ti:7576)
+```
+
+## Полезные команды
+
+### Установить внешние ноды
+
+```bash
+# Brave Search
+bun add @brave/n8n-nodes-brave-search
+
+# Playwright
+bun add n8n-nodes-playwright-scripts
+
+# Сервер автоматически загрузит их при запуске
+```
+
+### Проверить логи
+
+```bash
+# Запустить в foreground для просмотра логов
+cd packages/core
+bun run run-big.ts
+```
+
+### Изменить порт
+
+Отредактируйте `.env`:
+
+```bash
+PORT=8080
+```
+
+## Troubleshooting
+
+### Порт занят
+
+```bash
+# Освободить порт 7576
+lsof -ti:7576 | xargs kill -9
+```
+
+### Ноды не загружаются
+
+Проверьте что пакеты установлены:
+
+```bash
+ls node_modules/@brave/n8n-nodes-brave-search
+ls node_modules/n8n-nodes-playwright-scripts
+```
+
+### Ошибка "Module not found"
+
+```bash
+# Переустановите зависимости
+rm -rf node_modules
+bun install
+```
+
+# Лицензия
 
 MIT

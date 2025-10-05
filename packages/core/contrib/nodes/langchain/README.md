@@ -13,7 +13,9 @@ LangChain integration based on n8n's implementation, adapted for Vibeflow with *
 ### LLM Nodes
 
 #### OpenRouter LLM
+
 Connect to 100+ models via OpenRouter API:
+
 - OpenAI (GPT-4, GPT-3.5)
 - Anthropic (Claude 3)
 - Google (Gemini)
@@ -21,6 +23,7 @@ Connect to 100+ models via OpenRouter API:
 - And many more
 
 **Configuration:**
+
 - Model selection
 - Temperature (0-2), Max Tokens, Top P
 - Frequency/Presence penalties
@@ -28,11 +31,14 @@ Connect to 100+ models via OpenRouter API:
 - Timeout & retries
 
 #### HuggingFace LLM
+
 Connect to HuggingFace Inference API:
+
 - Mistral, Llama models
 - Custom inference endpoints
 
 **Configuration:**
+
 - Model ID (e.g., `mistralai/Mistral-7B-v0.1`)
 - Custom endpoint URL support
 - Temperature, Max Tokens, Top P, Top K
@@ -40,13 +46,16 @@ Connect to HuggingFace Inference API:
 ### Chain Nodes
 
 #### Basic LLM Chain
+
 Send prompts to connected LLM
 
 **Inputs:**
+
 - `main`: Input items
 - `ai_languageModel`: LLM model connection
 
 **Features:**
+
 - Template variables: `{{$json.fieldName}}`
 - System message support
 - Error handling with continueOnFail
@@ -131,6 +140,7 @@ LANGFUSE_SECRET_KEY=<from UI>
 ```
 
 **Production recommendations:**
+
 - Change secrets in `docker-compose.langfuse.yml` (NEXTAUTH_SECRET, SALT, ENCRYPTION_KEY)
 - Use managed PostgreSQL with backups
 - See [Langfuse docs](https://langfuse.com/self-hosting) for Kubernetes setup
@@ -159,6 +169,7 @@ bun add langchain @langchain/core @langchain/openai @langchain/community @langfu
 ## Credentials Setup
 
 ### OpenRouter API
+
 1. Sign up at [openrouter.ai](https://openrouter.ai)
 2. Create API key
 3. Add credential in vibeflow with:
@@ -166,6 +177,7 @@ bun add langchain @langchain/core @langchain/openai @langchain/community @langfu
    - **Base URL**: `https://openrouter.ai/api/v1` (auto-filled)
 
 ### HuggingFace API
+
 1. Get token from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
 2. Add credential with API key
 
@@ -203,6 +215,7 @@ packages/core/contrib/nodes/langchain/
 ## Roadmap
 
 Copy from n8n when needed:
+
 - [ ] **Agents** - AI agents with tool usage
 - [ ] **Tools** - Calculator, HTTP Request, Workflow
 - [ ] **Memory** - Buffer, Redis, PostgreSQL
@@ -215,6 +228,7 @@ Copy from n8n when needed:
 ## Credits
 
 Based on n8n's `@n8n/n8n-nodes-langchain`:
+
 - Repository: [n8n-io/n8n](https://github.com/n8n-io/n8n)
 - Architecture and patterns copied
 - Simplified and made Langfuse optional
