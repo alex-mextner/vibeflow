@@ -10,9 +10,10 @@ interface ParameterFormProps {
 	parameters: Record<string, any>;
 	onChange: (path: string, value: any) => void;
 	prefix?: string;
+	isDark?: boolean;
 }
 
-const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, prefix = "" }) => {
+const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, prefix = "", isDark = false }) => {
 	const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
 	const toggleCollapse = (key: string) => {
@@ -28,14 +29,14 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 					<button
 						type="button"
 						onClick={() => toggleCollapse(path)}
-						className="flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400"
+						className={`flex items-center gap-1 text-xs font-medium ${isDark ? 'text-gray-200 hover:text-white' : 'text-gray-700 hover:text-blue-600'}`}
 					>
 						{isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
 						{key}
 					</button>
 					{!isCollapsed && (
-						<div className="ml-4 pl-3 border-l-2 border-gray-300 dark:border-gray-600 space-y-3">
-							<ParameterForm parameters={value} onChange={onChange} prefix={path} />
+						<div className={`ml-4 pl-3 border-l-2 ${isDark ? 'border-[#3e3e3e]' : 'border-gray-300'} space-y-3`}>
+							<ParameterForm parameters={value} onChange={onChange} prefix={path} isDark={isDark} />
 						</div>
 					)}
 				</div>
@@ -46,8 +47,8 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 		if (Array.isArray(value)) {
 			return (
 				<div key={path} className="space-y-1">
-					<label className="text-xs font-medium text-gray-700 dark:text-gray-300">{key}</label>
-					<div className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded">
+					<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{key}</label>
+					<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
 						{JSON.stringify(value, null, 2)}
 					</div>
 				</div>
@@ -57,7 +58,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 		// Primitive values
 		return (
 			<div key={path} className="space-y-1">
-				<label className="text-xs font-medium text-gray-700 dark:text-gray-300">{key}</label>
+				<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{key}</label>
 				{typeof value === "boolean" ? (
 					<label className="flex items-center gap-2">
 						<input
@@ -66,7 +67,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 							onChange={(e) => onChange(path, e.target.checked)}
 							className="rounded"
 						/>
-						<span className="text-xs text-gray-600 dark:text-gray-400">
+						<span className={`text-xs ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
 							{value ? "Enabled" : "Disabled"}
 						</span>
 					</label>
@@ -75,7 +76,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 						type="number"
 						value={value}
 						onChange={(e) => onChange(path, Number(e.target.value))}
-						className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+						className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
 					/>
 				) : typeof value === "string" ? (
 					value.length > 100 ? (
@@ -83,18 +84,18 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 							value={value}
 							onChange={(e) => onChange(path, e.target.value)}
 							rows={3}
-							className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white font-mono"
+							className={`w-full px-2 py-1 text-sm border rounded font-mono ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
 						/>
 					) : (
 						<input
 							type="text"
 							value={value}
 							onChange={(e) => onChange(path, e.target.value)}
-							className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+							className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
 						/>
 					)
 				) : (
-					<div className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded">
+					<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
 						{JSON.stringify(value)}
 					</div>
 				)}
@@ -404,7 +405,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 													</h3>
 												</div>
 												<div className="flex-1 overflow-auto p-4 space-y-3">
-													<ParameterForm parameters={parameters} onChange={handleFormChange} />
+													<ParameterForm parameters={parameters} onChange={handleFormChange} isDark={isDark} />
 												</div>
 											</div>
 										</Panel>
