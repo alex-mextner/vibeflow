@@ -55,14 +55,51 @@
   aspect-ratio: 1/1;
 }
 
-.connection-port-right {
-  width: 12px;
-  height: 0px;
-  background: #666;
+.connection-port {
   position: absolute;
-  right: -2px;
+  background: #666;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 50;
+}
+
+.connection-port:hover {
+  background: #000;
+  z-index: 100;
+}
+
+.connection-port.transparent {
+  opacity: 0.5;
+}
+
+.connection-port-left {
+  width: 4px;
+  height: 12px;
+  left: -1px;
   top: 50%;
   transform: translateY(-50%);
+}
+
+.connection-port-left:hover {
+  width: 12px;
+  height: 12px;
+  left: -7px;
+  border-radius: 2px;
+}
+
+.connection-port-right {
+  width: 4px;
+  height: 12px;
+  right: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.connection-port-right:hover {
+  width: 12px;
+  height: 12px;
+  right: -7px;
+  border-radius: 2px;
 }
 
 .node-label {

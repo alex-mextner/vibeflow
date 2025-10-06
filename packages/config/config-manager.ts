@@ -376,11 +376,21 @@ export class ConfigManager {
 	}
 
 	// Edge operations
-	async addEdge(workflowId: string, fromNodeName: string, toNodeName: string, outputIndex = 0, inputIndex = 0) {
+	async addEdge(workflowId: string, fromNodeIdOrName: string, toNodeIdOrName: string, outputIndex = 0, inputIndex = 0) {
 		const workflow = this.workflows.get(workflowId);
 		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		console.log(`➕ Adding edge: ${fromNodeName} (output ${outputIndex}) -> ${toNodeName} (input ${inputIndex}) in workflow ${workflowId}`);
+		// Find nodes by id or name to get their names (connections use names as keys)
+		const fromNode = workflow.nodes.find((n) => n.id === fromNodeIdOrName || n.name === fromNodeIdOrName);
+		const toNode = workflow.nodes.find((n) => n.id === toNodeIdOrName || n.name === toNodeIdOrName);
+
+		if (!fromNode) throw new Error(`From node ${fromNodeIdOrName} not found`);
+		if (!toNode) throw new Error(`To node ${toNodeIdOrName} not found`);
+
+		const fromNodeName = fromNode.name;
+		const toNodeName = toNode.name;
+
+		console.log(`➕ Adding edge: ${fromNode.id} (${fromNodeName}) -> ${toNode.id} (${toNodeName}) in workflow ${workflowId}`);
 
 		if (!workflow.connections[fromNodeName]) {
 			workflow.connections[fromNodeName] = { main: [] };

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
+import { useDragConnection } from "@/hooks/useDragConnection";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
@@ -182,6 +183,9 @@ export const FlowEditor: React.FC = () => {
   // Cursor mode: "pan" (default) or "select"
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
 
+  // Connection dragging state
+  const { dragState, startDrag, updateDragPosition, endDrag, cancelDrag } = useDragConnection();
+
   // Refs to hold current values for wheel handler
   const panRef = useRef(pan);
   const zoomRef = useRef(zoom);
@@ -309,7 +313,16 @@ export const FlowEditor: React.FC = () => {
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (isDragging) {
+    if (dragState.isDragging) {
+      // Update dragging connection position
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      if (!canvasRect) return;
+
+      const canvasX = (e.clientX - canvasRect.left - pan.x) / zoom;
+      const canvasY = (e.clientY - canvasRect.top - pan.y) / zoom;
+
+      updateDragPosition({ x: canvasX, y: canvasY });
+    } else if (isDragging) {
       setPan({
         x: e.clientX - dragStart.x,
         y: e.clientY - dragStart.y,
@@ -458,7 +471,88 @@ export const FlowEditor: React.FC = () => {
     }
   };
 
-  const handleMouseUp = (e: React.MouseEvent) => {
+  const handleMouseUp = async (e: React.MouseEvent) => {
+    if (dragState.isDragging) {
+      // Check if dropped near a node's left edge
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      if (!canvasRect || !workflow) {
+        endDrag();
+        return;
+      }
+
+      const dropX = (e.clientX - canvasRect.left - pan.x) / zoom;
+      const dropY = (e.clientY - canvasRect.top - pan.y) / zoom;
+
+      // Find nearest input port
+      let nearestNode: { id: string; name: string; distance: number } | null = null;
+      let minDistance = 50; // Maximum snap distance
+
+      workflow.nodes.forEach((node) => {
+        const nodeX = node.position?.[0] ?? 0;
+        const nodeY = node.position?.[1] ?? 0;
+        const nodeHeight = 100;
+
+        // Check distance to left edge (input port)
+        const distance = Math.sqrt(
+          Math.pow(dropX - nodeX, 2) +
+          Math.pow(dropY - (nodeY + nodeHeight / 2), 2)
+        );
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearestNode = { id: node.id, name: node.name, distance };
+        }
+      });
+
+      if (nearestNode && dragState.sourceNodeId) {
+        // Create connection via config API
+        const sourceNode = workflow.nodes.find((n) => n.id === dragState.sourceNodeId);
+        if (!sourceNode) {
+          endDrag();
+          return;
+        }
+
+        try {
+          // Use node IDs for the API
+          const sourceId = sourceNode.id;
+          const targetId = nearestNode.id;
+
+          console.log('Creating connection:', {
+            sourceId,
+            targetId,
+            sourceName: sourceNode.name,
+            targetName: nearestNode.name,
+          });
+
+          const response = await fetch(
+            `http://localhost:7575/configs/${flowId}/edges/${sourceId}/${targetId}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                outputIndex: 0,
+                inputIndex: 0,
+              }),
+            }
+          );
+
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Connection creation failed:', errorText);
+            throw new Error(`Failed to create connection: ${errorText}`);
+          }
+
+          toast.success('Connection created');
+        } catch (error) {
+          console.error('Failed to create connection:', error);
+          toast.error('Failed to create connection');
+        }
+      }
+
+      endDrag();
+      return;
+    }
+
     if (selectionBox && workflow) {
       const isPartialSelect = e.altKey;
 
@@ -775,6 +869,12 @@ export const FlowEditor: React.FC = () => {
     setZoom(1);
   });
 
+  useHotkeys("escape", () => {
+    if (dragState.isDragging) {
+      cancelDrag();
+    }
+  });
+
   // Cursor mode hotkeys
   useHotkeys("0", () => setCursorMode("pan"));
   useHotkeys("1", () => setCursorMode("select"));
@@ -1009,8 +1109,63 @@ export const FlowEditor: React.FC = () => {
               const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
               const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
-              // Check if node has AI connection types (sub-nodes)
+              // Calculate connected ports for this node
+              const connectedPorts = new Set<string>();
+
+              // Check outgoing connections (outputs)
               const nodeConnections = workflow?.connections?.[node.name];
+              if (nodeConnections) {
+                // Check main output connections (main is array of arrays)
+                if (nodeConnections.main && Array.isArray(nodeConnections.main)) {
+                  const hasMainOutput = nodeConnections.main.some((outputGroup) =>
+                    Array.isArray(outputGroup) && outputGroup.length > 0
+                  );
+                  if (hasMainOutput) {
+                    connectedPorts.add('main-output');
+                  }
+                }
+                // Check AI connections
+                Object.keys(nodeConnections).forEach((key) => {
+                  if (key.startsWith('ai_')) {
+                    const connGroup = nodeConnections[key];
+                    if (Array.isArray(connGroup)) {
+                      const hasConnection = connGroup.some((outputGroup: any) =>
+                        Array.isArray(outputGroup) && outputGroup.length > 0
+                      );
+                      if (hasConnection) {
+                        connectedPorts.add(key);
+                      }
+                    }
+                  }
+                });
+              }
+
+              // Check incoming connections (inputs)
+              if (workflow?.connections) {
+                Object.entries(workflow.connections).forEach(([sourceName, conns]) => {
+                  // Check main connections
+                  conns.main?.forEach((outputGroup) => {
+                    outputGroup.forEach((conn) => {
+                      if (conn.node === node.name) {
+                        connectedPorts.add('main-input');
+                      }
+                    });
+                  });
+                  // Check AI connections
+                  Object.entries(conns).forEach(([connType, connGroups]) => {
+                    if (!connType.startsWith('ai_')) return;
+                    if (!Array.isArray(connGroups)) return;
+                    connGroups.forEach((outputGroup: any) => {
+                      if (!Array.isArray(outputGroup)) return;
+                      outputGroup.forEach((conn: any) => {
+                        if (conn.node === node.name) {
+                          connectedPorts.add(connType);
+                        }
+                      });
+                    });
+                  });
+                });
+              }
               const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
 
               const status = getNodeStatus(node.id || node.name);
@@ -1089,8 +1244,31 @@ export const FlowEditor: React.FC = () => {
                     console.error("Webhook trigger failed:", await response.text());
                   }
                 } catch (error) {
-                  console.error("Webhook trigger error:", error);
+                  console.error("Failed to trigger webhook:", error);
                 }
+              };
+
+              const handlePortMouseDown = (nodeId: string, portId: string, portType: 'input' | 'output', e: React.MouseEvent) => {
+                if (portType === 'input') {
+                  // For now, only allow dragging from output ports
+                  return;
+                }
+
+                e.stopPropagation();
+                e.preventDefault();
+
+                // Get the port element position
+                const portElement = e.currentTarget as HTMLElement;
+                const portRect = portElement.getBoundingClientRect();
+                const canvasRect = canvasRef.current?.getBoundingClientRect();
+
+                if (!canvasRect) return;
+
+                // Calculate port position in canvas coordinates (accounting for zoom and pan)
+                const portX = (portRect.left + portRect.width / 2 - canvasRect.left - pan.x) / zoom;
+                const portY = (portRect.top + portRect.height / 2 - canvasRect.top - pan.y) / zoom;
+
+                startDrag(nodeId, portId, portType, { x: portX, y: portY });
               };
 
               const isSelected = selectedNodes.has(nodeId);
@@ -1121,7 +1299,13 @@ export const FlowEditor: React.FC = () => {
                   ) : isSubNode ? (
                     <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />
                   ) : isAI ? (
-                    <AIAgentNode label={node.name} status={status} />
+                    <AIAgentNode
+                      label={node.name}
+                      status={status}
+                      nodeId={nodeId}
+                      onPortMouseDown={handlePortMouseDown}
+                      connectedPorts={connectedPorts}
+                    />
                   ) : (
                     <BasicNode
                       variant={getNodeVariant()}
@@ -1129,6 +1313,10 @@ export const FlowEditor: React.FC = () => {
                       status={status}
                       showPlayButton={isWebhook && hoveredWebhook === nodeId}
                       onPlayClick={handleWebhookTrigger}
+                      nodeId={nodeId}
+                      onPortMouseDown={handlePortMouseDown}
+                      connectedPorts={connectedPorts}
+                      hideInputPort={isWebhook}
                     />
                   )}
                 </div>
@@ -1137,6 +1325,21 @@ export const FlowEditor: React.FC = () => {
 
             {/* Render connections */}
             {renderConnections()}
+
+            {/* Temporary dragging connection */}
+            {dragState.isDragging && dragState.startPosition && dragState.currentPosition && (
+              <ConnectionLine
+                x1={dragState.startPosition.x}
+                y1={dragState.startPosition.y}
+                x2={dragState.currentPosition.x}
+                y2={dragState.currentPosition.y}
+                isSelected={false}
+                isHovered={false}
+                connectionId="temp-drag"
+                zIndex={150}
+                stroke="#60a5fa"
+              />
+            )}
           </div>
 
           {/* Selection box */}

@@ -11,6 +11,10 @@ interface BasicNodeProps {
   status?: NodeExecutionStatus;
   showPlayButton?: boolean;
   onPlayClick?: (e: React.MouseEvent) => void;
+  nodeId?: string;
+  onPortMouseDown?: (nodeId: string, portId: string, portType: 'input' | 'output', event: React.MouseEvent) => void;
+  connectedPorts?: Set<string>; // Set of connected port IDs
+  hideInputPort?: boolean; // Hide left input port (for webhooks)
 }
 
 const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
@@ -85,7 +89,17 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
   status = "idle",
   showPlayButton = false,
   onPlayClick,
+  nodeId = '',
+  onPortMouseDown,
+  connectedPorts = new Set(),
+  hideInputPort = false
 }) => {
+  const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onPortMouseDown?.(nodeId, portId, portType, e);
+  };
+
+  const isPortConnected = (portId: string) => connectedPorts.has(portId);
   return (
     <div className="basic-node">
       <div className={cn(
@@ -111,7 +125,26 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
         ) : (
           <NodeIcon variant={variant} />
         )}
-        <div className="connection-port-right"></div>
+        {!hideInputPort && (
+          <div
+            className={cn(
+              "connection-port connection-port-left",
+              !isPortConnected('main-input') && 'transparent'
+            )}
+            data-port-id="main"
+            data-port-type="input"
+            onMouseDown={handlePortMouseDown('main', 'input')}
+          />
+        )}
+        <div
+          className={cn(
+            "connection-port connection-port-right",
+            !isPortConnected('main-output') && 'transparent'
+          )}
+          data-port-id="main"
+          data-port-type="output"
+          onMouseDown={handlePortMouseDown('main', 'output')}
+        />
       </div>
       <div className="node-label">
         <span className="node-label-text">{label}</span>

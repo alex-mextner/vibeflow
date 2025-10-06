@@ -42,73 +42,125 @@
   position: relative;
 }
 
-/* Connection ports */
+/* Connection ports - base styles */
+.connection-port {
+  position: absolute;
+  background: #666;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 50;
+}
+
+.connection-port:hover {
+  background: #000;
+  z-index: 100;
+}
+
+/* Port transparency modifier */
+.connection-port.transparent {
+  opacity: 0.5;
+}
+
+/* Port positioning - vertical (left/right) */
 .connection-port-left {
   width: 4px;
   height: 12px;
-  position: absolute;
   left: -1px;
   top: 50%;
   transform: translateY(-50%);
-  background: #666;
 }
 
-.connection-port-right-transparent {
+.connection-port-left:hover {
+  width: 12px;
+  height: 12px;
+  left: -7px;
+  border-radius: 2px;
+}
+
+.connection-port-right {
   width: 4px;
   height: 12px;
-  position: absolute;
   right: -1px;
   top: 50%;
   transform: translateY(-50%);
-  opacity: 0.5;
-  background: #666;
 }
 
-/* Top ports */
+.connection-port-right:hover {
+  width: 12px;
+  height: 12px;
+  right: -7px;
+  border-radius: 2px;
+}
+
+/* Port positioning - horizontal (top/bottom) */
 .connection-port-top-left {
   width: 12px;
   height: 4px;
-  position: absolute;
   left: 44px;
   top: -2px;
-  background: #666;
+}
+
+.connection-port-top-left:hover {
+  width: 12px;
+  height: 12px;
+  top: -8px;
+  border-radius: 2px;
 }
 
 .connection-port-top-right {
   width: 12px;
   height: 4px;
-  position: absolute;
   left: calc(150px - 16px); /* ¾ позиция (ai_outputParser) - половина ширины порта */
   top: -2px;
-  background: #666;
 }
 
-/* Bottom ports */
+.connection-port-top-right:hover {
+  width: 12px;
+  height: 12px;
+  top: -8px;
+  border-radius: 2px;
+}
+
 .connection-port-bottom-left {
   width: 12px;
   height: 4px;
-  position: absolute;
   left: calc(33.33px - 16px); /* Центр 1/3 (ai_languageModel) - половина ширины порта */
   bottom: -2px;
-  background: #666;
+}
+
+.connection-port-bottom-left:hover {
+  width: 12px;
+  height: 12px;
+  bottom: -8px;
+  border-radius: 2px;
 }
 
 .connection-port-bottom-center {
   width: 12px;
   height: 4px;
-  position: absolute;
   left: 50%;
   bottom: -2px;
-  background: #666;
+}
+
+.connection-port-bottom-center:hover {
+  width: 12px;
+  height: 12px;
+  bottom: -8px;
+  border-radius: 2px;
 }
 
 .connection-port-bottom-right {
   width: 12px;
   height: 4px;
-  position: absolute;
   left: calc(166.67px - 16px); /* Центр 3/3 (ai_tool) - половина ширины порта */
   bottom: -2px;
-  background: #666;
+}
+
+.connection-port-bottom-right:hover {
+  width: 12px;
+  height: 12px;
+  bottom: -8px;
+  border-radius: 2px;
 }
 
 /* Port labels */

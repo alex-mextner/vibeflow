@@ -13,12 +13,24 @@ export type NodeExecutionStatus =
 interface AIAgentNodeProps {
   label?: string;
   status?: NodeExecutionStatus;
+  nodeId?: string;
+  onPortMouseDown?: (nodeId: string, portId: string, portType: 'input' | 'output', event: React.MouseEvent) => void;
+  connectedPorts?: Set<string>; // Set of connected port IDs
 }
 
 export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
   label = 'AI Agent',
-  status = 'idle'
+  status = 'idle',
+  nodeId = '',
+  onPortMouseDown,
+  connectedPorts = new Set()
 }) => {
+  const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onPortMouseDown?.(nodeId, portId, portType, e);
+  };
+
+  const isPortConnected = (portId: string) => connectedPorts.has(portId);
   return (
     <div className="ai-agent-node">
       <div className={cn(
@@ -44,17 +56,73 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
         <div className="ai-agent-label">{label}</div>
 
         {/* Connection ports */}
-        <div className="connection-port-left"></div>
-        <div className="connection-port-right-transparent"></div>
-        
-        {/* Top ports */}
-        <div className="connection-port-top-left"></div>
-        <div className="connection-port-top-right"></div>
-        
-        {/* Bottom ports */}
-        <div className="connection-port-bottom-left"></div>
-        <div className="connection-port-bottom-center"></div>
-        <div className="connection-port-bottom-right"></div>
+        <div
+          className={cn(
+            "connection-port connection-port-left",
+            !isPortConnected('main-input') && 'transparent'
+          )}
+          data-port-id="main"
+          data-port-type="input"
+          onMouseDown={handlePortMouseDown('main', 'input')}
+        />
+        <div
+          className={cn(
+            "connection-port connection-port-right",
+            !isPortConnected('main-output') && 'transparent'
+          )}
+          data-port-id="main"
+          data-port-type="output"
+          onMouseDown={handlePortMouseDown('main', 'output')}
+        />
+
+        {/* Top ports (inputs) */}
+        <div
+          className={cn(
+            "connection-port connection-port-top-left",
+            !isPortConnected('ai_prompt') && 'transparent'
+          )}
+          data-port-id="ai_prompt"
+          data-port-type="input"
+          onMouseDown={handlePortMouseDown('ai_prompt', 'input')}
+        />
+        <div
+          className={cn(
+            "connection-port connection-port-top-right",
+            !isPortConnected('ai_outputParser') && 'transparent'
+          )}
+          data-port-id="ai_outputParser"
+          data-port-type="input"
+          onMouseDown={handlePortMouseDown('ai_outputParser', 'input')}
+        />
+
+        {/* Bottom ports (outputs for ai connections) */}
+        <div
+          className={cn(
+            "connection-port connection-port-bottom-left",
+            !isPortConnected('ai_languageModel') && 'transparent'
+          )}
+          data-port-id="ai_languageModel"
+          data-port-type="output"
+          onMouseDown={handlePortMouseDown('ai_languageModel', 'output')}
+        />
+        <div
+          className={cn(
+            "connection-port connection-port-bottom-center",
+            !isPortConnected('ai_memory') && 'transparent'
+          )}
+          data-port-id="ai_memory"
+          data-port-type="output"
+          onMouseDown={handlePortMouseDown('ai_memory', 'output')}
+        />
+        <div
+          className={cn(
+            "connection-port connection-port-bottom-right",
+            !isPortConnected('ai_tool') && 'transparent'
+          )}
+          data-port-id="ai_tool"
+          data-port-type="output"
+          onMouseDown={handlePortMouseDown('ai_tool', 'output')}
+        />
 
         {/* Top labels */}
         <div className="label-top-left">

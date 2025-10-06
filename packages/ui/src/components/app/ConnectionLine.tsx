@@ -167,6 +167,7 @@ interface ConnectionLineProps {
   isSelected?: boolean; // Выделена ли связь
   isHovered?: boolean; // Наведён ли курсор
   connectionId?: string; // ID связи для выделения
+  zIndex?: number; // z-index для временных линий
 }
 
 export const ConnectionLine: React.FC<ConnectionLineProps> = ({
@@ -180,6 +181,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   isSelected = false,
   isHovered = false,
   connectionId,
+  zIndex = 1,
 }) => {
   // Защита от NaN и Infinity - если координаты невалидные, ставим 0
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -374,6 +376,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         width: `${width}px`,
         height: `${height}px`,
         pointerEvents: "none",
+        zIndex,
       }}
       data-connection-container="true"
       data-connection-id={connectionId}
