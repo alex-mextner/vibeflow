@@ -473,11 +473,18 @@ export const FlowEditor: React.FC = () => {
 
     try {
       // Delete each node via API
-      const deletePromises = Array.from(selectedNodes).map((nodeId) =>
-        fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
+      const deletePromises = Array.from(selectedNodes).map(async (nodeId) => {
+        const response = await fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
           method: "DELETE",
-        })
-      );
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+          throw new Error(errorData.error || `HTTP ${response.status}`);
+        }
+
+        return response.json();
+      });
 
       await Promise.all(deletePromises);
 
@@ -489,7 +496,8 @@ export const FlowEditor: React.FC = () => {
       window.location.reload();
     } catch (error) {
       console.error("Failed to delete nodes:", error);
-      alert("Ошибка при удалении нод");
+      alert(`Ошибка при удалении нод: ${error instanceof Error ? error.message : String(error)}`);
+      setShowDeleteDialog(false);
     }
   };
 
