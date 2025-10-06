@@ -186,6 +186,48 @@ export const FlowEditor: React.FC = () => {
   // Connection dragging state
   const { dragState, startDrag, updateDragPosition, endDrag, cancelDrag } = useDragConnection();
 
+  // Node dragging state
+  const [nodeDragState, setNodeDragState] = useState<{
+    isDragging: boolean;
+    nodeIds: string[]; // Multiple nodes can be dragged
+    startPositions: Map<string, { x: number; y: number }>; // Original positions
+    dragStart: { x: number; y: number }; // Mouse start position
+    currentOffset?: { x: number; y: number }; // Current drag offset (snapped to grid)
+    isPersisting?: boolean; // True while waiting for API response
+  } | null>(null);
+
+  // Optimistic position overrides (applied immediately, cleared when WebSocket confirms)
+  const [optimisticPositions, setOptimisticPositions] = useState<Map<string, [number, number]>>(new Map());
+
+  // Clear optimistic positions when workflow positions update (WebSocket update arrived)
+  useEffect(() => {
+    if (optimisticPositions.size === 0 || !workflow) return;
+
+    // Check if all optimistic positions now match workflow positions
+    let allUpdated = true;
+
+    for (const [nodeId, expectedPos] of Array.from(optimisticPositions.entries())) {
+      const [expectedX, expectedY] = expectedPos;
+      const currentNode = workflow.nodes.find((n) => (n.id || n.name) === nodeId);
+      if (!currentNode) continue;
+
+      const currentX = currentNode.position?.[0] ?? 0;
+      const currentY = currentNode.position?.[1] ?? 0;
+
+      // If position doesn't match expected, not all updated yet
+      if (Math.abs(currentX - expectedX) > 1 || Math.abs(currentY - expectedY) > 1) {
+        allUpdated = false;
+        break;
+      }
+    }
+
+    // If all nodes updated to expected positions, clear optimistic positions
+    if (allUpdated) {
+      console.log('✅ All node positions confirmed via WebSocket, clearing optimistic cache');
+      setOptimisticPositions(new Map());
+    }
+  }, [workflow?.nodes, optimisticPositions]);
+
   // Refs to hold current values for wheel handler
   const panRef = useRef(pan);
   const zoomRef = useRef(zoom);
@@ -254,6 +296,11 @@ export const FlowEditor: React.FC = () => {
 
   // Mouse handlers for panning/selection
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Don't start dragging if we're already dragging nodes
+    if (nodeDragState?.isDragging) {
+      return;
+    }
+
     // Don't start dragging if clicked on a connection or node
     const target = e.target as HTMLElement;
 
@@ -313,7 +360,26 @@ export const FlowEditor: React.FC = () => {
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (dragState.isDragging) {
+    if (nodeDragState?.isDragging) {
+      // Node dragging - update all selected nodes' positions
+      const dx = (e.clientX - nodeDragState.dragStart.x) / zoom;
+      const dy = (e.clientY - nodeDragState.dragStart.y) / zoom;
+
+      // Snap to 10px grid
+      const snappedDx = Math.round(dx / 10) * 10;
+      const snappedDy = Math.round(dy / 10) * 10;
+
+      // Update node positions in workflow state (temporary, will be persisted on mouseup)
+      if (!workflow) return;
+
+      // Update positions locally for visual feedback
+      // We'll use transform instead of updating actual positions until mouseup
+      setNodeDragState({
+        ...nodeDragState,
+        isDragging: true,
+        currentOffset: { x: snappedDx, y: snappedDy },
+      });
+    } else if (dragState.isDragging) {
       // Update dragging connection position
       const canvasRect = canvasRef.current?.getBoundingClientRect();
       if (!canvasRect) return;
@@ -382,16 +448,22 @@ export const FlowEditor: React.FC = () => {
       // Select connections if Shift is pressed
       if (selectConnections && workflow.connections) {
         const nodePositions = new Map(
-          workflow.nodes.map((node) => [
-            node.name,
-            {
-              id: node.id,
-              x: node.position?.[0] ?? 0,
-              y: node.position?.[1] ?? 0,
-              isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
-              isIf: node.type === "n8n-nodes-base.if",
-            },
-          ]),
+          workflow.nodes.map((node) => {
+            const baseX = node.position?.[0] ?? 0;
+            const baseY = node.position?.[1] ?? 0;
+            const { x, y } = getNodePosition(node.id, node.name, baseX, baseY);
+
+            return [
+              node.name,
+              {
+                id: node.id,
+                x,
+                y,
+                isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
+                isIf: node.type === "n8n-nodes-base.if",
+              },
+            ];
+          }),
         );
 
         // Helper: sample cubic Bezier curve and check if any point intersects box
@@ -472,6 +544,62 @@ export const FlowEditor: React.FC = () => {
   };
 
   const handleMouseUp = async (e: React.MouseEvent) => {
+    if (nodeDragState?.isDragging) {
+      // Finalize node drag - persist positions via API
+      const offset = nodeDragState.currentOffset || { x: 0, y: 0 };
+
+      // Immediately set optimistic positions (prevents any jump)
+      const newOptimistic = new Map<string, [number, number]>();
+      nodeDragState.startPositions.forEach((startPos, nodeId) => {
+        const newX = startPos.x + offset.x;
+        const newY = startPos.y + offset.y;
+        newOptimistic.set(nodeId, [newX, newY]);
+      });
+      setOptimisticPositions(newOptimistic);
+
+      // Clear drag state immediately
+      setNodeDragState(null);
+
+      try {
+        // Update all dragged nodes' positions via API
+        const updatePromises = Array.from(nodeDragState.startPositions.entries()).map(
+          async ([nodeId, startPos]) => {
+            const newX = startPos.x + offset.x;
+            const newY = startPos.y + offset.y;
+
+            const response = await fetch(
+              `http://localhost:7575/configs/${flowId}/nodes/${nodeId}`,
+              {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  position: [newX, newY],
+                }),
+              }
+            );
+
+            if (!response.ok) {
+              const errorText = await response.text();
+              console.error('Position update failed:', errorText);
+              throw new Error(`Failed to update node position: ${errorText}`);
+            }
+
+            return response.json();
+          }
+        );
+
+        await Promise.all(updatePromises);
+        // useEffect will clear optimisticPositions when WebSocket update arrives
+      } catch (error) {
+        console.error('Failed to update node positions:', error);
+        toast.error('Failed to update node positions');
+        // Clear optimistic positions on error
+        setOptimisticPositions(new Map());
+      }
+
+      return;
+    }
+
     if (dragState.isDragging) {
       // Check if dropped near a node's left edge
       const canvasRect = canvasRef.current?.getBoundingClientRect();
@@ -870,7 +998,9 @@ export const FlowEditor: React.FC = () => {
   });
 
   useHotkeys("escape", () => {
-    if (dragState.isDragging) {
+    if (nodeDragState?.isDragging) {
+      setNodeDragState(null);
+    } else if (dragState.isDragging) {
       cancelDrag();
     }
   });
@@ -904,21 +1034,48 @@ export const FlowEditor: React.FC = () => {
     [showDeleteDialog] // Re-bind when dialog state changes
   );
 
+  // Helper to get node position with drag offset or optimistic position applied
+  const getNodePosition = (nodeId: string, nodeName: string, baseX: number, baseY: number) => {
+    // First, check for optimistic position (takes precedence)
+    const optimistic = optimisticPositions.get(nodeId);
+    if (optimistic) {
+      return { x: optimistic[0], y: optimistic[1] };
+    }
+
+    let x = baseX;
+    let y = baseY;
+
+    // Apply drag offset if this node is being dragged
+    if (nodeDragState?.isDragging && nodeDragState.nodeIds.includes(nodeId)) {
+      const offset = nodeDragState.currentOffset || { x: 0, y: 0 };
+      x += offset.x;
+      y += offset.y;
+    }
+
+    return { x, y };
+  };
+
   // Render connections from workflow config
   const renderConnections = () => {
     if (!workflow?.connections || !workflow?.nodes) return null;
 
     const nodePositions = new Map(
-      workflow.nodes.map((node) => [
-        node.name,
-        {
-          id: node.id,
-          x: node.position?.[0] ?? 0,
-          y: node.position?.[1] ?? 0,
-          isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
-          isIf: node.type === "n8n-nodes-base.if",
-        },
-      ]),
+      workflow.nodes.map((node) => {
+        const baseX = node.position?.[0] ?? 0;
+        const baseY = node.position?.[1] ?? 0;
+        const { x, y } = getNodePosition(node.id, node.name, baseX, baseY);
+
+        return [
+          node.name,
+          {
+            id: node.id,
+            x,
+            y,
+            isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
+            isIf: node.type === "n8n-nodes-base.if",
+          },
+        ];
+      }),
     );
 
     const lines: JSX.Element[] = [];
@@ -1073,8 +1230,9 @@ export const FlowEditor: React.FC = () => {
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           style={{
-            cursor:
-              cursorMode === "pan"
+            cursor: nodeDragState?.isDragging
+              ? "move"
+              : cursorMode === "pan"
                 ? isDragging
                   ? "grabbing"
                   : "grab"
@@ -1104,7 +1262,13 @@ export const FlowEditor: React.FC = () => {
           >
             {/* Render nodes from workflow config */}
             {workflow?.nodes.map((node) => {
-              const [x, y] = node.position;
+              const nodeId = node.id || node.name;
+              const baseX = node.position[0];
+              const baseY = node.position[1];
+
+              // Get position with drag offset or optimistic position applied
+              const { x, y } = getNodePosition(nodeId, node.name, baseX, baseY);
+
               const isWebhook = node.type.includes("webhook");
               const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
               const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
@@ -1168,8 +1332,7 @@ export const FlowEditor: React.FC = () => {
               }
               const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
 
-              const status = getNodeStatus(node.id || node.name);
-              const nodeId = node.id || node.name;
+              const status = getNodeStatus(nodeId);
 
               // Determine node variant based on type
               const getNodeVariant = () => {
@@ -1183,7 +1346,13 @@ export const FlowEditor: React.FC = () => {
                 return "Default";
               };
 
-              const handleNodeClick = (e: React.MouseEvent) => {
+              const handleNodeMouseDown = (e: React.MouseEvent) => {
+                // Don't start drag if clicking on port
+                const target = e.target as HTMLElement;
+                if (target.closest('.connection-port')) {
+                  return; // Let port handler deal with it
+                }
+
                 e.stopPropagation(); // Prevent canvas panning
 
                 const now = Date.now();
@@ -1204,12 +1373,21 @@ export const FlowEditor: React.FC = () => {
                     output: data?.output,
                   });
                   lastClickTimeRef.current[nodeId] = 0; // Reset
-                } else {
-                  // Single click
-                  lastClickTimeRef.current[nodeId] = now;
+                  return;
+                }
 
+                // Single click - prepare for selection/drag
+                lastClickTimeRef.current[nodeId] = now;
+
+                // Determine which nodes to drag
+                let nodesToDrag: string[];
+                if (selectedNodes.has(nodeId)) {
+                  // Already selected - drag all selected nodes
+                  nodesToDrag = Array.from(selectedNodes);
+                } else {
+                  // Not selected
                   if (e.metaKey || e.ctrlKey) {
-                    // Cmd/Ctrl + click - toggle selection
+                    // Cmd/Ctrl + click - toggle selection (no drag)
                     setSelectedNodes((prev) => {
                       const next = new Set(prev);
                       if (next.has(nodeId)) {
@@ -1219,11 +1397,36 @@ export const FlowEditor: React.FC = () => {
                       }
                       return next;
                     });
-                  } else {
-                    // Regular click - select only this node
-                    setSelectedNodes(new Set([nodeId]));
+                    return; // Don't start drag
                   }
+                  // Regular click - select this node and prepare to drag
+                  setSelectedNodes(new Set([nodeId]));
+                  nodesToDrag = [nodeId];
                 }
+
+                // Start drag for selected nodes
+                if (!workflow) return;
+
+                const canvasRect = canvasRef.current?.getBoundingClientRect();
+                if (!canvasRect) return;
+
+                // Store initial positions
+                const startPositions = new Map<string, { x: number; y: number }>();
+                workflow.nodes.forEach((n) => {
+                  if (nodesToDrag.includes(n.id || n.name)) {
+                    startPositions.set(n.id || n.name, {
+                      x: n.position?.[0] ?? 0,
+                      y: n.position?.[1] ?? 0,
+                    });
+                  }
+                });
+
+                setNodeDragState({
+                  isDragging: true,
+                  nodeIds: nodesToDrag,
+                  startPositions,
+                  dragStart: { x: e.clientX, y: e.clientY },
+                });
               };
 
               const handleWebhookTrigger = async (e: React.MouseEvent) => {
@@ -1274,7 +1477,6 @@ export const FlowEditor: React.FC = () => {
               const isSelected = selectedNodes.has(nodeId);
 
               return (
-                // biome-ignore lint/a11y/useKeyWithClickEvents: does not matter here
                 <div
                   key={node.id}
                   className={isSelected ? "node-selected" : ""}
@@ -1282,10 +1484,16 @@ export const FlowEditor: React.FC = () => {
                     position: "absolute",
                     left: `${x}px`,
                     top: `${y}px`,
-                    cursor: status && status !== "idle" ? "pointer" : "default",
+                    cursor: nodeDragState?.isDragging
+                      ? "move"
+                      : isSelected || selectedNodes.size > 0
+                        ? "move"
+                        : status && status !== "idle"
+                          ? "pointer"
+                          : "default",
                     pointerEvents: "auto", // Ensure node can receive events
                   }}
-                  onClick={handleNodeClick}
+                  onMouseDown={handleNodeMouseDown}
                   onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
                   onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
                 >
