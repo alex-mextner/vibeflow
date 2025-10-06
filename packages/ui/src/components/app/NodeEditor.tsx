@@ -1,9 +1,116 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
-import { X } from "lucide-react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
+
+// Recursive parameter form component
+interface ParameterFormProps {
+	parameters: Record<string, any>;
+	onChange: (path: string, value: any) => void;
+	prefix?: string;
+}
+
+const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, prefix = "" }) => {
+	const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+	const toggleCollapse = (key: string) => {
+		setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+	};
+
+	const renderField = (key: string, value: any, path: string) => {
+		// Object or Array - render as collapsible section
+		if (value && typeof value === "object" && !Array.isArray(value)) {
+			const isCollapsed = collapsed[path];
+			return (
+				<div key={path} className="space-y-2">
+					<button
+						type="button"
+						onClick={() => toggleCollapse(path)}
+						className="flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400"
+					>
+						{isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+						{key}
+					</button>
+					{!isCollapsed && (
+						<div className="ml-4 pl-3 border-l-2 border-gray-300 dark:border-gray-600 space-y-3">
+							<ParameterForm parameters={value} onChange={onChange} prefix={path} />
+						</div>
+					)}
+				</div>
+			);
+		}
+
+		// Array - render as JSON for now (could be enhanced with array editor)
+		if (Array.isArray(value)) {
+			return (
+				<div key={path} className="space-y-1">
+					<label className="text-xs font-medium text-gray-700 dark:text-gray-300">{key}</label>
+					<div className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded">
+						{JSON.stringify(value, null, 2)}
+					</div>
+				</div>
+			);
+		}
+
+		// Primitive values
+		return (
+			<div key={path} className="space-y-1">
+				<label className="text-xs font-medium text-gray-700 dark:text-gray-300">{key}</label>
+				{typeof value === "boolean" ? (
+					<label className="flex items-center gap-2">
+						<input
+							type="checkbox"
+							checked={value}
+							onChange={(e) => onChange(path, e.target.checked)}
+							className="rounded"
+						/>
+						<span className="text-xs text-gray-600 dark:text-gray-400">
+							{value ? "Enabled" : "Disabled"}
+						</span>
+					</label>
+				) : typeof value === "number" ? (
+					<input
+						type="number"
+						value={value}
+						onChange={(e) => onChange(path, Number(e.target.value))}
+						className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+					/>
+				) : typeof value === "string" ? (
+					value.length > 100 ? (
+						<textarea
+							value={value}
+							onChange={(e) => onChange(path, e.target.value)}
+							rows={3}
+							className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white font-mono"
+						/>
+					) : (
+						<input
+							type="text"
+							value={value}
+							onChange={(e) => onChange(path, e.target.value)}
+							className="w-full px-2 py-1 text-sm border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+						/>
+					)
+				) : (
+					<div className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded">
+						{JSON.stringify(value)}
+					</div>
+				)}
+			</div>
+		);
+	};
+
+	return (
+		<>
+			{Object.entries(parameters).map(([key, value]) => {
+				const path = prefix ? `${prefix}.${key}` : key;
+				return renderField(key, value, path);
+			})}
+		</>
+	);
+};
 
 interface NodeEditorProps {
 	node: {
@@ -21,8 +128,8 @@ interface NodeEditorProps {
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 
 export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose }) => {
-	const [code, setCode] = useState("");
-	const [originalCode, setOriginalCode] = useState("");
+	const [parameters, setParameters] = useState<Record<string, any>>({});
+	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
 	const [loading, setLoading] = useState(true);
 	const editorRef = useRef<any>(null);
 	const monacoRef = useRef<any>(null);
@@ -31,7 +138,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
 
 	// Check if there are unsaved changes
-	const isDirty = code !== originalCode;
+	const isDirty = JSON.stringify(parameters) !== JSON.stringify(originalParameters);
 
 	useEffect(() => {
 		if (!node) return;
@@ -42,9 +149,9 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 				const res = await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`);
 				if (res.ok) {
 					const nodeData = await res.json();
-					const initialCode = nodeData.parameters?.jsCode || "";
-					setCode(initialCode);
-					setOriginalCode(initialCode);
+					const initialParams = nodeData.parameters || {};
+					setParameters(initialParams);
+					setOriginalParameters(initialParams);
 				}
 			} catch (err) {
 				console.error("Failed to load node:", err);
@@ -61,11 +168,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		if (!node || !isDirty) return;
 
 		const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
-		// Only send changed parameters, not the whole node
 		const payload = {
-			parameters: {
-				jsCode: code,
-			},
+			parameters,
 		};
 
 		console.log("Saving node:", { url, payload });
@@ -82,13 +186,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 				throw new Error(`HTTP ${response.status}: ${errorText}`);
 			}
 
-			setOriginalCode(code); // Mark as saved
+			setOriginalParameters(parameters); // Mark as saved
 			// Don't close modal after save
 		} catch (err) {
 			console.error("Failed to save node:", err);
 			alert(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`);
 		}
-	}, [node, workflowId, code, isDirty]);
+	}, [node, workflowId, parameters, isDirty]);
 
 	// CMD+S / CTRL+S - Save (don't close modal)
 	useHotkeys(
@@ -141,9 +245,40 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		monacoRef.current = monaco;
 	};
 
+	// Update parameters from Monaco editor
+	const handleMonacoChange = (value: string | undefined) => {
+		if (!value) return;
+		try {
+			const parsed = JSON.parse(value);
+			setParameters(parsed);
+		} catch (err) {
+			// Invalid JSON, don't update
+		}
+	};
+
+	// Update nested parameter from form using path (e.g. "options.timeout" or "config.api.key")
+	const handleFormChange = (path: string, value: any) => {
+		setParameters((prev) => {
+			const keys = path.split(".");
+			const newParams = JSON.parse(JSON.stringify(prev)); // Deep clone
+			let current = newParams;
+
+			// Navigate to the parent of the target key
+			for (let i = 0; i < keys.length - 1; i++) {
+				if (!current[keys[i]]) current[keys[i]] = {};
+				current = current[keys[i]];
+			}
+
+			// Set the value
+			current[keys[keys.length - 1]] = value;
+			return newParams;
+		});
+	};
+
 	if (!node) return null;
 
-	const editableField = node.parameters?.jsCode !== undefined ? "jsCode" : null;
+	// Check if this is a code node (has jsCode parameter)
+	const isCodeNode = parameters.jsCode !== undefined;
 
 	return (
 		<div
@@ -167,11 +302,11 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 					</div>
 				</div>
 
-				{/* Monaco Editor with resizable sidebars */}
+				{/* Monaco Editor with settings panel */}
 				<div className="flex-1 overflow-hidden">
 					{loading ? (
 						<div className="flex items-center justify-center h-full text-gray-500">Loading...</div>
-					) : editableField ? (
+					) : (
 						<PanelGroup direction="horizontal">
 							{/* Left Sidebar - Input */}
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
@@ -200,27 +335,81 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
 
-							{/* Center - Code Editor */}
+							{/* Center - Code Editor or Parameters Editor & Settings */}
 							<Panel defaultSize={60} minSize={30}>
-								<Editor
-									height="100%"
-									defaultLanguage="javascript"
-									value={code}
-									onChange={(value) => setCode(value || "")}
-									theme={isDark ? "vs-dark" : "vs"}
-									onMount={handleEditorDidMount}
-									options={{
-										minimap: { enabled: true },
-										fontSize: 14,
-										lineNumbers: "on",
-										roundedSelection: true,
-										scrollBeyondLastLine: false,
-										automaticLayout: true,
-										tabSize: 2,
-										quickSuggestions: true,
-										suggestOnTriggerCharacters: true,
-									}}
-								/>
+								{isCodeNode ? (
+									/* Code Node - Just Monaco with JavaScript code */
+									<Editor
+										height="100%"
+										defaultLanguage="javascript"
+										value={parameters.jsCode || ""}
+										onChange={(value) => handleFormChange("jsCode", value || "")}
+										theme={isDark ? "vs-dark" : "vs"}
+										onMount={handleEditorDidMount}
+										options={{
+											minimap: { enabled: true },
+											fontSize: 14,
+											lineNumbers: "on",
+											roundedSelection: true,
+											scrollBeyondLastLine: false,
+											automaticLayout: true,
+											tabSize: 2,
+											quickSuggestions: true,
+											suggestOnTriggerCharacters: true,
+										}}
+									/>
+								) : (
+									/* Other Nodes - Parameters JSON + Settings Form */
+									<PanelGroup direction="vertical">
+										{/* Top - Monaco JSON Editor */}
+										<Panel defaultSize={60} minSize={30}>
+											<div className="h-full flex flex-col">
+												<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
+													<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+														PARAMETERS (JSON)
+													</h3>
+												</div>
+												<div className="flex-1">
+													<Editor
+														height="100%"
+														defaultLanguage="json"
+														value={JSON.stringify(parameters, null, 2)}
+														onChange={handleMonacoChange}
+														theme={isDark ? "vs-dark" : "vs"}
+														onMount={handleEditorDidMount}
+														options={{
+															minimap: { enabled: false },
+															fontSize: 13,
+															lineNumbers: "on",
+															roundedSelection: true,
+															scrollBeyondLastLine: false,
+															automaticLayout: true,
+															tabSize: 2,
+															quickSuggestions: true,
+															suggestOnTriggerCharacters: true,
+														}}
+													/>
+												</div>
+											</div>
+										</Panel>
+
+										<PanelResizeHandle className="h-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+
+										{/* Bottom - Settings Form */}
+										<Panel defaultSize={40} minSize={20}>
+											<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
+												<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
+													<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+														SETTINGS
+													</h3>
+												</div>
+												<div className="flex-1 overflow-auto p-4 space-y-3">
+													<ParameterForm parameters={parameters} onChange={handleFormChange} />
+												</div>
+											</div>
+										</Panel>
+									</PanelGroup>
+								)}
 							</Panel>
 
 							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
@@ -250,17 +439,6 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 								</div>
 							</Panel>
 						</PanelGroup>
-					) : (
-						<div className="flex-1 overflow-auto p-6">
-							<div className="prose dark:prose-invert max-w-none">
-								<h3 className="text-lg font-medium mb-4">Node Parameters</h3>
-								<div className="bg-gray-50 dark:bg-gray-800 rounded p-4 border dark:border-gray-700">
-									<pre className="text-sm whitespace-pre-wrap break-words">
-										{JSON.stringify(node.parameters, null, 2)}
-									</pre>
-								</div>
-							</div>
-						</div>
 					)}
 				</div>
 			</div>
