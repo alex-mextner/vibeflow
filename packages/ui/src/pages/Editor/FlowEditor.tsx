@@ -17,6 +17,8 @@ import { SubNode } from "../../components/app/SubNode";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
+import "./FlowEditor.css";
+
 type AIAssistantPanelProps = {};
 
 const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
@@ -532,153 +534,172 @@ export const FlowEditor: React.FC = () => {
   return (
     <>
       <div
-        ref={canvasRef}
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
         style={{
-          cursor: isDragging ? "grabbing" : "grab",
           overflow: "hidden",
           position: "relative",
-          touchAction: "none", // Prevent browser default touch actions
         }}
       >
-        <div
-          className="dots-background"
-          style={{
-            backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
-            backgroundPosition: `${pan.x % (20 * zoom)}px ${pan.y % (20 * zoom)}px`,
-          }}
-        ></div>
+        {/* Background dots - completely separate layer */}
+        <svg className="dots-background" style={{ height: "100%", width: "100%" }} aria-label="Canvas background">
+          <title>Canvas background</title>
+          <pattern
+            id={`pattern-${flowId}`}
+            x={pan.x % (20 * zoom)}
+            y={pan.y % (20 * zoom)}
+            width={20 * zoom}
+            height={20 * zoom}
+            patternUnits="userSpaceOnUse"
+          >
+            <circle cx={zoom} cy={zoom} r={zoom} fill="#aaa" />
+          </pattern>
+          <rect x="0" y="0" width="100%" height="100%" fill={`url(#pattern-${flowId})`} />
+        </svg>
 
+        {/* Interactive canvas layer */}
         <div
-          className="flow-container"
+          ref={canvasRef}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
           style={{
-            position: "relative",
+            cursor: isDragging ? "grabbing" : "grab",
+            position: "absolute",
+            top: 0,
+            left: 0,
             width: "100%",
             height: "100%",
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: "0 0",
-            transition: isDragging ? "none" : undefined,
-            pointerEvents: isDragging ? "none" : "auto",
+            touchAction: "none",
           }}
         >
-          {/* Render nodes from workflow config */}
-          {workflow?.nodes.map((node) => {
-            const [x, y] = node.position;
-            const isWebhook = node.type.includes("webhook");
-            const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
-            const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
+          <div
+            className="flow-container"
+            style={{
+              position: "relative",
+              width: "100%",
+              height: "100%",
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transformOrigin: "0 0",
+              transition: isDragging ? "none" : undefined,
+              pointerEvents: isDragging ? "none" : "auto",
+            }}
+          >
+            {/* Render nodes from workflow config */}
+            {workflow?.nodes.map((node) => {
+              const [x, y] = node.position;
+              const isWebhook = node.type.includes("webhook");
+              const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
+              const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
-            // Check if node has AI connection types (sub-nodes)
-            const nodeConnections = workflow?.connections?.[node.name];
-            const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
+              // Check if node has AI connection types (sub-nodes)
+              const nodeConnections = workflow?.connections?.[node.name];
+              const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
 
-            const status = getNodeStatus(node.id || node.name);
-            const nodeId = node.id || node.name;
+              const status = getNodeStatus(node.id || node.name);
+              const nodeId = node.id || node.name;
 
-            // Determine node variant based on type
-            const getNodeVariant = () => {
-              if (node.type === "n8n-nodes-base.code") return "Code";
-              if (node.type === "n8n-nodes-base.httpRequest") return "HTTP";
-              if (node.type === "n8n-nodes-base.if") return "If";
-              if (node.type === "n8n-nodes-base.switch") return "Switch";
-              if (node.type === "n8n-nodes-base.wait") return "Wait";
-              if (node.type === "n8n-nodes-base.telegram") return "Telegram";
-              if (node.type.includes("webhook")) return "Webhook";
-              return "Default";
-            };
+              // Determine node variant based on type
+              const getNodeVariant = () => {
+                if (node.type === "n8n-nodes-base.code") return "Code";
+                if (node.type === "n8n-nodes-base.httpRequest") return "HTTP";
+                if (node.type === "n8n-nodes-base.if") return "If";
+                if (node.type === "n8n-nodes-base.switch") return "Switch";
+                if (node.type === "n8n-nodes-base.wait") return "Wait";
+                if (node.type === "n8n-nodes-base.telegram") return "Telegram";
+                if (node.type.includes("webhook")) return "Webhook";
+                return "Default";
+              };
 
-            const handleNodeClick = (e: React.MouseEvent) => {
-              e.stopPropagation(); // Prevent canvas panning
+              const handleNodeClick = (e: React.MouseEvent) => {
+                e.stopPropagation(); // Prevent canvas panning
 
-              console.log("Node clicked:", nodeId, "status:", status);
+                console.log("Node clicked:", nodeId, "status:", status);
 
-              // Only show drawer if node has execution status
-              if (status && status !== "idle") {
-                const data = getNodeData(nodeId);
-                console.log("Opening drawer with data:", { nodeId, status, data });
-                setSelectedNode({
-                  id: nodeId,
-                  name: node.name,
-                  type: node.type,
-                  status,
-                  input: data?.input,
-                  output: data?.output,
-                });
-              } else {
-                console.log("Not opening drawer - status is idle or undefined");
-              }
-            };
-
-            const handleWebhookTrigger = async (e: React.MouseEvent) => {
-              e.stopPropagation();
-
-              const webhookPath = node.parameters?.path || "/";
-              const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
-              const httpMethod = node.parameters?.httpMethod || "POST";
-
-              try {
-                const response = await fetch(`http://localhost:7576/webhook/${cleanPath}`, {
-                  method: httpMethod,
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ triggered: true, timestamp: Date.now() }),
-                });
-
-                if (!response.ok) {
-                  console.error("Webhook trigger failed:", await response.text());
+                // Only show drawer if node has execution status
+                if (status && status !== "idle") {
+                  const data = getNodeData(nodeId);
+                  console.log("Opening drawer with data:", { nodeId, status, data });
+                  setSelectedNode({
+                    id: nodeId,
+                    name: node.name,
+                    type: node.type,
+                    status,
+                    input: data?.input,
+                    output: data?.output,
+                  });
+                } else {
+                  console.log("Not opening drawer - status is idle or undefined");
                 }
-              } catch (error) {
-                console.error("Webhook trigger error:", error);
-              }
-            };
+              };
 
-            return (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: does not matter here
-              <div
-                key={node.id}
-                style={{
-                  position: "absolute",
-                  left: `${x}px`,
-                  top: `${y}px`,
-                  cursor: status && status !== "idle" ? "pointer" : "default",
-                  pointerEvents: "auto", // Ensure node can receive events
-                }}
-                onClick={handleNodeClick}
-                onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
-                onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
-              >
-                {isStickyNote ? (
-                  <StickyNote
-                    content={node.parameters?.content}
-                    color={node.parameters?.color}
-                    width={node.parameters?.width}
-                    height={node.parameters?.height}
-                  />
-                ) : isSubNode ? (
-                  <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />
-                ) : isAI ? (
-                  <AIAgentNode label={node.name} status={status} />
-                ) : (
-                  <BasicNode
-                    variant={getNodeVariant()}
-                    label={node.name}
-                    status={status}
-                    showPlayButton={isWebhook && hoveredWebhook === nodeId}
-                    onPlayClick={handleWebhookTrigger}
-                  />
-                )}
-              </div>
-            );
-          })}
+              const handleWebhookTrigger = async (e: React.MouseEvent) => {
+                e.stopPropagation();
 
-          {/* Render connections */}
-          {renderConnections()}
+                const webhookPath = node.parameters?.path || "/";
+                const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
+                const httpMethod = node.parameters?.httpMethod || "POST";
+
+                try {
+                  const response = await fetch(`http://localhost:7576/webhook/${cleanPath}`, {
+                    method: httpMethod,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ triggered: true, timestamp: Date.now() }),
+                  });
+
+                  if (!response.ok) {
+                    console.error("Webhook trigger failed:", await response.text());
+                  }
+                } catch (error) {
+                  console.error("Webhook trigger error:", error);
+                }
+              };
+
+              return (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: does not matter here
+                <div
+                  key={node.id}
+                  style={{
+                    position: "absolute",
+                    left: `${x}px`,
+                    top: `${y}px`,
+                    cursor: status && status !== "idle" ? "pointer" : "default",
+                    pointerEvents: "auto", // Ensure node can receive events
+                  }}
+                  onClick={handleNodeClick}
+                  onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
+                  onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
+                >
+                  {isStickyNote ? (
+                    <StickyNote
+                      content={node.parameters?.content}
+                      color={node.parameters?.color}
+                      width={node.parameters?.width}
+                      height={node.parameters?.height}
+                    />
+                  ) : isSubNode ? (
+                    <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />
+                  ) : isAI ? (
+                    <AIAgentNode label={node.name} status={status} />
+                  ) : (
+                    <BasicNode
+                      variant={getNodeVariant()}
+                      label={node.name}
+                      status={status}
+                      showPlayButton={isWebhook && hoveredWebhook === nodeId}
+                      onPlayClick={handleWebhookTrigger}
+                    />
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Render connections */}
+            {renderConnections()}
+          </div>
         </div>
       </div>
 
