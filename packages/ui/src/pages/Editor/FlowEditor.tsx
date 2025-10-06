@@ -115,7 +115,10 @@ export const FlowEditor: React.FC = () => {
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // Selected node for editor
+  // Selected nodes (for visual selection/multi-select)
+  const [selectedNodes, setSelectedNodes] = useState<Set<string>>(new Set());
+
+  // Node editor (opened on double-click)
   const [selectedNode, setSelectedNode] = useState<{
     id: string;
     name: string;
@@ -124,6 +127,9 @@ export const FlowEditor: React.FC = () => {
     input?: any;
     output?: any;
   } | null>(null);
+
+  // Track last click time for double-click detection
+  const lastClickTimeRef = useRef<{ [nodeId: string]: number }>({});
 
   // Previous sidebar state for restoration
   const [prevSidebarState, setPrevSidebarState] = useState(false);
@@ -211,6 +217,11 @@ export const FlowEditor: React.FC = () => {
       // Don't preventDefault here - let nodes handle their own clicks
       setIsDragging(true);
       setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+
+      // Clear selection on canvas click (unless Cmd/Ctrl is pressed)
+      if (isLeftClick && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget) {
+        setSelectedNodes(new Set());
+      }
     }
   };
 
@@ -640,17 +651,44 @@ export const FlowEditor: React.FC = () => {
               const handleNodeClick = (e: React.MouseEvent) => {
                 e.stopPropagation(); // Prevent canvas panning
 
-                console.log("Node clicked:", nodeId);
+                const now = Date.now();
+                const lastClick = lastClickTimeRef.current[nodeId] || 0;
+                const timeSinceLastClick = now - lastClick;
 
-                const data = getNodeData(nodeId);
-                setSelectedNode({
-                  id: nodeId,
-                  name: node.name,
-                  type: node.type,
-                  parameters: node.parameters,
-                  input: data?.input,
-                  output: data?.output,
-                });
+                // Double-click detection (within 300ms)
+                if (timeSinceLastClick < 300) {
+                  // Double-click - open editor
+                  console.log("Node double-clicked:", nodeId);
+                  const data = getNodeData(nodeId);
+                  setSelectedNode({
+                    id: nodeId,
+                    name: node.name,
+                    type: node.type,
+                    parameters: node.parameters,
+                    input: data?.input,
+                    output: data?.output,
+                  });
+                  lastClickTimeRef.current[nodeId] = 0; // Reset
+                } else {
+                  // Single click
+                  lastClickTimeRef.current[nodeId] = now;
+
+                  if (e.metaKey || e.ctrlKey) {
+                    // Cmd/Ctrl + click - toggle selection
+                    setSelectedNodes((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(nodeId)) {
+                        next.delete(nodeId);
+                      } else {
+                        next.add(nodeId);
+                      }
+                      return next;
+                    });
+                  } else {
+                    // Regular click - select only this node
+                    setSelectedNodes(new Set([nodeId]));
+                  }
+                }
               };
 
               const handleWebhookTrigger = async (e: React.MouseEvent) => {
@@ -675,10 +713,13 @@ export const FlowEditor: React.FC = () => {
                 }
               };
 
+              const isSelected = selectedNodes.has(nodeId);
+
               return (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: does not matter here
                 <div
                   key={node.id}
+                  className={isSelected ? "node-selected" : ""}
                   style={{
                     position: "absolute",
                     left: `${x}px`,

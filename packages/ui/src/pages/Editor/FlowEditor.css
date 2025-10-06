@@ -6,3 +6,56 @@
   height: 100%;
   pointer-events: none;
 }
+
+/* Node selection styles */
+.node-selected .node-square,
+.node-selected .ai-node-container,
+.node-selected .sub-node,
+.node-selected .sticky-note {
+  box-shadow: inset 0 0 0 4px #60a5fa !important;
+  transition: box-shadow 0.08s ease-out !important;
+}
+
+/* Ensure border-radius is preserved for webhook nodes */
+.node-selected .webhook-node {
+  box-shadow: inset 0 0 0 4px #60a5fa !important;
+}
+
+/* Make status borders more transparent when node is selected */
+.node-selected .node-executing,
+.node-selected .node-square.node-executing,
+.node-selected .ai-node-container.node-executing {
+  border-color: rgba(184, 134, 11, 0.3) !important;
+}
+
+.node-selected .node-success,
+.node-selected .node-square.node-success,
+.node-selected .ai-node-container.node-success {
+  border-color: rgba(22, 101, 52, 0.3) !important;
+}
+
+.node-selected .node-error,
+.node-selected .node-square.node-error,
+.node-selected .ai-node-container.node-error {
+  border-color: rgba(153, 27, 27, 0.3) !important;
+}
+
+@media (prefers-color-scheme: light) {
+  .node-selected .node-executing,
+  .node-selected .node-square.node-executing,
+  .node-selected .ai-node-container.node-executing {
+    border-color: rgba(251, 191, 36, 0.3) !important;
+  }
+
+  .node-selected .node-success,
+  .node-selected .node-square.node-success,
+  .node-selected .ai-node-container.node-success {
+    border-color: rgba(34, 197, 94, 0.3) !important;
+  }
+
+  .node-selected .node-error,
+  .node-selected .node-square.node-error,
+  .node-selected .ai-node-container.node-error {
+    border-color: rgba(239, 68, 68, 0.3) !important;
+  }
+}
