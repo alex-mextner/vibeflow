@@ -59,12 +59,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
           <NavLink to="/flows/new" className="submenu-item">
             <HiPlus className="w-4 h-4 mr-[-4px]" /> New Flow
           </NavLink>
-          <NavLink to="/flows/inactive" className="submenu-item">
-            <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Inactive
-          </NavLink>
-          <NavLink to="/flows/archived" className="submenu-item">
-            <HiEllipsisHorizontal className="w-4 h-4 mr-[-4px]" /> Archived
-          </NavLink>
         </div>
         <NavLink
           to="/executions"

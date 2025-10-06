@@ -18,8 +18,6 @@ export function App() {
           <Route path="flows">
             <Route index element={<FlowsPage />} />
             <Route path="new" element={<div>New Flow</div>} />
-            <Route path="inactive" element={<div>Inactive Flows</div>} />
-            <Route path="archived" element={<div>Archived Flows</div>} />
             <Route path=":flowId" element={<FlowEditor />} />
           </Route>
           <Route path="executions" element={<div>Executions Page</div>} />
