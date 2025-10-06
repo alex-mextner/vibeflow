@@ -52,7 +52,7 @@ export class GitService {
 				'Authorization': `Bearer ${apiKey}`,
 			},
 			body: JSON.stringify({
-				model: 'google/gemini-flash-1.5-8b:free',
+				model: 'openai/gpt-oss-20b:free',
 				messages: [
 					{
 						role: 'system',
@@ -109,13 +109,12 @@ export class GitService {
 		}
 
 		// Commit with message
-		const commitProc = Bun.spawn(['git', 'commit', '-m', message], {
+		const commitProc = Bun.spawn(['git', 'commit', '-am', message], {
 			cwd: this.configDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});
 
-		const output = await new Response(commitProc.stdout).text();
 		const error = await new Response(commitProc.stderr).text();
 
 		await commitProc.exited;
