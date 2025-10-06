@@ -14,8 +14,10 @@ import { App } from "./App";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60, // 1 minute
+      staleTime: Number.POSITIVE_INFINITY, // Never stale - rely on WebSocket updates
       refetchOnWindowFocus: false,
+      refetchOnMount: false,
+      refetchOnReconnect: false,
     },
   },
 });

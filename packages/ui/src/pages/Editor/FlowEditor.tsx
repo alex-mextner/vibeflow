@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
+import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
@@ -119,6 +120,9 @@ export const FlowEditor: React.FC = () => {
 
   const { data: workflow } = useFlow(flowId || "");
 
+  // WebSocket for config updates (auto-reload workflow when changed)
+  useConfigWebSocket({ workflowId: flowId });
+
   // WebSocket for execution status updates
   const { getNodeStatus, getNodeData } = useExecutionWebSocket();
 
@@ -165,6 +169,7 @@ export const FlowEditor: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [hasInitializedPan, setHasInitializedPan] = useState(false);
 
   // Connection line hover - managed at editor level
   const hoveredLineRef = useRef<SVGPathElement | null>(null);
@@ -183,9 +188,9 @@ export const FlowEditor: React.FC = () => {
   const [initialPinchDistance, setInitialPinchDistance] = useState<number | null>(null);
   const [initialZoom, setInitialZoom] = useState<number>(1);
 
-  // Center canvas on nodes when workflow loads
+  // Center canvas on nodes when workflow loads (only once on initial load)
   useEffect(() => {
-    if (workflow?.nodes && workflow.nodes.length > 0) {
+    if (workflow?.nodes && workflow.nodes.length > 0 && !hasInitializedPan) {
       const positions = workflow.nodes.map((node) => ({
         x: node.position?.[0] ?? 0,
         y: node.position?.[1] ?? 0,
@@ -207,8 +212,10 @@ export const FlowEditor: React.FC = () => {
         x: viewportCenterX - centerX - 100,
         y: viewportCenterY - centerY - 100,
       });
+
+      setHasInitializedPan(true);
     }
-  }, [workflow?.nodes]);
+  }, [workflow?.nodes, hasInitializedPan]);
 
   useEffect(() => {
     setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={workflow?.name} />);
@@ -488,12 +495,10 @@ export const FlowEditor: React.FC = () => {
 
       await Promise.all(deletePromises);
 
-      // Clear selection
+      // Clear selection and close dialog
+      // Workflow will auto-update via WebSocket
       setSelectedNodes(new Set());
       setShowDeleteDialog(false);
-
-      // Reload workflow to reflect changes
-      window.location.reload();
     } catch (error) {
       console.error("Failed to delete nodes:", error);
       alert(`Ошибка при удалении нод: ${error instanceof Error ? error.message : String(error)}`);
