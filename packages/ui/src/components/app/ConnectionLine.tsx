@@ -163,6 +163,7 @@ interface ConnectionLineProps {
   y2: number; // Координата Y конечной точки
   stroke?: string; // Цвет линии
   strokeWidth?: number; // Толщина линии
+  dashed?: boolean; // Пунктирная линия
 }
 
 export const ConnectionLine: React.FC<ConnectionLineProps> = ({
@@ -172,6 +173,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   y2,
   stroke = "#828282",
   strokeWidth = 2,
+  dashed = false,
 }) => {
   // Защита от NaN и Infinity - если координаты невалидные, ставим 0
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -386,6 +388,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
           d={localPath}
           stroke={stroke}
           strokeWidth={strokeWidth}
+          strokeDasharray={dashed ? "4 4" : undefined}
           fill="none"
           data-visible-line="true"
           data-default-stroke={stroke}

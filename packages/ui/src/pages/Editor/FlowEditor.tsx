@@ -1,18 +1,19 @@
 /** biome-ignore-all lint/a11y/noStaticElementInteractions: does not matter here */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { type JSX, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
-import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
-import { SubNode } from "../../components/app/SubNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
-import { StickyNote } from "../../components/app/StickyNote";
 import { NodeDataDrawer } from "../../components/app/NodeDataDrawer";
+import { StickyNote } from "../../components/app/StickyNote";
+import { SubConnectionLine } from "../../components/app/SubConnectionLine";
+import { SubNode } from "../../components/app/SubNode";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
@@ -443,6 +444,7 @@ export const FlowEditor: React.FC = () => {
       const fromNode = nodePositions.get(fromNodeName);
       if (!fromNode) return;
 
+      // Render main connections (solid lines)
       conns.main?.forEach((outputGroup, outputIndex) => {
         outputGroup.forEach((conn, connIndex) => {
           const toNode = nodePositions.get(conn.node);
@@ -468,6 +470,58 @@ export const FlowEditor: React.FC = () => {
               y2={toNode.y + nodeHeight / 2}
             />,
           );
+        });
+      });
+
+      // Render AI connections (dashed lines from sub-nodes)
+      Object.entries(conns).forEach(([connType, connGroups]) => {
+        if (!connType.startsWith("ai_")) return; // Only AI connections
+        if (!Array.isArray(connGroups)) return;
+
+        connGroups?.forEach((outputGroup: any, outputIndex: number) => {
+          if (!Array.isArray(outputGroup)) return;
+
+          outputGroup.forEach((conn: any, connIndex: number) => {
+            const toNode = nodePositions.get(conn.node);
+            if (!toNode) return;
+
+            // Sub-nodes are 64px wide, 40px tall
+            const subNodeWidth = 64;
+            const subNodeHeight = 40;
+            const aiNodeWidth = 200;
+            const aiNodeHeight = 100;
+
+            // Определяем позиции выхода/входа в зависимости от типа соединения
+            let exitX = toNode.x + aiNodeWidth / 2; // По умолчанию центр
+            let exitY = toNode.y + aiNodeHeight; // По умолчанию снизу
+            let entryY = fromNode.y; // По умолчанию сверху саб-ноды
+            let exitFromTop = false; // Выход снизу AI ноды
+            let entryFromTop = true; // Вход сверху саб-ноды
+
+            if (connType === "ai_languageModel") {
+              exitX = toNode.x + aiNodeWidth / 3 / 2; // Середина первой трети
+            } else if (connType === "ai_tool") {
+              exitX = toNode.x + aiNodeWidth - aiNodeWidth / 3 / 2; // Середина третьей трети
+            } else if (connType === "ai_outputParser") {
+              exitX = toNode.x + aiNodeWidth * 0.75; // ¾ от ширины AI ноды
+              exitY = toNode.y; // Выход сверху AI ноды
+              entryY = fromNode.y + subNodeHeight; // Вход снизу саб-ноды
+              exitFromTop = true; // Выход сверху AI ноды
+              entryFromTop = false; // Вход снизу саб-ноды
+            }
+
+            lines.push(
+              <SubConnectionLine
+                key={`${fromNodeName}-${conn.node}-${connType}-${outputIndex}-${connIndex}`}
+                x1={exitX}
+                y1={exitY}
+                x2={fromNode.x + subNodeWidth / 2}
+                y2={entryY}
+                exitTop={exitFromTop}
+                entryTop={entryFromTop}
+              />,
+            );
+          });
         });
       });
     });
@@ -523,9 +577,7 @@ export const FlowEditor: React.FC = () => {
 
             // Check if node has AI connection types (sub-nodes)
             const nodeConnections = workflow?.connections?.[node.name];
-            const isSubNode = nodeConnections && Object.keys(nodeConnections).some(
-              key => key.startsWith("ai_")
-            );
+            const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
 
             const status = getNodeStatus(node.id || node.name);
             const nodeId = node.id || node.name;
@@ -609,7 +661,7 @@ export const FlowEditor: React.FC = () => {
                     height={node.parameters?.height}
                   />
                 ) : isSubNode ? (
-                  <SubNode label={node.name} status={status} />
+                  <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />
                 ) : isAI ? (
                   <AIAgentNode label={node.name} status={status} />
                 ) : (

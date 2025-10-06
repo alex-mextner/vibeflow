@@ -40,3 +40,15 @@
   left: -10px;
   margin-top: 16px;
 }
+
+.sub-node-inverted {
+  border-radius: 24px 24px 0 0;
+  align-items: flex-start;
+}
+
+.sub-node-inverted .sub-node-label {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: 16px;
+}

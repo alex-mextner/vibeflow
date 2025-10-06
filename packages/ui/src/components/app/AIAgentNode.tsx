@@ -49,7 +49,6 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
         
         {/* Top ports */}
         <div className="connection-port-top-left"></div>
-        <div className="connection-port-top-center"></div>
         <div className="connection-port-top-right"></div>
         
         {/* Bottom ports */}

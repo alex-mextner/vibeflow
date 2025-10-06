@@ -74,20 +74,11 @@
   background: #666;
 }
 
-.connection-port-top-center {
-  width: 12px;
-  height: 4px;
-  position: absolute;
-  left: 94px;
-  top: -2px;
-  background: #666;
-}
-
 .connection-port-top-right {
   width: 12px;
   height: 4px;
   position: absolute;
-  right: 44px;
+  left: calc(150px - 16px); /* ¾ позиция (ai_outputParser) - половина ширины порта */
   top: -2px;
   background: #666;
 }
@@ -97,7 +88,7 @@
   width: 12px;
   height: 4px;
   position: absolute;
-  left: 34px;
+  left: calc(33.33px - 16px); /* Центр 1/3 (ai_languageModel) - половина ширины порта */
   bottom: -2px;
   background: #666;
 }
@@ -106,7 +97,7 @@
   width: 12px;
   height: 4px;
   position: absolute;
-  left: 94px;
+  left: 50%;
   bottom: -2px;
   background: #666;
 }
@@ -115,7 +106,7 @@
   width: 12px;
   height: 4px;
   position: absolute;
-  right: 34px;
+  left: calc(166.67px - 16px); /* Центр 3/3 (ai_tool) - половина ширины порта */
   bottom: -2px;
   background: #666;
 }
