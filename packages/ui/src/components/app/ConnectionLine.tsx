@@ -168,6 +168,7 @@ interface ConnectionLineProps {
   isHovered?: boolean; // Наведён ли курсор
   connectionId?: string; // ID связи для выделения
   zIndex?: number; // z-index для временных линий
+  disablePointerEvents?: boolean; // Полностью отключить pointer events (для временных линий)
 }
 
 export const ConnectionLine: React.FC<ConnectionLineProps> = ({

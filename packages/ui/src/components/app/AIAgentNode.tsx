@@ -15,7 +15,11 @@ interface AIAgentNodeProps {
   status?: NodeExecutionStatus;
   nodeId?: string;
   onPortMouseDown?: (nodeId: string, portId: string, portType: 'input' | 'output', event: React.MouseEvent) => void;
+  onPortMouseEnter?: (nodeId: string, portId: string, portType: 'input' | 'output') => void;
+  onPortMouseLeave?: () => void;
   connectedPorts?: Set<string>; // Set of connected port IDs
+  hoveredPortId?: string | null; // ID of port being hovered during drag
+  isDragging?: boolean; // Whether a connection is being dragged
 }
 
 export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
@@ -23,14 +27,31 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
   status = 'idle',
   nodeId = '',
   onPortMouseDown,
-  connectedPorts = new Set()
+  onPortMouseEnter,
+  onPortMouseLeave,
+  connectedPorts = new Set(),
+  hoveredPortId = null,
+  isDragging = false
 }) => {
   const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
     e.stopPropagation();
     onPortMouseDown?.(nodeId, portId, portType, e);
   };
 
+  const handlePortMouseEnter = (portId: string, portType: 'input' | 'output') => () => {
+    if (isDragging) {
+      onPortMouseEnter?.(nodeId, portId, portType);
+    }
+  };
+
+  const handlePortMouseLeave = () => {
+    if (isDragging) {
+      onPortMouseLeave?.();
+    }
+  };
+
   const isPortConnected = (portId: string) => connectedPorts.has(portId);
+  const isPortHovered = (portId: string) => hoveredPortId === portId;
   return (
     <div className="ai-agent-node">
       <div className={cn(
@@ -59,69 +80,90 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
         <div
           className={cn(
             "connection-port connection-port-left",
-            !isPortConnected('main-input') && 'transparent'
+            !isPortConnected('main-input') && 'transparent',
+            isPortHovered('main') && 'hovered'
           )}
           data-port-id="main"
           data-port-type="input"
           onMouseDown={handlePortMouseDown('main', 'input')}
+          onMouseEnter={handlePortMouseEnter('main', 'input')}
+          onMouseLeave={handlePortMouseLeave}
         />
         <div
           className={cn(
             "connection-port connection-port-right",
-            !isPortConnected('main-output') && 'transparent'
+            !isPortConnected('main-output') && 'transparent',
+            isPortHovered('main') && 'hovered'
           )}
           data-port-id="main"
           data-port-type="output"
           onMouseDown={handlePortMouseDown('main', 'output')}
+          onMouseEnter={handlePortMouseEnter('main', 'output')}
+          onMouseLeave={handlePortMouseLeave}
         />
 
         {/* Top ports (inputs) */}
         <div
           className={cn(
             "connection-port connection-port-top-left",
-            !isPortConnected('ai_prompt') && 'transparent'
+            !isPortConnected('ai_prompt') && 'transparent',
+            isPortHovered('ai_prompt') && 'hovered'
           )}
           data-port-id="ai_prompt"
           data-port-type="input"
           onMouseDown={handlePortMouseDown('ai_prompt', 'input')}
+          onMouseEnter={handlePortMouseEnter('ai_prompt', 'input')}
+          onMouseLeave={handlePortMouseLeave}
         />
         <div
           className={cn(
             "connection-port connection-port-top-right",
-            !isPortConnected('ai_outputParser') && 'transparent'
+            !isPortConnected('ai_outputParser') && 'transparent',
+            isPortHovered('ai_outputParser') && 'hovered'
           )}
           data-port-id="ai_outputParser"
           data-port-type="input"
           onMouseDown={handlePortMouseDown('ai_outputParser', 'input')}
+          onMouseEnter={handlePortMouseEnter('ai_outputParser', 'input')}
+          onMouseLeave={handlePortMouseLeave}
         />
 
         {/* Bottom ports (outputs for ai connections) */}
         <div
           className={cn(
             "connection-port connection-port-bottom-left",
-            !isPortConnected('ai_languageModel') && 'transparent'
+            !isPortConnected('ai_languageModel') && 'transparent',
+            isPortHovered('ai_languageModel') && 'hovered'
           )}
           data-port-id="ai_languageModel"
           data-port-type="output"
           onMouseDown={handlePortMouseDown('ai_languageModel', 'output')}
+          onMouseEnter={handlePortMouseEnter('ai_languageModel', 'output')}
+          onMouseLeave={handlePortMouseLeave}
         />
         <div
           className={cn(
             "connection-port connection-port-bottom-center",
-            !isPortConnected('ai_memory') && 'transparent'
+            !isPortConnected('ai_memory') && 'transparent',
+            isPortHovered('ai_memory') && 'hovered'
           )}
           data-port-id="ai_memory"
           data-port-type="output"
           onMouseDown={handlePortMouseDown('ai_memory', 'output')}
+          onMouseEnter={handlePortMouseEnter('ai_memory', 'output')}
+          onMouseLeave={handlePortMouseLeave}
         />
         <div
           className={cn(
             "connection-port connection-port-bottom-right",
-            !isPortConnected('ai_tool') && 'transparent'
+            !isPortConnected('ai_tool') && 'transparent',
+            isPortHovered('ai_tool') && 'hovered'
           )}
           data-port-id="ai_tool"
           data-port-type="output"
           onMouseDown={handlePortMouseDown('ai_tool', 'output')}
+          onMouseEnter={handlePortMouseEnter('ai_tool', 'output')}
+          onMouseLeave={handlePortMouseLeave}
         />
 
         {/* Top labels */}

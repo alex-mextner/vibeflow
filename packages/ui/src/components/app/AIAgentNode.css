@@ -67,6 +67,56 @@
   opacity: 0.5;
 }
 
+/* Port hover state during drag */
+.connection-port.hovered {
+  background: #fff !important;
+  opacity: 1 !important;
+  z-index: 100;
+}
+
+@media (prefers-color-scheme: light) {
+  .connection-port.hovered {
+    background: #000 !important;
+  }
+}
+
+/* Make hovered ports square and larger */
+.connection-port-left.hovered,
+.connection-port-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 2px !important;
+}
+
+.connection-port-left.hovered {
+  left: -7px !important;
+}
+
+.connection-port-right.hovered {
+  right: -7px !important;
+}
+
+.connection-port-top-left.hovered,
+.connection-port-top-right.hovered,
+.connection-port-bottom-left.hovered,
+.connection-port-bottom-center.hovered,
+.connection-port-bottom-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 2px !important;
+}
+
+.connection-port-top-left.hovered,
+.connection-port-top-right.hovered {
+  top: -8px !important;
+}
+
+.connection-port-bottom-left.hovered,
+.connection-port-bottom-center.hovered,
+.connection-port-bottom-right.hovered {
+  bottom: -8px !important;
+}
+
 /* Port positioning - vertical (left/right) */
 .connection-port-left {
   width: 4px;

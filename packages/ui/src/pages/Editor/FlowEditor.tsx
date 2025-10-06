@@ -216,7 +216,7 @@ export const FlowEditor: React.FC = () => {
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
 
   // Connection dragging state
-  const { dragState, startDrag, updateDragPosition, endDrag, cancelDrag } = useDragConnection();
+  const { dragState, startDrag, updateDragPosition, setHoveredPort, endDrag, cancelDrag } = useDragConnection();
 
   // Node dragging state
   const [nodeDragState, setNodeDragState] = useState<{
@@ -414,12 +414,39 @@ export const FlowEditor: React.FC = () => {
     } else if (dragState.isDragging) {
       // Update dragging connection position
       const canvasRect = canvasRef.current?.getBoundingClientRect();
-      if (!canvasRect) return;
+      if (!canvasRect || !workflow) return;
 
       const canvasX = (e.clientX - canvasRect.left - pan.x) / zoom;
       const canvasY = (e.clientY - canvasRect.top - pan.y) / zoom;
 
       updateDragPosition({ x: canvasX, y: canvasY });
+
+      // Find nearest input port using distance check (same logic as mouseUp)
+      let nearestNode: { id: string; name: string; distance: number } | null = null;
+      let minDistance = 50; // Maximum snap distance
+
+      workflow.nodes.forEach((node) => {
+        const nodeX = node.position?.[0] ?? 0;
+        const nodeY = node.position?.[1] ?? 0;
+        const nodeHeight = 100;
+
+        // Check distance to left edge (input port)
+        const distance = Math.sqrt(
+          Math.pow(canvasX - nodeX, 2) +
+          Math.pow(canvasY - (nodeY + nodeHeight / 2), 2)
+        );
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearestNode = { id: node.id, name: node.name, distance };
+        }
+      });
+
+      if (nearestNode) {
+        setHoveredPort(nearestNode.id, 'main');
+      } else {
+        setHoveredPort(null, null);
+      }
     } else if (isDragging) {
       setPan({
         x: e.clientX - dragStart.x,
@@ -1508,11 +1535,24 @@ export const FlowEditor: React.FC = () => {
                 startDrag(nodeId, portId, portType, { x: portX, y: portY });
               };
 
+              const handlePortMouseEnter = (nodeId: string, portId: string, portType: 'input' | 'output') => {
+                if (dragState.isDragging && portType === 'input') {
+                  setHoveredPort(nodeId, portId);
+                }
+              };
+
+              const handlePortMouseLeave = () => {
+                if (dragState.isDragging) {
+                  setHoveredPort(null, null);
+                }
+              };
+
               const isSelected = selectedNodes.has(nodeId);
 
               return (
                 <div
                   key={node.id}
+                  data-node-id={nodeId}
                   className={isSelected ? "node-selected" : ""}
                   style={{
                     position: "absolute",
@@ -1546,7 +1586,11 @@ export const FlowEditor: React.FC = () => {
                       status={status}
                       nodeId={nodeId}
                       onPortMouseDown={handlePortMouseDown}
+                      onPortMouseEnter={handlePortMouseEnter}
+                      onPortMouseLeave={handlePortMouseLeave}
                       connectedPorts={connectedPorts}
+                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                      isDragging={dragState.isDragging}
                     />
                   ) : (
                     <BasicNode
@@ -1557,8 +1601,12 @@ export const FlowEditor: React.FC = () => {
                       onPlayClick={handleWebhookTrigger}
                       nodeId={nodeId}
                       onPortMouseDown={handlePortMouseDown}
+                      onPortMouseEnter={handlePortMouseEnter}
+                      onPortMouseLeave={handlePortMouseLeave}
                       connectedPorts={connectedPorts}
                       hideInputPort={isWebhook}
+                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                      isDragging={dragState.isDragging}
                     />
                   )}
                 </div>

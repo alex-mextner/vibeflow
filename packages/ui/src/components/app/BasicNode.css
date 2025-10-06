@@ -78,6 +78,33 @@
   opacity: 0.5;
 }
 
+.connection-port.hovered {
+  background: #fff !important;
+  opacity: 1 !important;
+  z-index: 100;
+}
+
+@media (prefers-color-scheme: light) {
+  .connection-port.hovered {
+    background: #000 !important;
+  }
+}
+
+.connection-port-left.hovered,
+.connection-port-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 2px !important;
+}
+
+.connection-port-left.hovered {
+  left: -7px !important;
+}
+
+.connection-port-right.hovered {
+  right: -7px !important;
+}
+
 .connection-port-left {
   width: 4px;
   height: 12px;

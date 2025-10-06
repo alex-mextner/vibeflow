@@ -7,6 +7,8 @@ export interface DragConnectionState {
   sourcePortType: 'input' | 'output' | null;
   currentPosition: { x: number; y: number } | null;
   startPosition: { x: number; y: number } | null;
+  hoveredNodeId: string | null;
+  hoveredPortId: string | null;
 }
 
 export interface Port {
@@ -24,6 +26,8 @@ export function useDragConnection() {
     sourcePortType: null,
     currentPosition: null,
     startPosition: null,
+    hoveredNodeId: null,
+    hoveredPortId: null,
   });
 
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -42,6 +46,8 @@ export function useDragConnection() {
       sourcePortType: portType,
       currentPosition: position,
       startPosition: position,
+      hoveredNodeId: null,
+      hoveredPortId: null,
     });
   }, []);
 
@@ -49,6 +55,14 @@ export function useDragConnection() {
     setDragState(prev => ({
       ...prev,
       currentPosition: position,
+    }));
+  }, []);
+
+  const setHoveredPort = useCallback((nodeId: string | null, portId: string | null) => {
+    setDragState(prev => ({
+      ...prev,
+      hoveredNodeId: nodeId,
+      hoveredPortId: portId,
     }));
   }, []);
 
@@ -61,6 +75,8 @@ export function useDragConnection() {
       sourcePortType: null,
       currentPosition: null,
       startPosition: null,
+      hoveredNodeId: null,
+      hoveredPortId: null,
     });
   }, []);
 
@@ -72,6 +88,7 @@ export function useDragConnection() {
     dragState,
     startDrag,
     updateDragPosition,
+    setHoveredPort,
     endDrag,
     cancelDrag,
   };

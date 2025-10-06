@@ -13,8 +13,12 @@ interface BasicNodeProps {
   onPlayClick?: (e: React.MouseEvent) => void;
   nodeId?: string;
   onPortMouseDown?: (nodeId: string, portId: string, portType: 'input' | 'output', event: React.MouseEvent) => void;
+  onPortMouseEnter?: (nodeId: string, portId: string, portType: 'input' | 'output') => void;
+  onPortMouseLeave?: () => void;
   connectedPorts?: Set<string>; // Set of connected port IDs
   hideInputPort?: boolean; // Hide left input port (for webhooks)
+  hoveredPortId?: string | null; // ID of port being hovered during drag
+  isDragging?: boolean; // Whether a connection is being dragged
 }
 
 const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
@@ -91,15 +95,32 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
   onPlayClick,
   nodeId = '',
   onPortMouseDown,
+  onPortMouseEnter,
+  onPortMouseLeave,
   connectedPorts = new Set(),
-  hideInputPort = false
+  hideInputPort = false,
+  hoveredPortId = null,
+  isDragging = false
 }) => {
   const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
     e.stopPropagation();
     onPortMouseDown?.(nodeId, portId, portType, e);
   };
 
+  const handlePortMouseEnter = (portId: string, portType: 'input' | 'output') => () => {
+    if (isDragging) {
+      onPortMouseEnter?.(nodeId, portId, portType);
+    }
+  };
+
+  const handlePortMouseLeave = () => {
+    if (isDragging) {
+      onPortMouseLeave?.();
+    }
+  };
+
   const isPortConnected = (portId: string) => connectedPorts.has(portId);
+  const isPortHovered = (portId: string) => hoveredPortId === portId;
   return (
     <div className="basic-node">
       <div className={cn(
@@ -129,21 +150,27 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
           <div
             className={cn(
               "connection-port connection-port-left",
-              !isPortConnected('main-input') && 'transparent'
+              !isPortConnected('main-input') && 'transparent',
+              isPortHovered('main') && 'hovered'
             )}
             data-port-id="main"
             data-port-type="input"
             onMouseDown={handlePortMouseDown('main', 'input')}
+            onMouseEnter={handlePortMouseEnter('main', 'input')}
+            onMouseLeave={handlePortMouseLeave}
           />
         )}
         <div
           className={cn(
             "connection-port connection-port-right",
-            !isPortConnected('main-output') && 'transparent'
+            !isPortConnected('main-output') && 'transparent',
+            isPortHovered('main') && 'hovered'
           )}
           data-port-id="main"
           data-port-type="output"
           onMouseDown={handlePortMouseDown('main', 'output')}
+          onMouseEnter={handlePortMouseEnter('main', 'output')}
+          onMouseLeave={handlePortMouseLeave}
         />
       </div>
       <div className="node-label">
