@@ -177,6 +177,9 @@ export const FlowEditor: React.FC = () => {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hasInitializedPan, setHasInitializedPan] = useState(false);
 
+  // Cursor mode: "pan" (default) or "select"
+  const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
+
   // Refs to hold current values for wheel handler
   const panRef = useRef(pan);
   const zoomRef = useRef(zoom);
@@ -229,29 +232,71 @@ export const FlowEditor: React.FC = () => {
     };
   }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name]);
 
-  // Mouse handlers for panning
+  // Selection box state
+  const [selectionBox, setSelectionBox] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
+
+  // User select disabled during selection (with delay for cleanup)
+  const [userSelectDisabled, setUserSelectDisabled] = useState(false);
+
+  // Mouse handlers for panning/selection
   const handleMouseDown = (e: React.MouseEvent) => {
     // Don't start dragging if clicked on a connection or node
     const target = e.target as HTMLElement;
-    const isConnection = target.closest('[data-connection-container], [data-ai-connection]');
-    const isNode = target.closest('.basic-node, .ai-agent-node, .sub-node');
 
-    if (isConnection || isNode) {
-      return; // Let the connection/node handle the click
+    // Check if clicked on a node
+    const isNode = target.closest('.basic-node, .ai-agent-node, .sub-node');
+    if (isNode) {
+      return; // Let the node handle the click
     }
 
-    // Allow panning with space+drag or middle mouse button or just left click on background
-    const isSpacePressed = (e as any).nativeEvent?.spaceKey;
-    const isMiddleButton = e.button === 1;
-    const isLeftClick = e.button === 0;
+    // Check if clicked on actual connection line (SVG path with hit area)
+    // Connection containers have pointer-events:none, so we only care about the actual line
+    const isConnectionLine = target.closest('[data-hit-area="true"]');
+    if (isConnectionLine) {
+      return; // Let the connection handle the click
+    }
 
-    if (isLeftClick || isMiddleButton || isSpacePressed) {
-      // Don't preventDefault here - let nodes handle their own clicks
+    const isLeftClick = e.button === 0;
+    const isMiddleButton = e.button === 1;
+
+    if (cursorMode === "pan" && (isLeftClick || isMiddleButton)) {
+      // Pan mode - drag canvas
+      e.preventDefault();
       setIsDragging(true);
       setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
 
       // Clear selection on canvas click (unless Cmd/Ctrl is pressed)
       if (isLeftClick && !e.metaKey && !e.ctrlKey) {
+        setSelectedNodes(new Set());
+        setSelectedConnections(new Set());
+      }
+    } else if (cursorMode === "select" && isLeftClick) {
+      // Select mode - start selection box
+      e.preventDefault();
+
+      // Disable user select during selection
+      setUserSelectDisabled(true);
+
+      // Get canvas offset to calculate relative coordinates
+      const canvas = canvasRef.current;
+      const rect = canvas?.getBoundingClientRect();
+      const offsetX = rect?.left || 0;
+      const offsetY = rect?.top || 0;
+
+      setSelectionBox({
+        startX: e.clientX - offsetX,
+        startY: e.clientY - offsetY,
+        currentX: e.clientX - offsetX,
+        currentY: e.clientY - offsetY,
+      });
+
+      // Clear selection unless Cmd/Ctrl is pressed
+      if (!e.metaKey && !e.ctrlKey) {
         setSelectedNodes(new Set());
         setSelectedConnections(new Set());
       }
@@ -264,10 +309,71 @@ export const FlowEditor: React.FC = () => {
         x: e.clientX - dragStart.x,
         y: e.clientY - dragStart.y,
       });
+    } else if (selectionBox) {
+      // Update selection box
+      const canvas = canvasRef.current;
+      const rect = canvas?.getBoundingClientRect();
+      const offsetX = rect?.left || 0;
+      const offsetY = rect?.top || 0;
+
+      setSelectionBox({
+        ...selectionBox,
+        currentX: e.clientX - offsetX,
+        currentY: e.clientY - offsetY,
+      });
     }
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = (e: React.MouseEvent) => {
+    if (selectionBox && workflow) {
+      // Selection box in canvas-relative coordinates
+      const boxCanvas = {
+        left: Math.min(selectionBox.startX, selectionBox.currentX),
+        right: Math.max(selectionBox.startX, selectionBox.currentX),
+        top: Math.min(selectionBox.startY, selectionBox.currentY),
+        bottom: Math.max(selectionBox.startY, selectionBox.currentY),
+      };
+
+      const isPartialSelect = e.altKey;
+      const newSelectedNodes = new Set(e.metaKey || e.ctrlKey ? selectedNodes : []);
+      const newSelectedConnections = new Set(e.metaKey || e.ctrlKey ? selectedConnections : []);
+
+      // Check nodes - transform node position from workflow coords to canvas-relative coords
+      workflow.nodes.forEach((node) => {
+        const [x, y] = node.position;
+        const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
+        const nodeHeight = 100;
+
+        // Transform workflow coordinates to canvas-relative coordinates (pan + zoom)
+        const nodeBoxCanvas = {
+          left: x * zoom + pan.x,
+          right: (x + nodeWidth) * zoom + pan.x,
+          top: y * zoom + pan.y,
+          bottom: (y + nodeHeight) * zoom + pan.y,
+        };
+
+        const overlaps = isPartialSelect
+          ? !(nodeBoxCanvas.right < boxCanvas.left || nodeBoxCanvas.left > boxCanvas.right || nodeBoxCanvas.bottom < boxCanvas.top || nodeBoxCanvas.top > boxCanvas.bottom)
+          : nodeBoxCanvas.left >= boxCanvas.left &&
+            nodeBoxCanvas.right <= boxCanvas.right &&
+            nodeBoxCanvas.top >= boxCanvas.top &&
+            nodeBoxCanvas.bottom <= boxCanvas.bottom;
+
+        if (overlaps) {
+          newSelectedNodes.add(node.id || node.name);
+        }
+      });
+
+      setSelectedNodes(newSelectedNodes);
+      setSelectedConnections(newSelectedConnections);
+      setSelectionBox(null);
+
+      // Re-enable user select after 300ms
+      setTimeout(() => {
+        setUserSelectDisabled(false);
+      }, 300);
+    }
+
     setIsDragging(false);
   };
 
@@ -556,6 +662,10 @@ export const FlowEditor: React.FC = () => {
     setZoom(1);
   });
 
+  // Cursor mode hotkeys
+  useHotkeys("0", () => setCursorMode("pan"));
+  useHotkeys("1", () => setCursorMode("select"));
+
   // Delete hotkeys: Backspace, Delete, Ctrl+D
   useHotkeys(
     "backspace,delete,mod+d",
@@ -713,6 +823,7 @@ export const FlowEditor: React.FC = () => {
         style={{
           overflow: "hidden",
           position: "relative",
+          userSelect: userSelectDisabled ? "none" : "auto",
         }}
       >
         {/* Background dots - completely separate layer */}
@@ -737,12 +848,21 @@ export const FlowEditor: React.FC = () => {
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
+          onMouseLeave={() => {
+            handleMouseUp({} as React.MouseEvent);
+          }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           style={{
-            cursor: isDragging ? "grabbing" : "grab",
+            cursor:
+              cursorMode === "pan"
+                ? isDragging
+                  ? "grabbing"
+                  : "grab"
+                : selectionBox
+                ? "crosshair"
+                : "default",
             position: "absolute",
             top: 0,
             left: 0,
@@ -900,11 +1020,28 @@ export const FlowEditor: React.FC = () => {
             {/* Render connections */}
             {renderConnections()}
           </div>
+
+          {/* Selection box */}
+          {selectionBox && (
+            <div
+              style={{
+                position: "absolute",
+                left: Math.min(selectionBox.startX, selectionBox.currentX),
+                top: Math.min(selectionBox.startY, selectionBox.currentY),
+                width: Math.abs(selectionBox.currentX - selectionBox.startX),
+                height: Math.abs(selectionBox.currentY - selectionBox.startY),
+                border: "2px solid #60a5fa",
+                background: "rgba(96, 165, 250, 0.1)",
+                pointerEvents: "none",
+                zIndex: 9999,
+              }}
+            />
+          )}
         </div>
       </div>
 
       <AIAssistantPanel />
-      <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
+      <BottomToolbar sidebarCollapsed={sidebarCollapsed} cursorMode={cursorMode} onCursorModeChange={setCursorMode} />
 
       {/* Node Editor */}
       <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} />

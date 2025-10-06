@@ -301,7 +301,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
       verticalDistSecond / 2, // Половина вертикального подъема
       horizontalDist / 2, // Половина горизонтали
       (x2 - x1) / 2, // Половина начального горизонтального сегмента
-      (x4 - x3) / 2 // Половина конечного горизонтального сегмента
+      (x4 - x3) / 2, // Половина конечного горизонтального сегмента
     );
 
     // Определяем направление движения по вертикали (вниз или вверх от нижней точки)
@@ -372,7 +372,6 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         top: `${top}px`,
         width: `${width}px`,
         height: `${height}px`,
-        cursor: "pointer",
         pointerEvents: "none",
       }}
       data-connection-container="true"
