@@ -314,42 +314,37 @@ export const FlowEditor: React.FC = () => {
         x: e.clientX - dragStart.x,
         y: e.clientY - dragStart.y,
       });
-    } else if (selectionBox) {
+    } else if (selectionBox && workflow) {
       // Update selection box
       const canvas = canvasRef.current;
       const rect = canvas?.getBoundingClientRect();
       const offsetX = rect?.left || 0;
       const offsetY = rect?.top || 0;
 
-      setSelectionBox({
+      const newSelectionBox = {
         ...selectionBox,
         currentX: e.clientX - offsetX,
         currentY: e.clientY - offsetY,
-      });
-    }
-  };
+      };
 
-  const handleMouseUp = (e: React.MouseEvent) => {
-    if (selectionBox && workflow) {
-      // Selection box in canvas-relative coordinates
+      setSelectionBox(newSelectionBox);
+
+      // Update selection dynamically during drag
       const boxCanvas = {
-        left: Math.min(selectionBox.startX, selectionBox.currentX),
-        right: Math.max(selectionBox.startX, selectionBox.currentX),
-        top: Math.min(selectionBox.startY, selectionBox.currentY),
-        bottom: Math.max(selectionBox.startY, selectionBox.currentY),
+        left: Math.min(newSelectionBox.startX, newSelectionBox.currentX),
+        right: Math.max(newSelectionBox.startX, newSelectionBox.currentX),
+        top: Math.min(newSelectionBox.startY, newSelectionBox.currentY),
+        bottom: Math.max(newSelectionBox.startY, newSelectionBox.currentY),
       };
 
       const isPartialSelect = e.altKey;
       const newSelectedNodes = new Set(e.metaKey || e.ctrlKey ? selectedNodes : []);
-      const newSelectedConnections = new Set(e.metaKey || e.ctrlKey ? selectedConnections : []);
 
-      // Check nodes - transform node position from workflow coords to canvas-relative coords
       workflow.nodes.forEach((node) => {
         const [x, y] = node.position;
         const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
         const nodeHeight = 100;
 
-        // Transform workflow coordinates to canvas-relative coordinates (pan + zoom)
         const nodeBoxCanvas = {
           left: x * zoom + pan.x,
           right: (x + nodeWidth) * zoom + pan.x,
@@ -357,19 +352,27 @@ export const FlowEditor: React.FC = () => {
           bottom: (y + nodeHeight) * zoom + pan.y,
         };
 
-        const overlaps = isPartialSelect
-          ? !(nodeBoxCanvas.right < boxCanvas.left || nodeBoxCanvas.left > boxCanvas.right || nodeBoxCanvas.bottom < boxCanvas.top || nodeBoxCanvas.top > boxCanvas.bottom)
-          : nodeBoxCanvas.left >= boxCanvas.left &&
-            nodeBoxCanvas.right <= boxCanvas.right &&
-            nodeBoxCanvas.top >= boxCanvas.top &&
-            nodeBoxCanvas.bottom <= boxCanvas.bottom;
+        const overlapsPartially = !(nodeBoxCanvas.right < boxCanvas.left || nodeBoxCanvas.left > boxCanvas.right || nodeBoxCanvas.bottom < boxCanvas.top || nodeBoxCanvas.top > boxCanvas.bottom);
+        const overlapsCompletely = nodeBoxCanvas.left >= boxCanvas.left &&
+          nodeBoxCanvas.right <= boxCanvas.right &&
+          nodeBoxCanvas.top >= boxCanvas.top &&
+          nodeBoxCanvas.bottom <= boxCanvas.bottom;
 
-        if (overlaps) {
+        if (isPartialSelect ? overlapsPartially : overlapsCompletely) {
           newSelectedNodes.add(node.id || node.name);
         }
       });
 
       setSelectedNodes(newSelectedNodes);
+    }
+  };
+
+  const handleMouseUp = (e: React.MouseEvent) => {
+    if (selectionBox && workflow) {
+      const isPartialSelect = e.altKey;
+      const newSelectedConnections = new Set(e.metaKey || e.ctrlKey ? selectedConnections : []);
+
+      // Selection is already updated in handleMouseMove, just finalize
       setSelectedConnections(newSelectedConnections);
       setSelectionBox(null);
 
@@ -381,7 +384,7 @@ export const FlowEditor: React.FC = () => {
       // Show Alt tip only if user hasn't used Alt selection yet
       if (!hasUsedAltSelection) {
         // Show on unsuccessful selection (nothing selected) without Alt
-        if (newSelectedNodes.size === 0 && !isPartialSelect) {
+        if (selectedNodes.size === 0 && !isPartialSelect) {
           toast.info("Tip: Hold Alt for partial selection", {
             duration: 4000,
             position: "bottom-right",
