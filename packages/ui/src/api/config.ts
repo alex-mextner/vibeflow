@@ -52,4 +52,38 @@ export const configApi = {
     }
     return response.json();
   },
+
+  async prepareCommit(): Promise<{ message: string; diff: string; status: string }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/commit`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || `Failed to prepare commit: ${response.statusText}`);
+    }
+    return response.json();
+  },
+
+  async approveCommit(message: string): Promise<{ success: boolean; message: string }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/approve-commit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || `Failed to approve commit: ${response.statusText}`);
+    }
+    return response.json();
+  },
+
+  async cancelCommit(): Promise<{ success: boolean }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/cancel-commit`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to cancel commit: ${response.statusText}`);
+    }
+    return response.json();
+  },
 };

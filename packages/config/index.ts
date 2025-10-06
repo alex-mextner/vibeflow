@@ -1,10 +1,12 @@
 import { ConfigManager } from "./config-manager";
+import { GitService } from "./git-service";
 import type { ServerWebSocket } from "bun";
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 
 const manager = new ConfigManager(CONFIGS_DIR);
+const gitService = new GitService(process.cwd());
 
 // Load all configs on startup
 await manager.loadAll();
@@ -163,6 +165,59 @@ const server = Bun.serve({
         const edges = manager.getEdges(workflowId, fromNode);
         return jsonResponse(edges);
       }
+    }
+
+    // POST /commit - generate commit message from diff
+    if (url.pathname === "/commit" && method === "POST") {
+      try {
+        const diff = await gitService.getDiff();
+
+        if (!diff.trim()) {
+          return jsonResponse({ error: "No changes to commit" }, 400);
+        }
+
+        const message = await gitService.generateCommitMessage(diff);
+        gitService.setPendingCommit(message);
+
+        return jsonResponse({
+          message,
+          diff,
+          status: await gitService.getStatus(),
+        });
+      } catch (error) {
+        return jsonResponse({
+          error: error instanceof Error ? error.message : String(error)
+        }, 500);
+      }
+    }
+
+    // POST /approve-commit - approve and execute commit
+    if (url.pathname === "/approve-commit" && method === "POST") {
+      try {
+        const body = await req.json();
+        const message = body.message || gitService.getPendingCommit();
+
+        if (!message) {
+          return jsonResponse({ error: "No commit message provided" }, 400);
+        }
+
+        await gitService.commit(message);
+
+        return jsonResponse({
+          success: true,
+          message: "Commit created successfully"
+        });
+      } catch (error) {
+        return jsonResponse({
+          error: error instanceof Error ? error.message : String(error)
+        }, 500);
+      }
+    }
+
+    // POST /cancel-commit - cancel pending commit
+    if (url.pathname === "/cancel-commit" && method === "POST") {
+      gitService.clearPendingCommit();
+      return jsonResponse({ success: true });
     }
 
     return new Response("Not found", { status: 404, headers: corsHeaders });
