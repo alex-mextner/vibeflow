@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { HiOutlineCheck } from "react-icons/hi2";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { InlineEdit } from "@/components/ui/inline-edit";
@@ -118,7 +119,11 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, 
         onClick={handleSaveClick}
         disabled={commitState === "loading"}
       >
-        <HiOutlineCheck className="w-4 h-4" />
+        {commitState === "loading" ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <HiOutlineCheck className="w-4 h-4" />
+        )}
         <span>{commitState === "editing" ? "Commit" : "Save"}</span>
       </Button>
 

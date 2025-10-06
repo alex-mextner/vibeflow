@@ -989,20 +989,6 @@
 		},
 		{
 			"parameters": {
-				"content": "## Deep Research\n### Deep research iteration",
-				"color": 7
-			},
-			"type": "n8n-nodes-base.stickyNote",
-			"position": [
-				1904,
-				-96
-			],
-			"typeVersion": 1,
-			"id": "sticky-note-04",
-			"name": "Sticky Note4"
-		},
-		{
-			"parameters": {
 				"content": "## Quotes\n### Extract relevant quotes",
 				"color": 7
 			},
