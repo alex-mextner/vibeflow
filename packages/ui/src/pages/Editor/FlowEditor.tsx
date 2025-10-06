@@ -273,18 +273,27 @@ export const FlowEditor: React.FC = () => {
       let foundHoveredLine = false;
 
       for (const svg of Array.from(svgElements)) {
-        const rect = svg.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+        const svgElement = svg as SVGSVGElement;
 
         // Находим невидимую толстую линию для проверки попадания
         const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
         const visiblePath = svg.querySelector('[data-visible-line="true"]') as SVGPathElement;
 
-        if (hitPath && visiblePath && (svg as SVGSVGElement).createSVGPoint) {
-          const point = (svg as SVGSVGElement).createSVGPoint();
-          point.x = x;
-          point.y = y;
+        if (hitPath && visiblePath && svgElement.createSVGPoint) {
+          const point = svgElement.createSVGPoint();
+          point.x = e.clientX;
+          point.y = e.clientY;
+
+          // CTM (Current Transformation Matrix) - матрица всех трансформаций от SVG до экрана
+          // getScreenCTM() возвращает матрицу которая учитывает: zoom, pan, scroll и все CSS transforms
+          // inverse() разворачивает матрицу - преобразует координаты экрана обратно в SVG space
+          // Это единственный корректный способ получить "где курсор в SVG координатах"
+          const ctm = svgElement.getScreenCTM();
+          if (ctm) {
+            const transformedPoint = point.matrixTransform(ctm.inverse());
+            point.x = transformedPoint.x;
+            point.y = transformedPoint.y;
+          }
 
           if (hitPath.isPointInStroke?.(point)) {
             // Курсор на этой линии
@@ -582,10 +591,11 @@ export const FlowEditor: React.FC = () => {
               position: "relative",
               width: "100%",
               height: "100%",
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
               transformOrigin: "0 0",
               transition: isDragging ? "none" : undefined,
               pointerEvents: isDragging ? "none" : "auto",
+              willChange: isDragging ? "transform" : "auto",
             }}
           >
             {/* Render nodes from workflow config */}
