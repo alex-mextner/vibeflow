@@ -568,6 +568,19 @@ export const FlowEditor: React.FC = () => {
     { enableOnFormTags: false }
   );
 
+  // Confirm delete in dialog: Cmd+Backspace
+  useHotkeys(
+    "mod+backspace",
+    (e) => {
+      e.preventDefault();
+      if (showDeleteDialog) {
+        handleDeleteNodes();
+      }
+    },
+    { enableOnFormTags: true }, // Enable in dialog
+    [showDeleteDialog] // Re-bind when dialog state changes
+  );
+
   // Render connections from workflow config
   const renderConnections = () => {
     if (!workflow?.connections || !workflow?.nodes) return null;
