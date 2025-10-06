@@ -219,13 +219,8 @@ export class ConfigManager {
 			});
 		}
 
-		// Check for cycles (optional but useful)
-		if (errors.length === 0) {
-			const hasCycle = this.detectCycles(workflow);
-			if (hasCycle) {
-				errors.push({ field: 'connections', message: 'Workflow contains circular dependencies' });
-			}
-		}
+		// Cycle validation removed - loops are a core feature in n8n workflows
+		// (Loop nodes, Split Out, etc. intentionally create cycles for iteration)
 
 		return {
 			valid: errors.length === 0,
@@ -233,36 +228,6 @@ export class ConfigManager {
 		};
 	}
 
-	private detectCycles(workflow: N8nWorkflow): boolean {
-		const visited = new Set<string>();
-		const recStack = new Set<string>();
-
-		const hasCycleDFS = (nodeName: string): boolean => {
-			if (recStack.has(nodeName)) return true;
-			if (visited.has(nodeName)) return false;
-
-			visited.add(nodeName);
-			recStack.add(nodeName);
-
-			const conns = workflow.connections[nodeName]?.main;
-			if (conns) {
-				for (const group of conns) {
-					for (const conn of group) {
-						if (hasCycleDFS(conn.node)) return true;
-					}
-				}
-			}
-
-			recStack.delete(nodeName);
-			return false;
-		};
-
-		for (const node of workflow.nodes) {
-			if (hasCycleDFS(node.name)) return true;
-		}
-
-		return false;
-	}
 
 	async watch(id: string, callback: () => void): Promise<void> {
 		if (!this.watchers.has(id)) {

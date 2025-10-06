@@ -1,6 +1,7 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
 
@@ -57,7 +58,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 	// Save handler
 	const handleSave = useCallback(async () => {
-		if (!node) return;
+		if (!node || !isDirty) return;
 
 		const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
 		// Only send changed parameters, not the whole node
@@ -82,45 +83,46 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			}
 
 			setOriginalCode(code); // Mark as saved
-			onClose();
+			// Don't close modal after save
 		} catch (err) {
 			console.error("Failed to save node:", err);
 			alert(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`);
 		}
-	}, [node, workflowId, code, onClose]);
+	}, [node, workflowId, code, isDirty]);
 
-	// Keyboard shortcuts
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			// CMD+S / CTRL+S - Save
-			if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
-				e.preventDefault();
-				if (isDirty) {
-					handleSave();
-				}
-				return;
+	// CMD+S / CTRL+S - Save (don't close modal)
+	useHotkeys(
+		"mod+s",
+		(e) => {
+			e.preventDefault();
+			if (isDirty) {
+				handleSave();
 			}
+		},
+		{ enableOnFormTags: true },
+		[isDirty, handleSave],
+	);
 
-			// CMD+ESC - Close with confirmation if dirty
-			if (e.key === "Escape" && (e.metaKey || e.ctrlKey)) {
-				e.preventDefault();
+	// CMD+ESC / CTRL+ESC - Close with confirmation if dirty
+	useHotkeys(
+		"mod+escape",
+		(e) => {
+			e.preventDefault();
 
-				if (isDirty) {
-					const shouldDiscard = window.confirm(
-						"У вас есть несохраненные изменения. Отменить изменения и закрыть?",
-					);
-					if (shouldDiscard) {
-						onClose();
-					}
-				} else {
+			if (isDirty) {
+				const shouldDiscard = window.confirm(
+					"У вас есть несохраненные изменения. Отменить изменения и закрыть?",
+				);
+				if (shouldDiscard) {
 					onClose();
 				}
+			} else {
+				onClose();
 			}
-		};
-
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [onClose, isDirty, handleSave]);
+		},
+		{ enableOnFormTags: true },
+		[onClose, isDirty],
+	);
 
 	const handleBackdropClick = async (e: React.MouseEvent) => {
 		// Only close if clicking the backdrop itself
