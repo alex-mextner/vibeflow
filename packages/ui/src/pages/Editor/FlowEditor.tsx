@@ -338,8 +338,11 @@ export const FlowEditor: React.FC = () => {
       };
 
       const isPartialSelect = e.altKey;
+      const selectConnections = e.shiftKey;
       const newSelectedNodes = new Set(e.metaKey || e.ctrlKey ? selectedNodes : []);
+      const newSelectedConnections = new Set(e.metaKey || e.ctrlKey ? selectedConnections : []);
 
+      // Select nodes
       workflow.nodes.forEach((node) => {
         const [x, y] = node.position;
         const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
@@ -363,17 +366,74 @@ export const FlowEditor: React.FC = () => {
         }
       });
 
+      // Select connections if Shift is pressed
+      if (selectConnections && workflow.connections) {
+        const nodePositions = new Map(
+          workflow.nodes.map((node) => [
+            node.name,
+            {
+              id: node.id,
+              x: node.position?.[0] ?? 0,
+              y: node.position?.[1] ?? 0,
+              isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
+              isIf: node.type === "n8n-nodes-base.if",
+            },
+          ]),
+        );
+
+        Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
+          const fromNode = nodePositions.get(fromNodeName);
+          if (!fromNode) return;
+
+          // Check main connections
+          conns.main?.forEach((outputGroup, outputIndex) => {
+            outputGroup.forEach((conn) => {
+              const toNode = nodePositions.get(conn.node);
+              if (!toNode) return;
+
+              const fromWidth = fromNode.isAI ? 200 : 100;
+              const nodeHeight = 100;
+
+              let fromY = fromNode.y + nodeHeight / 2;
+              if (fromNode.isIf) {
+                fromY = fromNode.y + (outputIndex === 0 ? nodeHeight * 0.3 : nodeHeight * 0.7);
+              }
+
+              // Check if connection line intersects with selection box
+              const fromX = (fromNode.x + fromWidth) * zoom + pan.x;
+              const fromYScreen = fromY * zoom + pan.y;
+              const toX = toNode.x * zoom + pan.x;
+              const toYScreen = (toNode.y + nodeHeight / 2) * zoom + pan.y;
+
+              // Simple bounding box check for connection line
+              const lineBox = {
+                left: Math.min(fromX, toX),
+                right: Math.max(fromX, toX),
+                top: Math.min(fromYScreen, toYScreen),
+                bottom: Math.max(fromYScreen, toYScreen),
+              };
+
+              const overlaps = !(lineBox.right < boxCanvas.left || lineBox.left > boxCanvas.right || lineBox.bottom < boxCanvas.top || lineBox.top > boxCanvas.bottom);
+
+              if (overlaps) {
+                const connectionId = `${fromNode.id}|${fromNodeName}->${toNode.id}|${conn.node}:${outputIndex}`;
+                newSelectedConnections.add(connectionId);
+              }
+            });
+          });
+        });
+      }
+
       setSelectedNodes(newSelectedNodes);
+      setSelectedConnections(newSelectedConnections);
     }
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
     if (selectionBox && workflow) {
       const isPartialSelect = e.altKey;
-      const newSelectedConnections = new Set(e.metaKey || e.ctrlKey ? selectedConnections : []);
 
-      // Selection is already updated in handleMouseMove, just finalize
-      setSelectedConnections(newSelectedConnections);
+      // Selection is already updated in handleMouseMove (both nodes and connections), just finalize
       setSelectionBox(null);
 
       // Mark as used if user actually used Alt for selection
