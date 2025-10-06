@@ -20,6 +20,7 @@ import {
   createExpressionContext,
   resolveValue,
 } from './expression-evaluator.ts';
+import { getSecretOrEnv } from '../../secrets-client.ts';
 
 export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
   constructor(
@@ -243,15 +244,21 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
 
       // For telegram, return botToken
       if (type === 'telegramApi') {
+        const botToken = await getSecretOrEnv(`${envPrefix}_BOT_TOKEN`) ||
+                        await getSecretOrEnv('TELEGRAM_BOT_TOKEN') ||
+                        '';
         return {
-          botToken: process.env[`${envPrefix}_BOT_TOKEN`] || process.env.TELEGRAM_BOT_TOKEN || '',
+          botToken,
         };
       }
 
-      // Generic fallback
+      // Generic fallback - try secrets server first, then env
+      const apiKey = await getSecretOrEnv(`${envPrefix}_API_KEY`) || '';
+      const url = await getSecretOrEnv(`${envPrefix}_URL`) || '';
+
       return {
-        apiKey: process.env[`${envPrefix}_API_KEY`] || '',
-        url: process.env[`${envPrefix}_URL`] || '',
+        apiKey,
+        url,
       };
     },
   };

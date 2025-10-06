@@ -5,6 +5,7 @@ import { FlowEditor } from "./pages/Editor/FlowEditor";
 import { FlowsPage } from "./pages/FlowsPage";
 import { NewFlowPage } from "./pages/NewFlowPage";
 import { TriggersPage } from "./pages/TriggersPage";
+import { SecretsPage } from "./pages/SecretsPage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
 
@@ -30,7 +31,7 @@ export function App() {
           <Route path="connections" element={<div>Connections Page</div>} />
           <Route path="variables" element={<div>Variables Page</div>} />
           <Route path="ai-agents" element={<div>AI Agents Page</div>} />
-          <Route path="secrets" element={<div>Secrets Page</div>} />
+          <Route path="secrets" element={<SecretsPage />} />
           <Route path="node-store" element={<div>Node Store Page</div>} />
           <Route path="templates" element={<div>Templates Page</div>} />
           <Route path="settings" element={<div>Settings Page</div>} />

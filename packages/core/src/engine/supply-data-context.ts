@@ -18,6 +18,7 @@ import {
   createExpressionContext,
   resolveValue,
 } from './expression-evaluator.ts';
+import { getSecretOrEnv } from '../../secrets-client.ts';
 
 export class SupplyDataContext implements ISupplyDataFunctions {
   constructor(
@@ -101,17 +102,23 @@ export class SupplyDataContext implements ISupplyDataFunctions {
       throw new Error(`No credentials configured for type "${type}" on node "${this.node.name}"`);
     }
 
-    // TODO: Implement proper credential loading from credential store
-    // For now, use environment variables based on credential type
     // Convert camelCase to SCREAMING_SNAKE_CASE: openRouterApi -> OPEN_ROUTER
     const envPrefix = type
       .replace(/Api$/, '')  // Remove "Api" suffix
       .replace(/([a-z])([A-Z])/g, '$1_$2')  // Add underscore between lowercase and uppercase
       .toUpperCase();
 
+    // Try to get API key from secrets server, fallback to env
+    const apiKey = await getSecretOrEnv(`${envPrefix}_API_KEY`) ||
+                   await getSecretOrEnv('OPENROUTER_API_KEY') ||
+                   '';
+
+    const url = await getSecretOrEnv(`${envPrefix}_URL`) ||
+                'https://openrouter.ai/api/v1';
+
     return {
-      apiKey: process.env[`${envPrefix}_API_KEY`] || process.env.OPENROUTER_API_KEY || '',
-      url: process.env[`${envPrefix}_URL`] || 'https://openrouter.ai/api/v1',
+      apiKey,
+      url,
     };
   }
 
