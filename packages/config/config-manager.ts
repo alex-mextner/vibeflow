@@ -208,6 +208,9 @@ export class ConfigManager {
 						return;
 					}
 
+					// Track seen connections to detect duplicates
+					const seenConnections = new Set<string>();
+
 					outputGroup.forEach((conn, connIdx) => {
 						if (!conn.node) {
 							errors.push({
@@ -219,6 +222,16 @@ export class ConfigManager {
 								field: `connections.${fromNodeName}.main[${outputIdx}][${connIdx}].node`,
 								message: `Connection target node does not exist: ${conn.node}`
 							});
+						} else {
+							// Check for duplicate connections
+							const connectionKey = `${conn.node}:${conn.index}`;
+							if (seenConnections.has(connectionKey)) {
+								errors.push({
+									field: `connections.${fromNodeName}.main[${outputIdx}][${connIdx}]`,
+									message: `Duplicate connection: ${fromNodeName} -> ${conn.node} (input ${conn.index})`
+								});
+							}
+							seenConnections.add(connectionKey);
 						}
 
 						if (!conn.type) {
@@ -399,6 +412,16 @@ export class ConfigManager {
 		const mainConns = workflow.connections[fromNodeName].main!;
 		if (!mainConns[outputIndex]) {
 			mainConns[outputIndex] = [];
+		}
+
+		// Check if connection already exists
+		const connectionExists = mainConns[outputIndex].some(
+			(conn) => conn.node === toNodeName && conn.index === inputIndex
+		);
+
+		if (connectionExists) {
+			console.log(`⚠️  Connection already exists: ${fromNodeName} -> ${toNodeName}, skipping`);
+			return; // Don't throw error, just skip silently
 		}
 
 		mainConns[outputIndex].push({
