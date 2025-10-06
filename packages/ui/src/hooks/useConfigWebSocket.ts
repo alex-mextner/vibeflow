@@ -80,16 +80,23 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
             case "config-updated":
               // Specific workflow updated
               console.log(`🔄 Workflow updated via WS: ${message.workflowId}`);
-              console.log(`  → Nodes: ${message.data?.nodes?.length || 0}, Connections: ${Object.keys(message.data?.connections || {}).length}`);
+              console.log(`  → Nodes: ${message.data?.nodes?.length || 0}, Connections:`, message.data?.connections);
 
-              // Update specific workflow cache
-              queryClient.setQueryData(["workflow", message.workflowId], message.data);
+              // Get old data for comparison
+              const oldWorkflowData = queryClient.getQueryData(["workflow", message.workflowId]);
+              console.log(`  → Old connections:`, (oldWorkflowData as any)?.connections);
+
+              // Update specific workflow cache - always create new object to trigger re-render
+              queryClient.setQueryData(["workflow", message.workflowId], () => {
+                // Return a new object to ensure React Query detects the change
+                return { ...message.data };
+              });
 
               // Update workflows list cache (find and replace the updated workflow)
               queryClient.setQueryData<any[]>(["workflows"], (oldData) => {
                 if (!oldData) return oldData;
                 return oldData.map((w) =>
-                  w.id === message.workflowId ? message.data : w
+                  w.id === message.workflowId ? { ...message.data } : w
                 );
               });
 

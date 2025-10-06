@@ -56,11 +56,13 @@ export class ConfigManager {
 					const workflow = await this.readFile(filePath);
 					this.workflows.set(workflow.id, workflow);
 					console.log(`📄 New workflow loaded: ${workflow.id}`);
+					this.notifyWatchers(workflow.id);
 				} catch (err) {
 					// File was deleted, remove from map
 					const id = filename.replace('.json', '');
 					if (this.workflows.delete(id)) {
 						console.log(`🗑️  Workflow removed: ${id}`);
+						this.notifyWatchers(id);
 					}
 				}
 			}
