@@ -235,7 +235,7 @@ export const FlowEditor: React.FC = () => {
         const canvasX = (mouseX - currentPan.x) / currentZoom;
         const canvasY = (mouseY - currentPan.y) / currentZoom;
 
-        const delta = e.deltaY > 0 ? 0.97 : 1.03;
+        const delta = e.deltaY > 0 ? 0.94 : 1.06;
         const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
 
         // Update pan to keep the point under cursor fixed
@@ -329,7 +329,7 @@ export const FlowEditor: React.FC = () => {
 
     canvas.addEventListener("mousemove", handleLineHover);
     return () => canvas.removeEventListener("mousemove", handleLineHover);
-  }, []);
+  }, []); // Используем refs, поэтому зависимости не нужны
 
   // Touch handlers
   const getTouchDistance = (touch1: React.Touch, touch2: React.Touch) => {
