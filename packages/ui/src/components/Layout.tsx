@@ -5,6 +5,7 @@ import { MenuBar } from "./MenuBar";
 
 type LayoutContext = {
   sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
   setAppBarLeftContent: (content: ReactNode) => void;
   setAppBarRightContent: (content: ReactNode) => void;
 };
@@ -33,6 +34,7 @@ export const Layout: React.FC = () => {
         context={
           {
             sidebarCollapsed,
+            setSidebarCollapsed,
             setAppBarLeftContent,
             setAppBarRightContent,
           } satisfies LayoutContext

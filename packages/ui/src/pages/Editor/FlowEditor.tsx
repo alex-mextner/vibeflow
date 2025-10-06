@@ -10,7 +10,7 @@ import { useFlow } from "@/store/flows";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
-import { NodeDataDrawer } from "../../components/app/NodeDataDrawer";
+import { NodeEditor } from "../../components/app/NodeEditor";
 import { StickyNote } from "../../components/app/StickyNote";
 import { SubConnectionLine } from "../../components/app/SubConnectionLine";
 import { SubNode } from "../../components/app/SubNode";
@@ -105,7 +105,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 
 export const FlowEditor: React.FC = () => {
   const { flowId } = useParams<{ flowId: string }>();
-  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   const { data: workflow } = useFlow(flowId || "");
 
@@ -115,15 +115,28 @@ export const FlowEditor: React.FC = () => {
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // Selected node for drawer
+  // Selected node for editor
   const [selectedNode, setSelectedNode] = useState<{
     id: string;
     name: string;
     type: string;
-    status?: string;
+    parameters?: Record<string, any>;
     input?: any;
     output?: any;
   } | null>(null);
+
+  // Previous sidebar state for restoration
+  const [prevSidebarState, setPrevSidebarState] = useState(false);
+
+  // Collapse sidebar when editor opens, restore when closed
+  useEffect(() => {
+    if (selectedNode) {
+      setPrevSidebarState(sidebarCollapsed);
+      setSidebarCollapsed(true);
+    } else {
+      setSidebarCollapsed(prevSidebarState);
+    }
+  }, [selectedNode]);
 
   // Hovered webhook node for play button
   const [hoveredWebhook, setHoveredWebhook] = useState<string | null>(null);
@@ -627,23 +640,17 @@ export const FlowEditor: React.FC = () => {
               const handleNodeClick = (e: React.MouseEvent) => {
                 e.stopPropagation(); // Prevent canvas panning
 
-                console.log("Node clicked:", nodeId, "status:", status);
+                console.log("Node clicked:", nodeId);
 
-                // Only show drawer if node has execution status
-                if (status && status !== "idle") {
-                  const data = getNodeData(nodeId);
-                  console.log("Opening drawer with data:", { nodeId, status, data });
-                  setSelectedNode({
-                    id: nodeId,
-                    name: node.name,
-                    type: node.type,
-                    status,
-                    input: data?.input,
-                    output: data?.output,
-                  });
-                } else {
-                  console.log("Not opening drawer - status is idle or undefined");
-                }
+                const data = getNodeData(nodeId);
+                setSelectedNode({
+                  id: nodeId,
+                  name: node.name,
+                  type: node.type,
+                  parameters: node.parameters,
+                  input: data?.input,
+                  output: data?.output,
+                });
               };
 
               const handleWebhookTrigger = async (e: React.MouseEvent) => {
@@ -716,8 +723,8 @@ export const FlowEditor: React.FC = () => {
       <AIAssistantPanel />
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
 
-      {/* Node Data Drawer */}
-      <NodeDataDrawer node={selectedNode} onClose={() => setSelectedNode(null)} />
+      {/* Node Editor */}
+      <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} />
     </>
   );
 };
