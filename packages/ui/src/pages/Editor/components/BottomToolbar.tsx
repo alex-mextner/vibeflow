@@ -10,30 +10,15 @@ interface BottomToolbarProps {
   onCursorModeChange: (mode: "pan" | "select") => void;
 }
 
-export const BottomToolbar: React.FC<BottomToolbarProps> = ({
-  sidebarCollapsed,
-  cursorMode,
-  onCursorModeChange,
-}) => {
+export const BottomToolbar: React.FC<BottomToolbarProps> = ({ sidebarCollapsed, cursorMode, onCursorModeChange }) => {
   return (
-    <div
-      className={cn(
-        "bottom-toolbar-new",
-        sidebarCollapsed && "sidebar-collapsed"
-      )}
-    >
+    <div className={cn("bottom-toolbar-new", sidebarCollapsed && "sidebar-collapsed")}>
       <div className="toolbar-content">
         <div className="toolbar-buttons-grid">
-          <ToolbarButton
-            onClick={() => onCursorModeChange("pan")}
-            active={cursorMode === "pan"}
-          >
+          <ToolbarButton onClick={() => onCursorModeChange("pan")} active={cursorMode === "pan"}>
             <HiOutlineHandRaised className="w-5 h-5" />
           </ToolbarButton>
-          <ToolbarButton
-            onClick={() => onCursorModeChange("select")}
-            active={cursorMode === "select"}
-          >
+          <ToolbarButton onClick={() => onCursorModeChange("select")} active={cursorMode === "select"}>
             <HiOutlineCursorArrowRays className="w-5 h-5" />
           </ToolbarButton>
 
@@ -58,8 +43,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         <div className="hotkeys-grid">
           <span className="hotkey">0</span>
           <span className="hotkey">1</span>
-          <span className="hotkey empty" />
-          <span className="hotkey">S</span>
+
+          <span className="hotkey ml-[30px]">S</span>
           <span className="hotkey">P</span>
           <span className="hotkey">T</span>
           <span className="hotkey">E</span>

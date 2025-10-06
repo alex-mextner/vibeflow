@@ -754,7 +754,7 @@
 
 .toolbar-buttons-grid {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: 16px;
   width: 100%;
@@ -807,10 +807,10 @@
   display: flex;
   justify-content: flex-start;
   align-items: center;
-  gap: 58px;
+  gap: 53px;
   width: 100%;
   height: 18px;
-  padding-left: 3px;
+  padding-left: 14px;
 }
 
 .hotkey {
