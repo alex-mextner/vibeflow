@@ -381,6 +381,36 @@ export const FlowEditor: React.FC = () => {
           ]),
         );
 
+        // Helper: sample cubic Bezier curve and check if any point intersects box
+        const bezierIntersectsBox = (x1: number, y1: number, x2: number, y2: number, cx1: number, cy1: number, cx2: number, cy2: number) => {
+          const lineThickness = 15; // Hit area thickness (same as SVG stroke-width)
+          const samples = 50; // More samples for better accuracy
+
+          for (let i = 0; i <= samples; i++) {
+            const t = i / samples;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const mt = 1 - t;
+            const mt2 = mt * mt;
+            const mt3 = mt2 * mt;
+
+            // Cubic Bezier formula: B(t) = (1-t)³P0 + 3(1-t)²tP1 + 3(1-t)t²P2 + t³P3
+            const x = mt3 * x1 + 3 * mt2 * t * cx1 + 3 * mt * t2 * cx2 + t3 * x2;
+            const y = mt3 * y1 + 3 * mt2 * t * cy1 + 3 * mt * t2 * cy2 + t3 * y2;
+
+            // Check if point + thickness overlaps with selection box
+            if (
+              x + lineThickness >= boxCanvas.left &&
+              x - lineThickness <= boxCanvas.right &&
+              y + lineThickness >= boxCanvas.top &&
+              y - lineThickness <= boxCanvas.bottom
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
+
         Object.entries(workflow.connections).forEach(([fromNodeName, conns]) => {
           const fromNode = nodePositions.get(fromNodeName);
           if (!fromNode) return;
@@ -399,23 +429,22 @@ export const FlowEditor: React.FC = () => {
                 fromY = fromNode.y + (outputIndex === 0 ? nodeHeight * 0.3 : nodeHeight * 0.7);
               }
 
-              // Check if connection line intersects with selection box
-              const fromX = (fromNode.x + fromWidth) * zoom + pan.x;
-              const fromYScreen = fromY * zoom + pan.y;
-              const toX = toNode.x * zoom + pan.x;
-              const toYScreen = (toNode.y + nodeHeight / 2) * zoom + pan.y;
+              // Transform to screen coordinates
+              const x1 = (fromNode.x + fromWidth) * zoom + pan.x;
+              const y1 = fromY * zoom + pan.y;
+              const x2 = toNode.x * zoom + pan.x;
+              const y2 = (toNode.y + nodeHeight / 2) * zoom + pan.y;
 
-              // Simple bounding box check for connection line
-              const lineBox = {
-                left: Math.min(fromX, toX),
-                right: Math.max(fromX, toX),
-                top: Math.min(fromYScreen, toYScreen),
-                bottom: Math.max(fromYScreen, toYScreen),
-              };
+              // Control points for cubic Bezier (horizontal handles)
+              const distance = Math.abs(x2 - x1);
+              const handleOffset = Math.min(distance * 0.5, 100 * zoom);
+              const cx1 = x1 + handleOffset;
+              const cy1 = y1;
+              const cx2 = x2 - handleOffset;
+              const cy2 = y2;
 
-              const overlaps = !(lineBox.right < boxCanvas.left || lineBox.left > boxCanvas.right || lineBox.bottom < boxCanvas.top || lineBox.top > boxCanvas.bottom);
-
-              if (overlaps) {
+              // Check if Bezier curve intersects selection box
+              if (bezierIntersectsBox(x1, y1, x2, y2, cx1, cy1, cx2, cy2)) {
                 const connectionId = `${fromNode.id}|${fromNodeName}->${toNode.id}|${conn.node}:${outputIndex}`;
                 newSelectedConnections.add(connectionId);
               }
