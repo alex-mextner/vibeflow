@@ -2,13 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
-import {
-  useFlows,
-  useUpdateFlow,
-  type Flow,
-  getActiveFlows,
-  getInactiveFlows,
-} from "@/store/flows";
+import { useFlows, useUpdateFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
 
 export function FlowsPage() {
   const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
@@ -20,18 +14,18 @@ export function FlowsPage() {
     setAppBarLeftContent(
       <div className="flex items-center gap-4">
         <h1
-          className="text-black"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "22px",
             fontWeight: 400,
             lineHeight: "28px",
             letterSpacing: "-0.26px",
+            color: "var(--text-primary)",
           }}
         >
           All Flows
         </h1>
-      </div>
+      </div>,
     );
 
     // Cleanup function
@@ -42,7 +36,7 @@ export function FlowsPage() {
   }, [setAppBarLeftContent, setAppBarRightContent]);
 
   const handleToggleActive = async (id: string, checked: boolean) => {
-    const flow = flows.find(f => f.id === id);
+    const flow = flows.find((f) => f.id === id);
     if (!flow) return;
 
     // TODO: need to update with full workflow data from server
@@ -62,20 +56,14 @@ export function FlowsPage() {
   const inactiveFlowsList = getInactiveFlows(flows);
 
   const renderFlowItem = (flow: Flow, isActive: boolean) => {
-    const displayName = [
-      flow.name,
-      !flow.name.toLocaleLowerCase().includes("flow") ? "Flow" : "",
-    ].filter(Boolean);
+    const displayName = [flow.name, !flow.name.toLocaleLowerCase().includes("flow") ? "Flow" : ""].filter(Boolean);
 
     return (
       <div key={flow.id} className="flex items-end gap-2 w-full">
-        <Toggle
-          checked={isActive}
-          onChange={(checked) => handleToggleActive(flow.id, checked)}
-        />
+        <Toggle checked={isActive} onChange={(checked) => handleToggleActive(flow.id, checked)} />
         <Link
           to={`/flows/${flow.id}`}
-          className="w-[200px] no-underline"
+          className="no-underline"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "17px",
@@ -86,13 +74,11 @@ export function FlowsPage() {
         >
           {displayName.length > 1 ? (
             <>
-              <span className="text-black">{displayName[0]}</span>
-              {displayName[1] && (
-                <span className="text-[#8C8C8C]"> {displayName[1]}</span>
-              )}
+              <span style={{ color: "var(--text-primary)" }}>{displayName[0]}</span>
+              {displayName[1] && <span className="text-[#8C8C8C]"> {displayName[1]}</span>}
             </>
           ) : (
-            <span className="text-black">{displayName[0]}</span>
+            <span style={{ color: "var(--text-primary)" }}>{displayName[0]}</span>
           )}
         </Link>
       </div>
@@ -114,14 +100,14 @@ export function FlowsPage() {
         {/* Active Flows Section */}
         <div className="w-full">
           <h2
-            className="text-black mb-6"
+            className="mb-6"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "20px",
               fontWeight: 400,
               lineHeight: "25px",
               letterSpacing: "-0.45px",
+              color: "var(--text-primary)",
             }}
           >
             Active 􀆊
@@ -134,14 +120,14 @@ export function FlowsPage() {
         {/* Inactive Flows Section */}
         <div className="w-full">
           <h2
-            className="text-black mb-6"
+            className="mb-6"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "20px",
               fontWeight: 400,
               lineHeight: "25px",
               letterSpacing: "-0.45px",
+              color: "var(--text-primary)",
             }}
           >
             Inactive 􀆊
@@ -154,14 +140,13 @@ export function FlowsPage() {
         {/* Archived Section */}
         <div className="w-full">
           <h2
-            className="text-black"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "20px",
               fontWeight: 400,
               lineHeight: "25px",
               letterSpacing: "-0.45px",
+              color: "var(--text-primary)",
             }}
           >
             Archived 􀆊
@@ -171,14 +156,13 @@ export function FlowsPage() {
         {/* Deleted Section */}
         <div className="w-full">
           <h2
-            className="text-black"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "20px",
               fontWeight: 400,
               lineHeight: "25px",
               letterSpacing: "-0.45px",
+              color: "var(--text-primary)",
             }}
           >
             Deleted 􀆊
@@ -193,10 +177,10 @@ export function FlowsPage() {
           position: "fixed",
           right: "0px",
           bottom: "0px",
-          width: "429px",
+          width: "fit-content",
           height: "90px",
           padding: "4px 16px 36px 16px",
-          background: "rgba(255, 255, 255, 0.50)",
+          background: "var(--bg-secondary)",
         }}
       >
         <div
@@ -218,8 +202,7 @@ export function FlowsPage() {
               <span
                 className="text-[#999]"
                 style={{
-                  fontFamily:
-                    "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "17px",
                   fontWeight: 400,
                   lineHeight: "22px",
@@ -231,8 +214,7 @@ export function FlowsPage() {
               <span
                 className="text-[#999]"
                 style={{
-                  fontFamily:
-                    "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "17px",
                   fontWeight: 400,
                   lineHeight: "22px",
@@ -245,8 +227,7 @@ export function FlowsPage() {
             <span
               className="text-[#999]"
               style={{
-                fontFamily:
-                  "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                 fontSize: "17px",
                 fontWeight: 400,
                 lineHeight: "22px",
@@ -270,8 +251,7 @@ export function FlowsPage() {
           <span
             className="text-white"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "17px",
               fontWeight: 400,
               lineHeight: "22px",
