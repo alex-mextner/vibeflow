@@ -137,9 +137,15 @@ export const AgentIterationPanel: React.FC<AgentIterationPanelProps> = ({
           <CardTitle className="text-sm font-medium">Agent Iterations</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <div className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
-            Connecting to execution stream...
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+              {connected ? 'Waiting for agent execution...' : 'Connecting to execution stream...'}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              <div>Execution ID: <code className="text-xs bg-muted px-1 py-0.5 rounded">{executionId}</code></div>
+              <div className="mt-1">Connection: {connected ? '✓ Connected' : '⏳ Connecting'}</div>
+            </div>
           </div>
         </CardContent>
       </Card>

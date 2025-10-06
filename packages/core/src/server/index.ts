@@ -279,6 +279,8 @@ export class VibeflowServer {
     const server = Bun.serve({
       port,
       hostname,
+      // Increase idle timeout for SSE connections (default 10s, max 255s)
+      idleTimeout: 255, // ~4 minutes for long-running agent streams
 
       fetch: async (req, server) => {
         const url = new URL(req.url);

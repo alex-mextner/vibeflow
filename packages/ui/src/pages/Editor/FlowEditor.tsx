@@ -28,6 +28,7 @@ import { NodeEditor } from "../../components/app/NodeEditor";
 import { StickyNote } from "../../components/app/StickyNote";
 import { SubConnectionLine } from "../../components/app/SubConnectionLine";
 import { SubNode } from "../../components/app/SubNode";
+import { AgentIterationPanel } from "../../components/AgentIterationPanel";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
@@ -128,6 +129,10 @@ export const FlowEditor: React.FC = () => {
 
   // WebSocket for execution status updates
   const { getNodeStatus, getNodeData } = useExecutionWebSocket();
+
+  // Track current execution ID for agent iterations
+  const [currentExecutionId, setCurrentExecutionId] = useState<string | null>(null);
+  const [showAgentPanel, setShowAgentPanel] = useState(false);
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1571,6 +1576,44 @@ export const FlowEditor: React.FC = () => {
 
       <AIAssistantPanel />
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} cursorMode={cursorMode} onCursorModeChange={setCursorMode} />
+
+      {/* Agent Iteration Panel Toggle Button - temporary for testing */}
+      {!showAgentPanel && (
+        <button
+          onClick={() => {
+            // For testing: use a mock execution ID
+            setCurrentExecutionId('exec_test_' + Date.now());
+            setShowAgentPanel(true);
+          }}
+          className="fixed bottom-20 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium"
+          title="Open Agent Iterations (Test)"
+        >
+          🤖 Agent Iterations
+        </button>
+      )}
+
+      {/* Agent Iteration Panel */}
+      {showAgentPanel && currentExecutionId && (
+        <div
+          className="fixed bottom-4 right-4 z-50"
+          style={{
+            width: '420px',
+            height: '600px',
+            maxHeight: 'calc(100vh - 120px)',
+          }}
+        >
+          <div className="relative h-full shadow-2xl rounded-lg overflow-hidden">
+            <button
+              onClick={() => setShowAgentPanel(false)}
+              className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-background/80 hover:bg-background flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Close Agent Panel"
+            >
+              ×
+            </button>
+            <AgentIterationPanel executionId={currentExecutionId} />
+          </div>
+        </div>
+      )}
 
       {/* Node Editor */}
       <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} />

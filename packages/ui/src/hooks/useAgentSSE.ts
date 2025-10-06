@@ -22,6 +22,14 @@ export function useAgentSSE({
   enabled = true,
 }: UseAgentSSEOptions) {
   const eventSourceRef = useRef<EventSource | null>(null);
+  const onChunkRef = useRef(onChunk);
+  const onErrorRef = useRef(onError);
+
+  // Keep refs up to date without triggering useEffect
+  useEffect(() => {
+    onChunkRef.current = onChunk;
+    onErrorRef.current = onError;
+  }, [onChunk, onError]);
 
   useEffect(() => {
     if (!executionId || !enabled) {
@@ -41,7 +49,7 @@ export function useAgentSSE({
       try {
         const chunk = JSON.parse(event.data) as StructuredChunk;
         console.log('[SSE] Received chunk:', chunk);
-        onChunk(chunk);
+        onChunkRef.current(chunk);
       } catch (error) {
         console.error('[SSE] Failed to parse chunk:', error, event.data);
       }
@@ -55,7 +63,7 @@ export function useAgentSSE({
     // Handle errors
     eventSource.addEventListener('error', (error) => {
       console.error('[SSE] Connection error:', error);
-      onError?.(error);
+      onErrorRef.current?.(error);
 
       // EventSource will auto-reconnect, but if connection is closed, cleanup
       if (eventSource.readyState === EventSource.CLOSED) {
@@ -70,7 +78,7 @@ export function useAgentSSE({
       eventSource.close();
       eventSourceRef.current = null;
     };
-  }, [executionId, enabled, onChunk, onError]);
+  }, [executionId, enabled]);
 
   return {
     connected: eventSourceRef.current?.readyState === EventSource.OPEN,
