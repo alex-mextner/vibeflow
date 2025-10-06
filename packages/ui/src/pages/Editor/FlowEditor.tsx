@@ -697,15 +697,17 @@ export const FlowEditor: React.FC = () => {
           );
 
           if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Connection creation failed:', errorText);
-            throw new Error(`Failed to create connection: ${errorText}`);
+            const errorData = await response.json();
+            const errorMessage = errorData.error || 'Unknown error';
+            console.error('Connection creation failed:', errorMessage);
+            throw new Error(errorMessage);
           }
 
           toast.success('Connection created');
         } catch (error) {
           console.error('Failed to create connection:', error);
-          toast.error('Failed to create connection');
+          const errorMessage = error instanceof Error ? error.message : 'Failed to create connection';
+          toast.error(errorMessage);
         }
       }
 

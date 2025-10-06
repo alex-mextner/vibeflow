@@ -420,8 +420,7 @@ export class ConfigManager {
 		);
 
 		if (connectionExists) {
-			console.log(`⚠️  Connection already exists: ${fromNodeName} -> ${toNodeName}, skipping`);
-			return; // Don't throw error, just skip silently
+			throw new Error(`Connection already exists: ${fromNodeName} -> ${toNodeName} (output ${outputIndex} -> input ${inputIndex})`);
 		}
 
 		mainConns[outputIndex].push({

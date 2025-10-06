@@ -161,9 +161,13 @@ const server = Bun.serve({
       const [, workflowId, fromNode, toNode] = edgeMatch;
 
       if (method === "POST") {
-        const { outputIndex, inputIndex } = await req.json();
-        await manager.addEdge(workflowId, fromNode, toNode, outputIndex, inputIndex);
-        return jsonResponse({ success: true });
+        try {
+          const { outputIndex, inputIndex } = await req.json();
+          await manager.addEdge(workflowId, fromNode, toNode, outputIndex, inputIndex);
+          return jsonResponse({ success: true });
+        } catch (error) {
+          return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
+        }
       }
 
       if (method === "DELETE") {
