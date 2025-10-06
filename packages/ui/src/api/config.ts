@@ -1,4 +1,4 @@
-const CONFIG_SERVER_URL = import.meta.env.VITE_CONFIG_SERVER_URL || 'http://localhost:7575';
+const CONFIG_SERVER_URL = import.meta.env.VITE_CONFIG_API || 'http://localhost:7575';
 
 export interface N8nWorkflow {
   id: string;

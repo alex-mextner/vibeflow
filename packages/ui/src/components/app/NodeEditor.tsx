@@ -1,6 +1,7 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
 
 interface NodeEditorProps {
@@ -16,7 +17,7 @@ interface NodeEditorProps {
 	onClose: () => void;
 }
 
-const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:3000";
+const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 
 export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose }) => {
 	const [code, setCode] = useState("");
@@ -113,37 +114,6 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const handleEditorDidMount: OnMount = (editor, monaco) => {
 		editorRef.current = editor;
 		monacoRef.current = monaco;
-
-		// Create models for input/output panels
-		const inputModel = monaco.editor.createModel(
-			node?.input ? JSON.stringify(node.input, null, 2) : "// No input data",
-			"json",
-		);
-
-		const outputModel = monaco.editor.createModel(
-			node?.output ? JSON.stringify(node.output, null, 2) : "// No output data",
-			"json",
-		);
-
-		// Add input/output panel toggle actions
-		editor.addAction({
-			id: "toggle-input-panel",
-			label: "Toggle Input Panel",
-			keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI],
-			run: () => {
-				// Monaco's panel API - показываем input в отдельной панели
-				console.log("Show input panel", inputModel.getValue());
-			},
-		});
-
-		editor.addAction({
-			id: "toggle-output-panel",
-			label: "Toggle Output Panel",
-			keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO],
-			run: () => {
-				console.log("Show output panel", outputModel.getValue());
-			},
-		});
 	};
 
 	if (!node) return null;
@@ -172,30 +142,89 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 					</div>
 				</div>
 
-				{/* Monaco Editor with panels */}
+				{/* Monaco Editor with resizable sidebars */}
 				<div className="flex-1 overflow-hidden">
 					{loading ? (
 						<div className="flex items-center justify-center h-full text-gray-500">Loading...</div>
 					) : editableField ? (
-						<Editor
-							height="100%"
-							defaultLanguage="javascript"
-							value={code}
-							onChange={(value) => setCode(value || "")}
-							theme={isDark ? "vs-dark" : "vs"}
-							onMount={handleEditorDidMount}
-							options={{
-								minimap: { enabled: true },
-								fontSize: 14,
-								lineNumbers: "on",
-								roundedSelection: true,
-								scrollBeyondLastLine: false,
-								automaticLayout: true,
-								tabSize: 2,
-								quickSuggestions: true,
-								suggestOnTriggerCharacters: true,
-							}}
-						/>
+						<PanelGroup direction="horizontal">
+							{/* Left Sidebar - Input */}
+							<Panel defaultSize={20} minSize={15} maxSize={40}>
+								<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
+									<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
+										<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">INPUT</h3>
+									</div>
+									<div className="flex-1 overflow-auto">
+										<Editor
+											height="100%"
+											defaultLanguage="json"
+											value={node.input ? JSON.stringify(node.input, null, 2) : "// No input data"}
+											theme={isDark ? "vs-dark" : "vs"}
+											options={{
+												readOnly: true,
+												minimap: { enabled: false },
+												fontSize: 12,
+												lineNumbers: "off",
+												scrollBeyondLastLine: false,
+												automaticLayout: true,
+											}}
+										/>
+									</div>
+								</div>
+							</Panel>
+
+							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+
+							{/* Center - Code Editor */}
+							<Panel defaultSize={60} minSize={30}>
+								<Editor
+									height="100%"
+									defaultLanguage="javascript"
+									value={code}
+									onChange={(value) => setCode(value || "")}
+									theme={isDark ? "vs-dark" : "vs"}
+									onMount={handleEditorDidMount}
+									options={{
+										minimap: { enabled: true },
+										fontSize: 14,
+										lineNumbers: "on",
+										roundedSelection: true,
+										scrollBeyondLastLine: false,
+										automaticLayout: true,
+										tabSize: 2,
+										quickSuggestions: true,
+										suggestOnTriggerCharacters: true,
+									}}
+								/>
+							</Panel>
+
+							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+
+							{/* Right Sidebar - Output */}
+							<Panel defaultSize={20} minSize={15} maxSize={40}>
+								<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
+									<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
+										<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">OUTPUT</h3>
+									</div>
+									<div className="flex-1 overflow-auto">
+										<Editor
+											height="100%"
+											defaultLanguage="json"
+											value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
+											theme={isDark ? "vs-dark" : "vs"}
+											options={{
+												readOnly: true,
+												minimap: { enabled: false },
+												fontSize: 12,
+												lineNumbers: "off",
+												scrollBeyondLastLine: false,
+												automaticLayout: true,
+											}}
+										/>
+									</div>
+								</div>
+							</Panel>
+						</PanelGroup>
 					) : (
 						<div className="flex-1 overflow-auto p-6">
 							<div className="prose dark:prose-invert max-w-none">
