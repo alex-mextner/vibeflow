@@ -164,6 +164,9 @@ interface ConnectionLineProps {
   stroke?: string; // Цвет линии
   strokeWidth?: number; // Толщина линии
   dashed?: boolean; // Пунктирная линия
+  isSelected?: boolean; // Выделена ли связь
+  isHovered?: boolean; // Наведён ли курсор
+  connectionId?: string; // ID связи для выделения
 }
 
 export const ConnectionLine: React.FC<ConnectionLineProps> = ({
@@ -174,6 +177,9 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   stroke = "#828282",
   strokeWidth = 2,
   dashed = false,
+  isSelected = false,
+  isHovered = false,
+  connectionId,
 }) => {
   // Защита от NaN и Infinity - если координаты невалидные, ставим 0
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -352,6 +358,10 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
       `L${x3} ${y2}`; // Горизонталь до конца
   }
 
+  // Применяем толщину и цвет при выделении или ховере
+  const actualStrokeWidth = isSelected ? 6 : isHovered ? strokeWidth + 2 : strokeWidth;
+  const actualStroke = isSelected ? "#60a5fa" : isHovered ? "#60a5fa" : stroke;
+
   // === Рендер ===
   // Абсолютное позиционирование SVG по рассчитанному bounding box
   return (
@@ -362,8 +372,11 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         top: `${top}px`,
         width: `${width}px`,
         height: `${height}px`,
+        cursor: "pointer",
+        pointerEvents: "none",
       }}
       data-connection-container="true"
+      data-connection-id={connectionId}
     >
       <svg
         width={width}
@@ -374,27 +387,29 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
         role="img"
         aria-label="Connection line"
         data-connection-line="true"
+        style={{ pointerEvents: "auto" }}
       >
         {/* Невидимая толстая линия для определения попадания курсора */}
         <path
           d={localPath}
           stroke="transparent"
-          strokeWidth={Math.max(strokeWidth + 10, 15)}
+          strokeWidth={Math.max(actualStrokeWidth + 10, 15)}
           fill="none"
           data-hit-area="true"
+          style={{ pointerEvents: "stroke", cursor: "pointer" }}
         />
         {/* Видимая линия */}
         <path
           d={localPath}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
+          stroke={actualStroke}
+          strokeWidth={actualStrokeWidth}
           strokeDasharray={dashed ? "4 4" : undefined}
           fill="none"
           data-visible-line="true"
           data-default-stroke={stroke}
           data-default-width={strokeWidth}
           style={{
-            transition: "stroke 0.2s ease, stroke-width 0.2s ease",
+            transition: "stroke 0.08s ease-out, stroke-width 0.08s ease-out",
             pointerEvents: "none",
           }}
         />

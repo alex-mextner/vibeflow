@@ -15,6 +15,9 @@ interface AIConnectionLineProps {
   entryTop?: boolean; // Вход сверху (иначе снизу)
   stroke?: string; // Цвет линии
   strokeWidth?: number; // Толщина линии
+  isSelected?: boolean; // Выделена ли связь
+  isHovered?: boolean; // Наведён ли курсор
+  connectionId?: string; // ID связи для выделения
 }
 
 export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
@@ -26,6 +29,9 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   entryTop = true,
   stroke = "#999",
   strokeWidth = 1.5,
+  isSelected = false,
+  isHovered = false,
+  connectionId,
 }) => {
   // Защита от невалидных координат
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -72,6 +78,10 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   // Контрольные точки создают прямые участки в начале и конце
   const path = `M ${localX1} ${localY1} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${localX2} ${localY2}`;
 
+  // Применяем толщину и цвет при выделении или ховере
+  const actualStrokeWidth = isSelected ? 6 : isHovered ? strokeWidth + 2 : strokeWidth;
+  const actualStroke = isSelected ? "#60a5fa" : isHovered ? "#60a5fa" : stroke;
+
   return (
     <div
       style={{
@@ -80,9 +90,11 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
         top: `${top}px`,
         width: `${width}px`,
         height: `${height}px`,
+        cursor: "pointer",
         pointerEvents: "none",
       }}
       data-ai-connection="true"
+      data-connection-id={connectionId}
     >
       <svg
         width={width}
@@ -92,15 +104,29 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         role="img"
         aria-label="AI connection line"
+        data-ai-connection-line="true"
       >
-        {/* Пунктирная линия */}
+        {/* Невидимая толстая линия для определения попадания курсора */}
         <path
           d={path}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
+          stroke="transparent"
+          strokeWidth={Math.max(actualStrokeWidth + 10, 15)}
+          fill="none"
+          strokeLinecap="round"
+          style={{ pointerEvents: "stroke", cursor: "pointer" }}
+        />
+        {/* Видимая пунктирная линия */}
+        <path
+          d={path}
+          stroke={actualStroke}
+          strokeWidth={actualStrokeWidth}
           strokeDasharray="4 4"
           fill="none"
           strokeLinecap="round"
+          style={{
+            transition: "stroke 0.08s ease-out, stroke-width 0.08s ease-out",
+            pointerEvents: "none",
+          }}
         />
       </svg>
     </div>

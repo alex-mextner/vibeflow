@@ -132,6 +132,12 @@ export const FlowEditor: React.FC = () => {
   // Selected nodes (for visual selection/multi-select)
   const [selectedNodes, setSelectedNodes] = useState<Set<string>>(new Set());
 
+  // Selected connections (edges) - stored as "fromNode->toNode" strings
+  const [selectedConnections, setSelectedConnections] = useState<Set<string>>(new Set());
+
+  // Hovered connection for hover effect
+  const [hoveredConnection, setHoveredConnection] = useState<string | null>(null);
+
   // Node editor (opened on double-click)
   const [selectedNode, setSelectedNode] = useState<{
     id: string;
@@ -170,9 +176,6 @@ export const FlowEditor: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hasInitializedPan, setHasInitializedPan] = useState(false);
-
-  // Connection line hover - managed at editor level
-  const hoveredLineRef = useRef<SVGPathElement | null>(null);
 
   // Refs to hold current values for wheel handler
   const panRef = useRef(pan);
@@ -228,6 +231,15 @@ export const FlowEditor: React.FC = () => {
 
   // Mouse handlers for panning
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Don't start dragging if clicked on a connection or node
+    const target = e.target as HTMLElement;
+    const isConnection = target.closest('[data-connection-container], [data-ai-connection]');
+    const isNode = target.closest('.basic-node, .ai-agent-node, .sub-node');
+
+    if (isConnection || isNode) {
+      return; // Let the connection/node handle the click
+    }
+
     // Allow panning with space+drag or middle mouse button or just left click on background
     const isSpacePressed = (e as any).nativeEvent?.spaceKey;
     const isMiddleButton = e.button === 1;
@@ -239,8 +251,9 @@ export const FlowEditor: React.FC = () => {
       setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
 
       // Clear selection on canvas click (unless Cmd/Ctrl is pressed)
-      if (isLeftClick && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget) {
+      if (isLeftClick && !e.metaKey && !e.ctrlKey) {
         setSelectedNodes(new Set());
+        setSelectedConnections(new Set());
       }
     }
   };
@@ -305,33 +318,25 @@ export const FlowEditor: React.FC = () => {
     return () => canvas.removeEventListener("wheel", handleWheel);
   }, []);
 
-  // Connection line hover detection - single handler for all lines
+  // Connection line hover and click detection with proper coordinate transformation
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const handleLineHover = (e: MouseEvent) => {
-      // Получаем все SVG с линиями
-      const svgElements = canvas.querySelectorAll('[data-connection-line="true"]');
-
-      let foundHoveredLine = false;
+    // Helper to find connection under cursor
+    const findConnectionUnderCursor = (e: MouseEvent): string | null => {
+      const svgElements = canvas.querySelectorAll('[data-connection-line="true"], [data-ai-connection-line="true"]');
 
       for (const svg of Array.from(svgElements)) {
         const svgElement = svg as SVGSVGElement;
-
-        // Находим невидимую толстую линию для проверки попадания
         const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
-        const visiblePath = svg.querySelector('[data-visible-line="true"]') as SVGPathElement;
+        const container = svg.closest('[data-connection-container], [data-ai-connection]') as HTMLElement;
 
-        if (hitPath && visiblePath && svgElement.createSVGPoint) {
+        if (hitPath && svgElement.createSVGPoint && container) {
           const point = svgElement.createSVGPoint();
           point.x = e.clientX;
           point.y = e.clientY;
 
-          // CTM (Current Transformation Matrix) - матрица всех трансформаций от SVG до экрана
-          // getScreenCTM() возвращает матрицу которая учитывает: zoom, pan, scroll и все CSS transforms
-          // inverse() разворачивает матрицу - преобразует координаты экрана обратно в SVG space
-          // Это единственный корректный способ получить "где курсор в SVG координатах"
           const ctm = svgElement.getScreenCTM();
           if (ctm) {
             const transformedPoint = point.matrixTransform(ctm.inverse());
@@ -340,51 +345,49 @@ export const FlowEditor: React.FC = () => {
           }
 
           if (hitPath.isPointInStroke?.(point)) {
-            // Курсор на этой линии
-            if (hoveredLineRef.current !== visiblePath) {
-              // Сбрасываем предыдущую линию
-              if (hoveredLineRef.current) {
-                hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || "#828282";
-                hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || "2";
-                // Сбрасываем z-index предыдущего контейнера
-                const prevContainer = hoveredLineRef.current.closest("[data-connection-container]") as HTMLElement;
-                if (prevContainer) {
-                  prevContainer.style.zIndex = "";
-                }
-              }
-
-              // Подсвечиваем новую
-              visiblePath.style.stroke = "#60a5fa";
-              visiblePath.style.strokeWidth = String(Number(visiblePath.dataset.defaultWidth || 2) + 2);
-              // Поднимаем контейнер наверх
-              const container = visiblePath.closest("[data-connection-container]") as HTMLElement;
-              if (container) {
-                container.style.zIndex = "1000";
-              }
-              hoveredLineRef.current = visiblePath;
-            }
-            foundHoveredLine = true;
-            break;
+            return container.getAttribute('data-connection-id');
           }
         }
       }
+      return null;
+    };
 
-      // Если не нашли ни одной линии под курсором - сбрасываем hover
-      if (!foundHoveredLine && hoveredLineRef.current) {
-        hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || "#828282";
-        hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || "2";
-        // Сбрасываем z-index контейнера
-        const container = hoveredLineRef.current.closest("[data-connection-container]") as HTMLElement;
-        if (container) {
-          container.style.zIndex = "";
+    const handleLineClick = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+
+      const connectionId = findConnectionUnderCursor(e);
+      if (connectionId) {
+        e.stopPropagation();
+
+        if (e.metaKey || e.ctrlKey) {
+          setSelectedConnections((prev) => {
+            const next = new Set(prev);
+            if (next.has(connectionId)) {
+              next.delete(connectionId);
+            } else {
+              next.add(connectionId);
+            }
+            return next;
+          });
+        } else {
+          setSelectedConnections(new Set([connectionId]));
+          setSelectedNodes(new Set());
         }
-        hoveredLineRef.current = null;
       }
     };
 
+    const handleLineHover = (e: MouseEvent) => {
+      const connectionId = findConnectionUnderCursor(e);
+      setHoveredConnection(connectionId);
+    };
+
+    canvas.addEventListener("click", handleLineClick);
     canvas.addEventListener("mousemove", handleLineHover);
-    return () => canvas.removeEventListener("mousemove", handleLineHover);
-  }, []); // Используем refs, поэтому зависимости не нужны
+    return () => {
+      canvas.removeEventListener("click", handleLineClick);
+      canvas.removeEventListener("mousemove", handleLineHover);
+    };
+  }, []);
 
   // Touch handlers
   const getTouchDistance = (touch1: React.Touch, touch2: React.Touch) => {
@@ -476,32 +479,72 @@ export const FlowEditor: React.FC = () => {
   const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 
   const handleDeleteNodes = async () => {
-    if (selectedNodes.size === 0) return;
+    if (selectedNodes.size === 0 && selectedConnections.size === 0) return;
 
     try {
-      // Delete each node via API
-      const deletePromises = Array.from(selectedNodes).map(async (nodeId) => {
-        const response = await fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
-          method: "DELETE",
-        });
+      const deletePromises: Promise<any>[] = [];
 
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
-          throw new Error(errorData.error || `HTTP ${response.status}`);
-        }
+      // Delete nodes
+      if (selectedNodes.size > 0) {
+        deletePromises.push(
+          ...Array.from(selectedNodes).map(async (nodeId) => {
+            const response = await fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
+              method: "DELETE",
+            });
 
-        return response.json();
-      });
+            if (!response.ok) {
+              const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+              throw new Error(errorData.error || `HTTP ${response.status}`);
+            }
+
+            return response.json();
+          })
+        );
+      }
+
+      // Delete connections
+      if (selectedConnections.size > 0) {
+        deletePromises.push(
+          ...Array.from(selectedConnections).map(async (connectionId) => {
+            // Parse connectionId format:
+            // - Main connections: "fromNode->toNode:outputIndex"
+            // - AI connections: "fromNode->toNode:ai_languageModel"
+            const parts = connectionId.split(":");
+            const nodes = parts[0];
+            const typeOrIndex = parts[1];
+            const [fromNode, toNode] = nodes.split("->");
+
+            // Check if it's AI connection (starts with "ai_")
+            if (typeOrIndex && typeOrIndex.startsWith("ai_")) {
+              console.warn(`Deleting AI connections not yet supported: ${connectionId}`);
+              return Promise.resolve({ success: false, message: "AI connections deletion not implemented" });
+            }
+
+            // Main connection - delete via API
+            const response = await fetch(`${CONFIG_API}/configs/${flowId}/edges/${fromNode}/${toNode}`, {
+              method: "DELETE",
+            });
+
+            if (!response.ok) {
+              const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+              throw new Error(errorData.error || `HTTP ${response.status}`);
+            }
+
+            return response.json();
+          })
+        );
+      }
 
       await Promise.all(deletePromises);
 
       // Clear selection and close dialog
       // Workflow will auto-update via WebSocket
       setSelectedNodes(new Set());
+      setSelectedConnections(new Set());
       setShowDeleteDialog(false);
     } catch (error) {
-      console.error("Failed to delete nodes:", error);
-      alert(`Ошибка при удалении нод: ${error instanceof Error ? error.message : String(error)}`);
+      console.error("Failed to delete items:", error);
+      alert(`Ошибка при удалении: ${error instanceof Error ? error.message : String(error)}`);
       setShowDeleteDialog(false);
     }
   };
@@ -516,7 +559,7 @@ export const FlowEditor: React.FC = () => {
     "backspace,delete,mod+d",
     (e) => {
       e.preventDefault();
-      if (selectedNodes.size > 0) {
+      if (selectedNodes.size > 0 || selectedConnections.size > 0) {
         setShowDeleteDialog(true);
       }
     },
@@ -562,6 +605,11 @@ export const FlowEditor: React.FC = () => {
             fromY = fromNode.y + (outputIndex === 0 ? nodeHeight * 0.3 : nodeHeight * 0.7);
           }
 
+          // Include output/connection index for unique ID
+          const connectionId = `${fromNodeName}->${conn.node}:${outputIndex}`;
+          const isSelected = selectedConnections.has(connectionId);
+          const isHovered = hoveredConnection === connectionId;
+
           lines.push(
             <ConnectionLine
               key={`${fromNodeName}-${conn.node}-${outputIndex}-${connIndex}`}
@@ -569,6 +617,9 @@ export const FlowEditor: React.FC = () => {
               y1={fromY}
               x2={toNode.x}
               y2={toNode.y + nodeHeight / 2}
+              isSelected={isSelected}
+              isHovered={isHovered}
+              connectionId={connectionId}
             />,
           );
         });
@@ -611,6 +662,10 @@ export const FlowEditor: React.FC = () => {
               entryFromTop = false; // Вход снизу саб-ноды
             }
 
+            const connectionId = `${fromNodeName}->${conn.node}:${connType}`;
+            const isSelected = selectedConnections.has(connectionId);
+            const isHovered = hoveredConnection === connectionId;
+
             lines.push(
               <SubConnectionLine
                 key={`${fromNodeName}-${conn.node}-${connType}-${outputIndex}-${connIndex}`}
@@ -620,6 +675,9 @@ export const FlowEditor: React.FC = () => {
                 y2={entryY}
                 exitTop={exitFromTop}
                 entryTop={entryFromTop}
+                isSelected={isSelected}
+                isHovered={isHovered}
+                connectionId={connectionId}
               />,
             );
           });
@@ -837,12 +895,43 @@ export const FlowEditor: React.FC = () => {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Удалить выбранные ноды?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {selectedNodes.size > 0 && selectedConnections.size > 0
+                ? "Удалить выбранные элементы?"
+                : selectedNodes.size > 0
+                ? "Удалить выбранные ноды?"
+                : "Удалить выбранные связи?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Вы собираетесь удалить {selectedNodes.size} {
-                selectedNodes.size === 1 ? "ноду" :
-                selectedNodes.size < 5 ? "ноды" : "нод"
-              }. Это действие нельзя отменить.
+              {selectedNodes.size > 0 && selectedConnections.size > 0 ? (
+                <>
+                  Вы собираетесь удалить {selectedNodes.size}{" "}
+                  {selectedNodes.size === 1 ? "ноду" : selectedNodes.size < 5 ? "ноды" : "нод"} и{" "}
+                  {selectedConnections.size}{" "}
+                  {selectedConnections.size === 1
+                    ? "связь"
+                    : selectedConnections.size < 5
+                    ? "связи"
+                    : "связей"}
+                  . Это действие нельзя отменить.
+                </>
+              ) : selectedNodes.size > 0 ? (
+                <>
+                  Вы собираетесь удалить {selectedNodes.size}{" "}
+                  {selectedNodes.size === 1 ? "ноду" : selectedNodes.size < 5 ? "ноды" : "нод"}. Это
+                  действие нельзя отменить.
+                </>
+              ) : (
+                <>
+                  Вы собираетесь удалить {selectedConnections.size}{" "}
+                  {selectedConnections.size === 1
+                    ? "связь"
+                    : selectedConnections.size < 5
+                    ? "связи"
+                    : "связей"}
+                  . Это действие нельзя отменить.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
