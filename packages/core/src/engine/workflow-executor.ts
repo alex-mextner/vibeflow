@@ -408,6 +408,11 @@ export class WorkflowExecutor {
       webhookWaitingBaseUrl: '',
     };
 
+    // Setup chunk handler for SSE streaming
+    if (this.chunkHandlerFn) {
+      additionalData.chunkHandler = this.chunkHandlerFn;
+    }
+
     // Execute webhook method
     const nodeInstance = new NodeClass();
     const webhookResult = await this.nodeExecutor.executeWebhook(

@@ -150,10 +150,15 @@ export class VibeflowServer {
    */
   private sendChunkToSSE(chunk: StructuredChunk): void {
     const executionId = chunk.metadata.executionId;
-    if (!executionId) return;
+
+    if (!executionId) {
+      return;
+    }
 
     const clients = this.sseClients.get(executionId);
-    if (!clients || clients.size === 0) return;
+    if (!clients || clients.size === 0) {
+      return;
+    }
 
     const data = `event: chunk\ndata: ${JSON.stringify(chunk)}\n\n`;
     const encoder = new TextEncoder();
@@ -163,8 +168,7 @@ export class VibeflowServer {
       try {
         controller.enqueue(encoded);
       } catch (error) {
-        console.error('SSE send error:', error);
-        // Remove dead client
+        // Client disconnected, remove from list
         clients.delete(controller);
       }
     }
@@ -178,7 +182,6 @@ export class VibeflowServer {
       this.sseClients.set(executionId, new Set());
     }
     this.sseClients.get(executionId)!.add(controller);
-    console.log(`SSE client connected for execution ${executionId} (total: ${this.sseClients.get(executionId)!.size})`);
   }
 
   /**
@@ -191,7 +194,6 @@ export class VibeflowServer {
       if (clients.size === 0) {
         this.sseClients.delete(executionId);
       }
-      console.log(`SSE client disconnected for execution ${executionId} (remaining: ${clients.size})`);
     }
   }
 
@@ -321,9 +323,8 @@ export class VibeflowServer {
               const encoder = new TextEncoder();
               controller.enqueue(encoder.encode(`: SSE stream started for ${executionId}\n\n`));
             },
-            cancel: (reason) => {
-              // Client disconnected
-              console.log(`SSE stream canceled for ${executionId}:`, reason);
+            cancel: () => {
+              // Client disconnected - cleanup happens in sendChunkToSSE
             },
           });
 
@@ -517,75 +518,6 @@ export class VibeflowServer {
               headers: { "Content-Type": "application/json" },
             }
           );
-        }
-
-        // Test route: POST /test/agent-chunks/:executionId - send mock agent chunks for testing
-        if (req.method === "POST" && path.startsWith("/test/agent-chunks/")) {
-          const executionId = path.slice("/test/agent-chunks/".length);
-
-          if (!executionId) {
-            return jsonResponse({ error: "Missing execution ID" }, 400);
-          }
-
-          // Send mock chunks in background
-          (async () => {
-            const nodeId = "agent-test";
-            const nodeName = "Test Agent";
-            const itemIndex = 0;
-            const runIndex = 0;
-
-            // Helper to send chunk
-            const sendChunk = (type: any, content?: string | object) => {
-              const chunk = {
-                type,
-                content: typeof content === 'string' ? content : JSON.stringify(content),
-                metadata: {
-                  nodeId,
-                  nodeName,
-                  itemIndex,
-                  runIndex,
-                  timestamp: Date.now(),
-                  executionId,
-                },
-              };
-              this.sendChunkToSSE(chunk);
-            };
-
-            // Simulate agent execution
-            await new Promise(resolve => setTimeout(resolve, 500));
-            sendChunk('begin');
-
-            await new Promise(resolve => setTimeout(resolve, 300));
-            sendChunk('item', 'Analyzing the problem...');
-
-            await new Promise(resolve => setTimeout(resolve, 500));
-            sendChunk('item', 'I need to search for information.');
-
-            await new Promise(resolve => setTimeout(resolve, 400));
-            sendChunk('item', {
-              type: 'tool_call',
-              tool: 'webSearch',
-              input: { query: 'latest AI developments' },
-            });
-
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            sendChunk('item', {
-              type: 'tool_result',
-              tool: 'webSearch',
-              result: 'Found 10 articles about AI advancements in 2025...',
-            });
-
-            await new Promise(resolve => setTimeout(resolve, 300));
-            sendChunk('item', 'Based on the search results, I can now formulate an answer.');
-
-            await new Promise(resolve => setTimeout(resolve, 500));
-            sendChunk('item', 'The latest AI developments include breakthrough language models...');
-
-            await new Promise(resolve => setTimeout(resolve, 200));
-            sendChunk('end');
-          })();
-
-          return jsonResponse({ status: 'ok', message: 'Mock chunks will be sent to SSE stream' });
         }
 
         return new Response("Not Found", { status: 404 });

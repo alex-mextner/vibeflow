@@ -137,6 +137,7 @@ export function useExecutionWebSocket(
       ws.current.onmessage = (event) => {
         try {
           const message: ExecutionStatusMessage = JSON.parse(event.data);
+          console.log('[WebSocket] Message received:', message.type, message);
           setLastMessage(message);
 
           setNodeStatuses((prev) => {

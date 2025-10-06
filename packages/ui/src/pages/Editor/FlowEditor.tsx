@@ -128,11 +128,38 @@ export const FlowEditor: React.FC = () => {
   useConfigWebSocket({ workflowId: flowId });
 
   // WebSocket for execution status updates
-  const { getNodeStatus, getNodeData } = useExecutionWebSocket();
+  const { getNodeStatus, getNodeData, lastMessage } = useExecutionWebSocket();
 
   // Track current execution ID for agent iterations
   const [currentExecutionId, setCurrentExecutionId] = useState<string | null>(null);
   const [showAgentPanel, setShowAgentPanel] = useState(false);
+
+  // Auto-open AgentIterationPanel when workflow execution starts or on snapshot
+  useEffect(() => {
+    if (lastMessage?.type === 'workflow.execution.started') {
+      const execId = lastMessage.executionId;
+      console.log('[AgentPanel] Workflow execution started:', execId);
+
+      // Check if workflow has AI Agent nodes
+      const hasAgentNodes = workflow?.nodes?.some(
+        (node: any) => node.type === '@n8n/n8n-nodes-langchain.agent'
+      );
+
+      if (hasAgentNodes && execId) {
+        // Always update to the latest executionId (for re-runs)
+        console.log('[AgentPanel] Opening panel for execution:', execId);
+        setCurrentExecutionId(execId);
+        setShowAgentPanel(true);
+      }
+    } else if (lastMessage?.type === 'execution.state.snapshot' && lastMessage.executionId) {
+      // On page reload, we get snapshot with existing execution
+      // Only set executionId if we don't have one yet
+      if (!currentExecutionId) {
+        console.log('[AgentPanel] Restoring execution from snapshot:', lastMessage.executionId);
+        setCurrentExecutionId(lastMessage.executionId);
+      }
+    }
+  }, [lastMessage, workflow]);
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1577,28 +1604,15 @@ export const FlowEditor: React.FC = () => {
       <AIAssistantPanel />
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} cursorMode={cursorMode} onCursorModeChange={setCursorMode} />
 
-      {/* Agent Iteration Panel Toggle Button - temporary for testing */}
-      {!showAgentPanel && (
+      {/* Agent Iteration Panel Toggle - show when closed and executionId exists */}
+      {!showAgentPanel && currentExecutionId && (
         <button
-          onClick={async () => {
-            // For testing: create mock execution and trigger chunks
-            const execId = 'exec_test_' + Date.now();
-            setCurrentExecutionId(execId);
-            setShowAgentPanel(true);
-
-            // Trigger mock agent chunks
-            try {
-              const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:7576';
-              await fetch(`${apiUrl}/test/agent-chunks/${execId}`, { method: 'POST' });
-              console.log('[Test] Mock agent chunks triggered for', execId);
-            } catch (error) {
-              console.error('[Test] Failed to trigger mock chunks:', error);
-            }
-          }}
-          className="fixed bottom-20 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium"
-          title="Open Agent Iterations (Test)"
+          onClick={() => setShowAgentPanel(true)}
+          className="fixed bottom-20 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium flex items-center gap-2"
+          title="Show Agent Iterations"
         >
-          🤖 Agent Iterations
+          <span>🤖</span>
+          <span>Agent Iterations</span>
         </button>
       )}
 

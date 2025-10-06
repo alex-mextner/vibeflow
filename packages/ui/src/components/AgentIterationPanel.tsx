@@ -109,9 +109,6 @@ export const AgentIterationPanel: React.FC<AgentIterationPanelProps> = ({
   const { connected } = useAgentSSE({
     executionId,
     onChunk: processChunk,
-    onError: (error) => {
-      console.error('[AgentIterationPanel] SSE error:', error);
-    },
     enabled: !!executionId,
   });
 

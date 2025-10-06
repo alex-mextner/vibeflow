@@ -53,6 +53,7 @@ async function processEventStream(
 
   try {
     for await (const event of eventStream) {
+
       switch (event.event) {
         case "on_chat_model_stream": {
           // Stream LLM tokens as they arrive
@@ -246,12 +247,14 @@ export class Agent extends Node {
 
       // Check if streaming is available
       const streamingEnabled = context.isStreaming && context.isStreaming();
+      const hasStreamEvents = typeof model.streamEvents === 'function';
 
       let result: AgentResult;
 
-      if (streamingEnabled && model.streamEvents) {
+      if (streamingEnabled && hasStreamEvents) {
         // Use streaming with iteration tracking
-        const eventStream = model.streamEvents({ input }, { version: "v2" });
+        // streamEvents expects input directly, not wrapped in object
+        const eventStream = model.streamEvents(input, { version: "v2" });
 
         result = await processEventStream(context, eventStream, i, options?.returnIntermediateSteps ?? true);
       } else {

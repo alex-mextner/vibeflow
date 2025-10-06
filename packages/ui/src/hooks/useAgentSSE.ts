@@ -32,7 +32,10 @@ export function useAgentSSE({
   }, [onChunk, onError]);
 
   useEffect(() => {
+    console.log('[SSE] useEffect triggered:', { executionId, enabled });
+
     if (!executionId || !enabled) {
+      console.log('[SSE] Skipping connection - not ready');
       return;
     }
 
@@ -48,10 +51,12 @@ export function useAgentSSE({
     eventSource.addEventListener('chunk', (event) => {
       try {
         const chunk = JSON.parse(event.data) as StructuredChunk;
-        console.log('[SSE] Received chunk:', chunk);
+        if (chunk.type !== 'item') {
+          console.log('[SSE] Received chunk:', chunk.type);
+        }
         onChunkRef.current(chunk);
       } catch (error) {
-        console.error('[SSE] Failed to parse chunk:', error, event.data);
+        console.error('[SSE] Parse error:', error);
       }
     });
 

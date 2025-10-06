@@ -40,10 +40,12 @@ export function processChunk(chunk: StructuredChunk) {
   }
 
   const current = agentExecutions.value.get(executionId);
+  console.log('[AgentStore] Processing chunk:', { type: chunk.type, executionId, hasCurrent: !!current });
 
   switch (chunk.type) {
     case 'begin':
       // Start new execution
+      console.log('[AgentStore] Creating new execution:', executionId);
       agentExecutions.value = new Map(agentExecutions.value).set(executionId, {
         executionId,
         nodeId,
@@ -62,14 +64,14 @@ export function processChunk(chunk: StructuredChunk) {
 
       // Parse content
       let content = chunk.content || '';
-      let iteration: AgentIteration;
+      let newIteration: AgentIteration;
 
       try {
         // Try to parse as JSON for structured data (tool calls, etc.)
         const parsed = JSON.parse(content);
 
         if (parsed.type === 'tool_call') {
-          iteration = {
+          newIteration = {
             timestamp: chunk.metadata.timestamp,
             type: 'tool_call',
             content: `Calling ${parsed.tool}`,
@@ -77,7 +79,7 @@ export function processChunk(chunk: StructuredChunk) {
             toolInput: parsed.input,
           };
         } else if (parsed.type === 'tool_result') {
-          iteration = {
+          newIteration = {
             timestamp: chunk.metadata.timestamp,
             type: 'tool_result',
             content: parsed.result || 'Tool completed',
@@ -86,7 +88,7 @@ export function processChunk(chunk: StructuredChunk) {
           };
         } else {
           // Unknown structured content
-          iteration = {
+          newIteration = {
             timestamp: chunk.metadata.timestamp,
             type: 'thinking',
             content: JSON.stringify(parsed),
@@ -94,23 +96,40 @@ export function processChunk(chunk: StructuredChunk) {
         }
       } catch {
         // Plain text content (LLM output)
-        iteration = {
+        newIteration = {
           timestamp: chunk.metadata.timestamp,
           type: 'thinking',
           content,
         };
       }
 
-      // Update state
+      // Check if we should merge with last iteration (same type)
+      const lastIteration = current.iterations[current.iterations.length - 1];
+      let iterations: AgentIteration[];
+
+      // Check if content contains </think> - this marks end of thinking
+      const hasThinkEnd = newIteration.type === 'thinking' && newIteration.content.includes('</think>');
+
+      if (lastIteration && lastIteration.type === newIteration.type && !hasThinkEnd) {
+        // Merge with last iteration of the same type
+        const merged: AgentIteration = {
+          ...lastIteration,
+          content: lastIteration.content + newIteration.content,
+        };
+        iterations = [...current.iterations.slice(0, -1), merged];
+      } else {
+        // Add as new iteration (different type or has </think>)
+        iterations = [...current.iterations, newIteration];
+      }
+
       agentExecutions.value = new Map(agentExecutions.value).set(executionId, {
         ...current,
-        iterations: [...current.iterations, iteration],
+        iterations,
       });
       break;
 
     case 'end':
       if (!current) {
-        console.warn('[AgentStore] Received end chunk for unknown execution:', executionId);
         return;
       }
 
@@ -128,7 +147,6 @@ export function processChunk(chunk: StructuredChunk) {
 
     case 'error':
       if (!current) {
-        console.warn('[AgentStore] Received error chunk for unknown execution:', executionId);
         return;
       }
 
