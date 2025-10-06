@@ -285,12 +285,12 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center"
 			onClick={handleBackdropClick}
 		>
-			<div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl w-[95vw] h-[90vh] flex flex-col">
+			<div className={`${isDark ? 'bg-[#252525]' : 'bg-white'} rounded-lg shadow-xl w-[95vw] h-[90vh] flex flex-col`}>
 				{/* Header */}
-				<div className="flex items-center justify-between px-6 py-4 border-b dark:border-gray-700">
+				<div className={`flex items-center justify-between px-6 py-4 border-b ${isDark ? 'border-[#3e3e3e]' : 'border-gray-200'}`}>
 					<div>
-						<h2 className="text-xl font-semibold dark:text-white">{node.name}</h2>
-						<p className="text-sm text-gray-500 dark:text-gray-400">{node.type}</p>
+						<h2 className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{node.name}</h2>
+						<p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{node.type}</p>
 					</div>
 					<div className="flex gap-2">
 						<Button onClick={handleSave} variant="default" disabled={loading || !isDirty}>
@@ -310,9 +310,9 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 						<PanelGroup direction="horizontal">
 							{/* Left Sidebar - Input */}
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
-								<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
-									<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
-										<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">INPUT</h3>
+								<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
+									<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+										<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>INPUT</h3>
 									</div>
 									<div className="flex-1 overflow-auto">
 										<Editor
@@ -333,7 +333,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 								</div>
 							</Panel>
 
-							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+							<PanelResizeHandle className={`w-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 
 							{/* Center - Code Editor or Parameters Editor & Settings */}
 							<Panel defaultSize={60} minSize={30}>
@@ -364,8 +364,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 										{/* Top - Monaco JSON Editor */}
 										<Panel defaultSize={60} minSize={30}>
 											<div className="h-full flex flex-col">
-												<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
-													<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
 														PARAMETERS (JSON)
 													</h3>
 												</div>
@@ -393,13 +393,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 											</div>
 										</Panel>
 
-										<PanelResizeHandle className="h-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+										<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 
 										{/* Bottom - Settings Form */}
 										<Panel defaultSize={40} minSize={20}>
-											<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
-												<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
-													<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+											<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a2a2a]' : 'bg-gray-50'}`}>
+												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
 														SETTINGS
 													</h3>
 												</div>
@@ -412,13 +412,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 								)}
 							</Panel>
 
-							<PanelResizeHandle className="w-1 bg-gray-300 dark:bg-gray-600 hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors" />
+							<PanelResizeHandle className={`w-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 
 							{/* Right Sidebar - Output */}
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
-								<div className="h-full flex flex-col bg-gray-50 dark:bg-gray-800">
-									<div className="px-4 py-2 border-b dark:border-gray-700 bg-gray-100 dark:bg-gray-900">
-										<h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">OUTPUT</h3>
+								<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
+									<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+										<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
 									</div>
 									<div className="flex-1 overflow-auto">
 										<Editor
