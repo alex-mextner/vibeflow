@@ -950,7 +950,12 @@ export const FlowEditor: React.FC = () => {
             height={20 * zoom}
             patternUnits="userSpaceOnUse"
           >
-            <circle cx={zoom} cy={zoom} r={zoom} fill="#aaa" />
+            <circle
+              cx={zoom}
+              cy={zoom}
+              r={zoom}
+              className="canvas-dot"
+            />
           </pattern>
           <rect x="0" y="0" width="100%" height="100%" fill={`url(#pattern-${flowId})`} />
         </svg>
@@ -1143,8 +1148,8 @@ export const FlowEditor: React.FC = () => {
                 top: Math.min(selectionBox.startY, selectionBox.currentY),
                 width: Math.abs(selectionBox.currentX - selectionBox.startX),
                 height: Math.abs(selectionBox.currentY - selectionBox.startY),
-                border: "2px solid #60a5fa",
-                background: "rgba(96, 165, 250, 0.1)",
+                border: "2px solid var(--selection-color)",
+                background: "color-mix(in srgb, var(--selection-color) 20%, transparent)",
                 pointerEvents: "none",
                 zIndex: 9999,
               }}

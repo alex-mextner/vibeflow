@@ -16,8 +16,8 @@
   gap: 46px;
   flex-shrink: 0;
   border-radius: 0 0 24px 24px;
-  border: 10px solid rgba(0, 0, 0, 0.10);
-  background: #FFF;
+  border: 10px solid var(--node-border);
+  background: var(--bg-primary);
   position: relative;
 }
 

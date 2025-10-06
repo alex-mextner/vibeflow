@@ -360,7 +360,8 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
 
   // Применяем толщину и цвет при выделении или ховере
   const actualStrokeWidth = isSelected ? 5 : isHovered ? strokeWidth + 2 : strokeWidth;
-  const actualStroke = isSelected ? "#60a5fa" : isHovered ? "#60a5fa" : stroke;
+  const selectionColor = getComputedStyle(document.documentElement).getPropertyValue('--selection-color').trim() || 'rgba(96, 165, 250, 0.5)';
+  const actualStroke = isSelected ? selectionColor : isHovered ? selectionColor : stroke;
 
   // === Рендер ===
   // Абсолютное позиционирование SVG по рассчитанному bounding box
