@@ -80,6 +80,7 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
             case "config-updated":
               // Specific workflow updated
               console.log(`🔄 Workflow updated via WS: ${message.workflowId}`);
+              console.log(`  → Nodes: ${message.data?.nodes?.length || 0}, Connections: ${Object.keys(message.data?.connections || {}).length}`);
 
               // Update specific workflow cache
               queryClient.setQueryData(["workflow", message.workflowId], message.data);
@@ -91,6 +92,8 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
                   w.id === message.workflowId ? message.data : w
                 );
               });
+
+              console.log(`✅ Query cache updated for workflow: ${message.workflowId}`);
               break;
           }
         } catch (error) {

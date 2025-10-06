@@ -506,13 +506,15 @@ export const FlowEditor: React.FC = () => {
       if (selectedConnections.size > 0) {
         deletePromises.push(
           ...Array.from(selectedConnections).map(async (connectionId) => {
-            // Parse connectionId format:
-            // - Main connections: "fromNode->toNode:outputIndex"
-            // - AI connections: "fromNode->toNode:ai_languageModel"
+            // Parse connectionId format: "fromNodeId|fromNodeName->toNodeId|toNodeName:type"
             const parts = connectionId.split(":");
-            const nodes = parts[0];
+            const nodesPart = parts[0];
             const typeOrIndex = parts[1];
-            const [fromNode, toNode] = nodes.split("->");
+
+            // Split nodes part
+            const [fromPart, toPart] = nodesPart.split("->");
+            const [fromNodeId] = fromPart.split("|");
+            const [toNodeId] = toPart.split("|");
 
             // Check if it's AI connection (starts with "ai_")
             if (typeOrIndex && typeOrIndex.startsWith("ai_")) {
@@ -520,8 +522,8 @@ export const FlowEditor: React.FC = () => {
               return Promise.resolve({ success: false, message: "AI connections deletion not implemented" });
             }
 
-            // Main connection - delete via API
-            const response = await fetch(`${CONFIG_API}/configs/${flowId}/edges/${fromNode}/${toNode}`, {
+            // Main connection - delete via API using node IDs
+            const response = await fetch(`${CONFIG_API}/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
               method: "DELETE",
             });
 
@@ -574,6 +576,7 @@ export const FlowEditor: React.FC = () => {
       workflow.nodes.map((node) => [
         node.name,
         {
+          id: node.id,
           x: node.position?.[0] ?? 0,
           y: node.position?.[1] ?? 0,
           isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
@@ -606,7 +609,8 @@ export const FlowEditor: React.FC = () => {
           }
 
           // Include output/connection index for unique ID
-          const connectionId = `${fromNodeName}->${conn.node}:${outputIndex}`;
+          // Format: fromNodeId|fromNodeName->toNodeId|toNodeName:outputIndex
+          const connectionId = `${fromNode.id}|${fromNodeName}->${toNode.id}|${conn.node}:${outputIndex}`;
           const isSelected = selectedConnections.has(connectionId);
           const isHovered = hoveredConnection === connectionId;
 
@@ -662,7 +666,8 @@ export const FlowEditor: React.FC = () => {
               entryFromTop = false; // Вход снизу саб-ноды
             }
 
-            const connectionId = `${fromNodeName}->${conn.node}:${connType}`;
+            // Format: fromNodeId|fromNodeName->toNodeId|toNodeName:connType
+            const connectionId = `${fromNode.id}|${fromNodeName}->${toNode.id}|${conn.node}:${connType}`;
             const isSelected = selectedConnections.has(connectionId);
             const isHovered = hoveredConnection === connectionId;
 

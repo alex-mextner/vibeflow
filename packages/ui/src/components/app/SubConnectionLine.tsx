@@ -79,7 +79,7 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   const path = `M ${localX1} ${localY1} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${localX2} ${localY2}`;
 
   // Применяем толщину и цвет при выделении или ховере
-  const actualStrokeWidth = isSelected ? 6 : isHovered ? strokeWidth + 2 : strokeWidth;
+  const actualStrokeWidth = isSelected ? 5 : isHovered ? strokeWidth + 2 : strokeWidth;
   const actualStroke = isSelected ? "#60a5fa" : isHovered ? "#60a5fa" : stroke;
 
   return (

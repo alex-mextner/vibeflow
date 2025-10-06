@@ -281,8 +281,12 @@ export class ConfigManager {
 			id: node.id || crypto.randomUUID(),
 		};
 
+		console.log(`➕ Adding node: ${newNode.id} (${newNode.name}) type ${newNode.type} to workflow ${workflowId}`);
+
 		workflow.nodes.push(newNode);
 		await this.write(workflowId, workflow);
+
+		console.log(`✅ Node added successfully: ${newNode.id}`);
 		return newNode;
 	}
 
@@ -293,8 +297,10 @@ export class ConfigManager {
 		const index = workflow.nodes.findIndex((n) => n.id === nodeId);
 		if (index === -1) throw new Error(`Node ${nodeId} not found`);
 
-		// Deep merge parameters to avoid overwriting other parameter fields
 		const currentNode = workflow.nodes[index];
+		console.log(`🔄 Updating node: ${nodeId} (${currentNode.name}) in workflow ${workflowId}`);
+
+		// Deep merge parameters to avoid overwriting other parameter fields
 		workflow.nodes[index] = {
 			...currentNode,
 			...updates,
@@ -302,6 +308,8 @@ export class ConfigManager {
 				? { ...currentNode.parameters, ...updates.parameters }
 				: currentNode.parameters
 		};
+
+		console.log(`✅ Node updated successfully: ${nodeId}`);
 		await this.write(workflowId, workflow);
 		return workflow.nodes[index];
 	}
@@ -315,6 +323,10 @@ export class ConfigManager {
 		if (index === -1) throw new Error(`Node ${nodeIdOrName} not found`);
 
 		const nodeName = workflow.nodes[index].name;
+		const nodeId = workflow.nodes[index].id;
+
+		console.log(`🗑️  Deleting node: ${nodeId} (${nodeName}) from workflow ${workflowId}`);
+
 		workflow.nodes.splice(index, 1);
 
 		// Clean up connections using node name (connections use names as keys)
@@ -328,6 +340,8 @@ export class ConfigManager {
 			}
 		}
 
+		console.log(`✅ Node deleted successfully: ${nodeId}`);
+
 		await this.write(workflowId, workflow);
 	}
 
@@ -335,6 +349,8 @@ export class ConfigManager {
 	async addEdge(workflowId: string, fromNodeName: string, toNodeName: string, outputIndex = 0, inputIndex = 0) {
 		const workflow = this.workflows.get(workflowId);
 		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
+
+		console.log(`➕ Adding edge: ${fromNodeName} (output ${outputIndex}) -> ${toNodeName} (input ${inputIndex}) in workflow ${workflowId}`);
 
 		if (!workflow.connections[fromNodeName]) {
 			workflow.connections[fromNodeName] = { main: [] };
@@ -351,18 +367,41 @@ export class ConfigManager {
 			index: inputIndex,
 		});
 
+		console.log(`✅ Edge added successfully: ${fromNodeName} -> ${toNodeName}`);
 		await this.write(workflowId, workflow);
 	}
 
-	async deleteEdge(workflowId: string, fromNodeName: string, toNodeName: string) {
+	async deleteEdge(workflowId: string, fromNodeIdOrName: string, toNodeIdOrName: string) {
 		const workflow = this.workflows.get(workflowId);
 		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
+		// Find nodes by id or name to get their names (connections use names as keys)
+		const fromNode = workflow.nodes.find((n) => n.id === fromNodeIdOrName || n.name === fromNodeIdOrName);
+		const toNode = workflow.nodes.find((n) => n.id === toNodeIdOrName || n.name === toNodeIdOrName);
+
+		if (!fromNode) throw new Error(`From node ${fromNodeIdOrName} not found`);
+		if (!toNode) throw new Error(`To node ${toNodeIdOrName} not found`);
+
+		const fromNodeName = fromNode.name;
+		const toNodeName = toNode.name;
+
+		console.log(`🗑️  Deleting edge: ${fromNode.id} (${fromNodeName}) -> ${toNode.id} (${toNodeName}) in workflow ${workflowId}`);
+
 		const conns = workflow.connections[fromNodeName];
 		if (conns?.main) {
+			const beforeLength = conns.main.flat().length;
 			conns.main = conns.main.map((group) =>
 				group.filter((conn) => conn.node !== toNodeName)
 			);
+			const afterLength = conns.main.flat().length;
+
+			if (beforeLength === afterLength) {
+				console.warn(`⚠️  No edge found to delete: ${fromNodeName} -> ${toNodeName}`);
+			} else {
+				console.log(`✅ Edge deleted successfully: ${fromNodeName} -> ${toNodeName}`);
+			}
+		} else {
+			console.warn(`⚠️  No connections found for node: ${fromNodeName}`);
 		}
 
 		await this.write(workflowId, workflow);

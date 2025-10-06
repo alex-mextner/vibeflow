@@ -12,13 +12,13 @@
 .node-selected .ai-node-container,
 .node-selected .sub-node,
 .node-selected .sticky-note {
-  box-shadow: inset 0 0 0 4px #60a5fa !important;
+  box-shadow: inset 0 0 0 5px #60a5fa !important;
   transition: box-shadow 0.08s ease-out !important;
 }
 
 /* Ensure border-radius is preserved for webhook nodes */
 .node-selected .webhook-node {
-  box-shadow: inset 0 0 0 4px #60a5fa !important;
+  box-shadow: inset 0 0 0 5px #60a5fa !important;
 }
 
 /* Make status borders more transparent when node is selected */

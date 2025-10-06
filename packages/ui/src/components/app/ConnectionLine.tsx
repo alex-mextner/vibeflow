@@ -359,7 +359,7 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   }
 
   // Применяем толщину и цвет при выделении или ховере
-  const actualStrokeWidth = isSelected ? 6 : isHovered ? strokeWidth + 2 : strokeWidth;
+  const actualStrokeWidth = isSelected ? 5 : isHovered ? strokeWidth + 2 : strokeWidth;
   const actualStroke = isSelected ? "#60a5fa" : isHovered ? "#60a5fa" : stroke;
 
   // === Рендер ===
