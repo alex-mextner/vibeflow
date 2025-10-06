@@ -177,6 +177,23 @@ const server = Bun.serve({
       }
     }
 
+    // GET /status - get git status (check if there are changes)
+    if (url.pathname === "/status" && method === "GET") {
+      try {
+        const status = await gitService.getStatus();
+        const hasChanges = status.trim().length > 0;
+
+        return jsonResponse({
+          status,
+          hasChanges,
+        });
+      } catch (error) {
+        return jsonResponse({
+          error: error instanceof Error ? error.message : String(error)
+        }, 500);
+      }
+    }
+
     // POST /commit - generate commit message from diff
     if (url.pathname === "/commit" && method === "POST") {
       try {

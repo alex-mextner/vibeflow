@@ -52,6 +52,14 @@ export const useValidateFlow = () => {
   });
 };
 
+export const useGitStatus = () => {
+  return useQuery({
+    queryKey: ["git-status"],
+    queryFn: () => configApi.getStatus(),
+    refetchInterval: 5000, // Poll every 5 seconds
+  });
+};
+
 // Helper functions for computed values (for backwards compatibility)
 export const getActiveFlows = (flows: Flow[]) => flows.filter((f) => f.active);
 export const getInactiveFlows = (flows: Flow[]) => flows.filter((f) => !f.active);

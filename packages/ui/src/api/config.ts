@@ -98,4 +98,12 @@ export const configApi = {
     }
     return response.json();
   },
+
+  async getStatus(): Promise<{ status: string; hasChanges: boolean }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/status`);
+    if (!response.ok) {
+      throw new Error(`Failed to get status: ${response.statusText}`);
+    }
+    return response.json();
+  },
 };

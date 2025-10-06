@@ -16,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useFlow, useUpdateFlow } from "@/store/flows";
+import { useFlow, useUpdateFlow, useGitStatus } from "@/store/flows";
 import { configApi } from "@/api/config";
 import { toast } from "sonner";
 
@@ -29,10 +29,13 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, 
   const { flowId } = useParams();
   const { data: workflow } = useFlow(flowId || "");
   const updateFlowMutation = useUpdateFlow();
+  const { data: gitStatus } = useGitStatus();
 
   const [commitState, setCommitState] = useState<"idle" | "loading" | "editing">("idle");
   const [commitMessage, setCommitMessage] = useState("");
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+
+  const hasChanges = gitStatus?.hasChanges ?? false;
 
   const handleToggleActive = (checked: boolean) => {
     if (!flowId || !workflow) return;
@@ -114,18 +117,20 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, 
           autoFocus
         />
       )}
-      <Button
-        className="rounded-full"
-        onClick={handleSaveClick}
-        disabled={commitState === "loading"}
-      >
-        {commitState === "loading" ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <HiOutlineCheck className="w-4 h-4" />
-        )}
-        <span>{commitState === "editing" ? "Commit" : "Save"}</span>
-      </Button>
+      {(hasChanges || commitState !== "idle") && (
+        <Button
+          className="rounded-full"
+          onClick={handleSaveClick}
+          disabled={commitState === "loading"}
+        >
+          {commitState === "loading" ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <HiOutlineCheck className="w-4 h-4" />
+          )}
+          <span>{commitState === "editing" ? "Commit" : "Save"}</span>
+        </Button>
+      )}
 
       <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <AlertDialogContent>
