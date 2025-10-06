@@ -13,6 +13,7 @@ import type {
   NodeConnectionType,
 } from '../types/index.ts';
 import type { ExecutionStatusMessage } from '../types/execution-status.ts';
+import type { StructuredChunk } from '../types/functions.ts';
 import { WAIT_INDEFINITELY, NodeConnectionTypes } from '../types/index.ts';
 import { NodeExecutor } from './node-executor.ts';
 import { ExecutionStore, type StoredExecution } from './execution-store.ts';
@@ -30,7 +31,8 @@ export class WorkflowExecutor {
     private executionStore: ExecutionStore,
     private webhookRegistry: WebhookRegistry,
     private nodeRegistry: NodeRegistry,
-    private broadcastFn?: (message: ExecutionStatusMessage) => void
+    private broadcastFn?: (message: ExecutionStatusMessage) => void,
+    private chunkHandlerFn?: (chunk: StructuredChunk) => void
   ) {}
 
   /**
@@ -43,6 +45,11 @@ export class WorkflowExecutor {
   ): Promise<INodeExecutionData[][]> {
     const executionId = additionalData.executionId || this.generateExecutionId();
     additionalData.executionId = executionId;
+
+    // Setup chunk handler for SSE streaming
+    if (this.chunkHandlerFn) {
+      additionalData.chunkHandler = this.chunkHandlerFn;
+    }
 
     // Create active execution tracking
     this.executionStore.createActiveExecution(executionId, workflow.meta?.instanceId);

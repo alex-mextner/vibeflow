@@ -14,6 +14,8 @@ import type {
   IGetNodeParameterOptions,
   NodeConnectionType,
   IExecuteResponseData,
+  ChunkType,
+  StructuredChunk,
 } from '../types/index.ts';
 import {
   hasExpression,
@@ -23,6 +25,8 @@ import {
 import { getSecretOrEnv } from '../../secrets-client.ts';
 
 export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
+  private runIndex: number = 0;
+
   constructor(
     private node: INode,
     private inputData: INodeExecutionData[],
@@ -121,6 +125,45 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
 
   continueOnFail(): boolean {
     return this.node.parameters.continueOnFail === true;
+  }
+
+  /**
+   * Send streaming chunk for real-time updates (AI agent iterations, etc.)
+   */
+  async sendChunk(
+    type: ChunkType,
+    itemIndex: number,
+    content?: string | { [key: string]: any }
+  ): Promise<void> {
+    const node = this.getNode();
+    const metadata = {
+      nodeId: node.id || node.name,
+      nodeName: node.name,
+      itemIndex,
+      runIndex: this.runIndex,
+      timestamp: Date.now(),
+      executionId: this.getExecutionId(),
+    };
+
+    const parsedContent = typeof content === 'string' ? content : JSON.stringify(content);
+
+    const chunk: StructuredChunk = {
+      type,
+      content: parsedContent,
+      metadata,
+    };
+
+    // Call chunk handler from additionalData if available (SSE stream)
+    if (this.additionalData.chunkHandler) {
+      this.additionalData.chunkHandler(chunk);
+    }
+  }
+
+  /**
+   * Check if streaming is available
+   */
+  isStreaming(): boolean {
+    return !!this.additionalData.chunkHandler;
   }
 
   /**

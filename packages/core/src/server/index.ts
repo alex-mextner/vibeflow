@@ -11,6 +11,7 @@ import {
   WorkflowExecutor,
 } from "../engine/workflow-executor.ts";
 import type { ExecutionStatusMessage } from "../types/execution-status.ts";
+import type { StructuredChunk } from "../types/functions.ts";
 
 export interface ServerConfig {
   port?: number;
@@ -35,6 +36,8 @@ export class VibeflowServer {
   private nodeRegistry: NodeRegistry;
   private loadedNodes: string[] = [];
   private wsClients = new Set<ServerWebSocket<unknown>>();
+  // SSE (Server-Sent Events) clients for streaming agent iterations
+  private sseClients = new Map<string, Set<ReadableStreamDefaultController>>();
 
   constructor(
     builtinNodeRegistry: NodeRegistry,
@@ -56,7 +59,9 @@ export class VibeflowServer {
       this.webhookRegistry,
       this.nodeRegistry,
       // Pass broadcast function to executor
-      (message) => this.broadcastExecutionStatus(message)
+      (message) => this.broadcastExecutionStatus(message),
+      // Pass chunk handler to executor for SSE streaming
+      (chunk) => this.sendChunkToSSE(chunk)
     );
   }
 
@@ -137,6 +142,56 @@ export class VibeflowServer {
     const data = JSON.stringify(message);
     for (const ws of this.wsClients) {
       ws.send(data);
+    }
+  }
+
+  /**
+   * Send chunk to all SSE clients listening for this execution
+   */
+  private sendChunkToSSE(chunk: StructuredChunk): void {
+    const executionId = chunk.metadata.executionId;
+    if (!executionId) return;
+
+    const clients = this.sseClients.get(executionId);
+    if (!clients || clients.size === 0) return;
+
+    const data = `event: chunk\ndata: ${JSON.stringify(chunk)}\n\n`;
+    const encoder = new TextEncoder();
+    const encoded = encoder.encode(data);
+
+    for (const controller of clients) {
+      try {
+        controller.enqueue(encoded);
+      } catch (error) {
+        console.error('SSE send error:', error);
+        // Remove dead client
+        clients.delete(controller);
+      }
+    }
+  }
+
+  /**
+   * Register SSE client for an execution
+   */
+  private registerSSEClient(executionId: string, controller: ReadableStreamDefaultController): void {
+    if (!this.sseClients.has(executionId)) {
+      this.sseClients.set(executionId, new Set());
+    }
+    this.sseClients.get(executionId)!.add(controller);
+    console.log(`SSE client connected for execution ${executionId} (total: ${this.sseClients.get(executionId)!.size})`);
+  }
+
+  /**
+   * Unregister SSE client
+   */
+  private unregisterSSEClient(executionId: string, controller: ReadableStreamDefaultController): void {
+    const clients = this.sseClients.get(executionId);
+    if (clients) {
+      clients.delete(controller);
+      if (clients.size === 0) {
+        this.sseClients.delete(executionId);
+      }
+      console.log(`SSE client disconnected for execution ${executionId} (remaining: ${clients.size})`);
     }
   }
 
@@ -244,6 +299,40 @@ export class VibeflowServer {
             return undefined;
           }
           return new Response("WebSocket upgrade failed", { status: 400 });
+        }
+
+        // SSE endpoint for streaming agent iterations: GET /sse/execution/:executionId
+        if (req.method === "GET" && path.startsWith("/sse/execution/")) {
+          const executionId = path.slice("/sse/execution/".length);
+
+          if (!executionId) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          // Create SSE stream
+          const stream = new ReadableStream({
+            start: (controller) => {
+              // Register this client
+              this.registerSSEClient(executionId, controller);
+
+              // Send initial comment to keep connection alive
+              const encoder = new TextEncoder();
+              controller.enqueue(encoder.encode(`: SSE stream started for ${executionId}\n\n`));
+            },
+            cancel: (reason) => {
+              // Client disconnected
+              console.log(`SSE stream canceled for ${executionId}:`, reason);
+            },
+          });
+
+          return new Response(stream, {
+            headers: {
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-cache",
+              "Connection": "keep-alive",
+              ...corsHeaders,
+            },
+          });
         }
 
         // Webhook route: POST /webhook/{path} or POST /webhook/{executionId}/{suffix}

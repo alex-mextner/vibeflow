@@ -9,6 +9,24 @@ import type {
   WorkflowExecuteMode,
 } from "./workflow.ts";
 
+/**
+ * Streaming chunk types for real-time updates (e.g., AI agent iterations)
+ */
+export type ChunkType = 'begin' | 'item' | 'end' | 'error';
+
+export interface StructuredChunk {
+  type: ChunkType;
+  content?: string;
+  metadata: {
+    nodeId: string;
+    nodeName: string;
+    runIndex: number;
+    itemIndex: number;
+    timestamp: number;
+    executionId?: string;
+  };
+}
+
 export type NodeParameterValue = string | number | boolean | undefined | null;
 export type NodeParameterValueType =
   | NodeParameterValue
@@ -65,6 +83,16 @@ export interface IExecuteFunctions extends IExecuteFunctionsBase {
     inputName: NodeConnectionType,
     itemIndex: number
   ): Promise<any>;
+
+  /** Send streaming chunk for real-time updates (e.g., AI agent iterations) */
+  sendChunk?(
+    type: ChunkType,
+    itemIndex: number,
+    content?: string | { [key: string]: any }
+  ): Promise<void>;
+
+  /** Check if streaming is available */
+  isStreaming?(): boolean;
 
   helpers: {
     httpRequest?(options: IHttpRequestOptions): Promise<any>;

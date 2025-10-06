@@ -115,6 +115,8 @@ export interface IWorkflowExecuteAdditionalData {
   userId?: string;
   webhookWaitingBaseUrl?: string;
   webhookTestBaseUrl?: string;
+  /** Callback for streaming chunks (SSE) - internal use only */
+  chunkHandler?: (chunk: any) => void;
 }
 
 export type WorkflowExecuteMode = 'integrated' | 'cli' | 'trigger' | 'webhook' | 'manual';
