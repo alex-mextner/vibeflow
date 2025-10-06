@@ -125,8 +125,12 @@ const server = Bun.serve({
       }
 
       if (method === "DELETE") {
-        await manager.deleteNode(workflowId, nodeId);
-        return jsonResponse({ success: true });
+        try {
+          await manager.deleteNode(workflowId, nodeId);
+          return jsonResponse({ success: true });
+        } catch (error) {
+          return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
+        }
       }
     }
 

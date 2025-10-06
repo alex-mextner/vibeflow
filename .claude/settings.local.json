@@ -18,7 +18,8 @@
       "Bash(bun:*)",
       "Bash(curl -s -X POST http://localhost:7576/webhook/proofpro-db -H 'Content-Type: application/json' -d '{\"\"\"\"chat_id\"\"\"\": 5153477378, \"\"\"\"user_id\"\"\"\": 5153477378, \"\"\"\"text\"\"\"\": \"\"\"\"Привет! Тестирую workflow\"\"\"\"}')",
       "Read(//Users/ultra/xp/proofpro_bot/**)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(bunx shadcn@latest add:*)"
     ],
     "deny": [],
     "ask": []

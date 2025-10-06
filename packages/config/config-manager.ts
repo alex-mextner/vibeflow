@@ -306,20 +306,24 @@ export class ConfigManager {
 		return workflow.nodes[index];
 	}
 
-	async deleteNode(workflowId: string, nodeId: string) {
+	async deleteNode(workflowId: string, nodeIdOrName: string) {
 		const workflow = this.workflows.get(workflowId);
 		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
 
-		const index = workflow.nodes.findIndex((n) => n.id === nodeId);
-		if (index === -1) throw new Error(`Node ${nodeId} not found`);
+		// Find by id or name
+		const index = workflow.nodes.findIndex((n) => n.id === nodeIdOrName || n.name === nodeIdOrName);
+		if (index === -1) throw new Error(`Node ${nodeIdOrName} not found`);
 
+		const nodeName = workflow.nodes[index].name;
 		workflow.nodes.splice(index, 1);
 
-		// Clean up connections
-		for (const [nodeName, conns] of Object.entries(workflow.connections)) {
+		// Clean up connections using node name (connections use names as keys)
+		delete workflow.connections[nodeName];
+
+		for (const [, conns] of Object.entries(workflow.connections)) {
 			if (conns.main) {
 				conns.main = conns.main.map((group) =>
-					group.filter((conn) => conn.node !== nodeId)
+					group.filter((conn) => conn.node !== nodeName)
 				);
 			}
 		}

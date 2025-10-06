@@ -4,6 +4,16 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { cn } from "@/lib/utils";
 import { useFlow } from "@/store/flows";
@@ -127,6 +137,9 @@ export const FlowEditor: React.FC = () => {
     input?: any;
     output?: any;
   } | null>(null);
+
+  // Delete confirmation dialog
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   // Track last click time for double-click detection
   const lastClickTimeRef = useRef<{ [nodeId: string]: number }>({});
@@ -452,10 +465,50 @@ export const FlowEditor: React.FC = () => {
     }
   };
 
+  // Delete selected nodes
+  const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
+
+  const handleDeleteNodes = async () => {
+    if (selectedNodes.size === 0) return;
+
+    try {
+      // Delete each node via API
+      const deletePromises = Array.from(selectedNodes).map((nodeId) =>
+        fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
+          method: "DELETE",
+        })
+      );
+
+      await Promise.all(deletePromises);
+
+      // Clear selection
+      setSelectedNodes(new Set());
+      setShowDeleteDialog(false);
+
+      // Reload workflow to reflect changes
+      window.location.reload();
+    } catch (error) {
+      console.error("Failed to delete nodes:", error);
+      alert("Ошибка при удалении нод");
+    }
+  };
+
   // Keyboard shortcuts
   useHotkeys("shift+0", () => {
     setZoom(1);
   });
+
+  // Delete hotkeys: Backspace, Delete, Ctrl+D
+  useHotkeys(
+    "backspace,delete,mod+d",
+    (e) => {
+      e.preventDefault();
+      if (selectedNodes.size > 0) {
+        setShowDeleteDialog(true);
+      }
+    },
+    { enableOnFormTags: false }
+  );
 
   // Render connections from workflow config
   const renderConnections = () => {
@@ -766,6 +819,25 @@ export const FlowEditor: React.FC = () => {
 
       {/* Node Editor */}
       <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Удалить выбранные ноды?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Вы собираетесь удалить {selectedNodes.size} {
+                selectedNodes.size === 1 ? "ноду" :
+                selectedNodes.size < 5 ? "ноды" : "нод"
+              }. Это действие нельзя отменить.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteNodes}>Удалить</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };
