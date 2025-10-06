@@ -494,9 +494,11 @@ Server starts at `http://localhost:7576`
 ### Supported Nodes (12 total)
 
 **Built-in (10):**
+
 - code, httpRequest, if, markdown, splitInBatches, splitOut, switch, telegram, wait, webhook
 
 **External (auto-loaded from npm):**
+
 - braveSearch (`@brave/n8n-nodes-brave-search`)
 - playwright (`n8n-nodes-playwright-scripts`)
 

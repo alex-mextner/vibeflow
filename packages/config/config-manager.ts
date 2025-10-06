@@ -40,7 +40,17 @@ export class ConfigManager {
 
 			const filePath = join(this.configDir, filename);
 
-			if (eventType === 'rename') {
+			if (eventType === 'change') {
+				// File was modified, reload it
+				try {
+					const workflow = await this.readFile(filePath);
+					this.workflows.set(workflow.id, workflow);
+					console.log(`🔄 Workflow reloaded: ${workflow.id}`);
+					this.notifyWatchers(workflow.id);
+				} catch (err) {
+					console.error(`Failed to reload ${filename}:`, err);
+				}
+			} else if (eventType === 'rename') {
 				// Check if file exists (added) or not (deleted)
 				try {
 					const workflow = await this.readFile(filePath);
@@ -155,11 +165,17 @@ export class ConfigManager {
 					});
 				}
 
-				if (!conns.main || !Array.isArray(conns.main)) {
+				// main is optional for AI nodes that only have ai_* connections
+				if (conns.main !== undefined && !Array.isArray(conns.main)) {
 					errors.push({
 						field: `connections.${fromNodeName}.main`,
 						message: 'Connection.main must be an array'
 					});
+					return;
+				}
+
+				// Skip validation if node has no main connections (AI nodes with only ai_* connections)
+				if (!conns.main) {
 					return;
 				}
 
@@ -312,7 +328,15 @@ export class ConfigManager {
 		const index = workflow.nodes.findIndex((n) => n.id === nodeId);
 		if (index === -1) throw new Error(`Node ${nodeId} not found`);
 
-		workflow.nodes[index] = { ...workflow.nodes[index], ...updates };
+		// Deep merge parameters to avoid overwriting other parameter fields
+		const currentNode = workflow.nodes[index];
+		workflow.nodes[index] = {
+			...currentNode,
+			...updates,
+			parameters: updates.parameters
+				? { ...currentNode.parameters, ...updates.parameters }
+				: currentNode.parameters
+		};
 		await this.write(workflowId, workflow);
 		return workflow.nodes[index];
 	}

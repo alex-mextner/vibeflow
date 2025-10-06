@@ -1,6 +1,6 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
 
@@ -55,9 +55,53 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		loadNode();
 	}, [node, workflowId]);
 
-	// Close on CMD+ESC with discard confirmation if dirty
+	// Save handler
+	const handleSave = useCallback(async () => {
+		if (!node) return;
+
+		const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
+		// Only send changed parameters, not the whole node
+		const payload = {
+			parameters: {
+				jsCode: code,
+			},
+		};
+
+		console.log("Saving node:", { url, payload });
+
+		try {
+			const response = await fetch(url, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+
+			if (!response.ok) {
+				const errorText = await response.text();
+				throw new Error(`HTTP ${response.status}: ${errorText}`);
+			}
+
+			setOriginalCode(code); // Mark as saved
+			onClose();
+		} catch (err) {
+			console.error("Failed to save node:", err);
+			alert(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`);
+		}
+	}, [node, workflowId, code, onClose]);
+
+	// Keyboard shortcuts
 	useEffect(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
+			// CMD+S / CTRL+S - Save
+			if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
+				e.preventDefault();
+				if (isDirty) {
+					handleSave();
+				}
+				return;
+			}
+
+			// CMD+ESC - Close with confirmation if dirty
 			if (e.key === "Escape" && (e.metaKey || e.ctrlKey)) {
 				e.preventDefault();
 
@@ -76,28 +120,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [onClose, isDirty]);
-
-	const handleSave = async () => {
-		if (!node) return;
-
-		try {
-			await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					parameters: {
-						...node.parameters,
-						jsCode: code,
-					},
-				}),
-			});
-			setOriginalCode(code); // Mark as saved
-			onClose();
-		} catch (err) {
-			console.error("Failed to save node:", err);
-		}
-	};
+	}, [onClose, isDirty, handleSave]);
 
 	const handleBackdropClick = async (e: React.MouseEvent) => {
 		// Only close if clicking the backdrop itself
