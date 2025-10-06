@@ -3,6 +3,7 @@ import { Layout } from "./components/Layout";
 import { Toaster } from "./components/ui/sonner";
 import { FlowEditor } from "./pages/Editor/FlowEditor";
 import { FlowsPage } from "./pages/FlowsPage";
+import { NewFlowPage } from "./pages/NewFlowPage";
 import { TriggersPage } from "./pages/TriggersPage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
@@ -17,7 +18,7 @@ export function App() {
           <Route path="dashboard" element={<div>Dashboard Page</div>} />
           <Route path="flows">
             <Route index element={<FlowsPage />} />
-            <Route path="new" element={<div>New Flow</div>} />
+            <Route path="new" element={<NewFlowPage />} />
             <Route path=":flowId" element={<FlowEditor />} />
           </Route>
           <Route path="executions" element={<div>Executions Page</div>} />

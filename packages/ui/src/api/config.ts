@@ -86,4 +86,16 @@ export const configApi = {
     }
     return response.json();
   },
+
+  async createWorkflow(name: string): Promise<{ id: string }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/configs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to create workflow: ${response.statusText}`);
+    }
+    return response.json();
+  },
 };

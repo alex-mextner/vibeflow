@@ -1,6 +1,7 @@
 import type { N8nWorkflow, ValidationError, ValidationResult } from './types';
 import { readdir } from 'node:fs/promises';
 import { join, extname } from 'node:path';
+import { generateUniqueId } from './id-generator';
 
 export class ConfigManager {
 	private workflows: Map<string, N8nWorkflow> = new Map();
@@ -97,6 +98,23 @@ export class ConfigManager {
 
 	list(): N8nWorkflow[] {
 		return Array.from(this.workflows.values());
+	}
+
+	async create(name: string): Promise<{ id: string }> {
+		const existingIds = Array.from(this.workflows.keys());
+		const id = generateUniqueId(name, existingIds);
+
+		const workflow: N8nWorkflow = {
+			id,
+			name,
+			nodes: [],
+			connections: {},
+			active: false,
+			settings: {},
+		};
+
+		await this.write(id, workflow);
+		return { id };
 	}
 
 	validate(workflow: N8nWorkflow): ValidationResult {
@@ -240,6 +258,16 @@ export class ConfigManager {
 		// Watch file for changes (only set up once per id)
 		if (!this.fileWatchers.has(id)) {
 			const filePath = join(this.configDir, `${id}.json`);
+
+			// Check if file exists before creating watcher
+			const file = Bun.file(filePath);
+			const exists = await file.exists();
+
+			if (!exists) {
+				console.warn(`⚠️  Cannot watch ${id}: file does not exist`);
+				return;
+			}
+
 			const fs = await import('node:fs');
 			const watcher = fs.watch(filePath, async (eventType) => {
 				if (eventType === 'change') {

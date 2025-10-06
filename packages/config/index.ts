@@ -49,6 +49,16 @@ const server = Bun.serve({
       return undefined;
     }
 
+    // POST /configs - create new workflow
+    if (url.pathname === "/configs" && method === "POST") {
+      const body = await req.json() as { name?: string };
+      if (!body.name) {
+        return jsonResponse({ error: "Name is required" }, 400);
+      }
+      const result = await manager.create(body.name);
+      return jsonResponse(result);
+    }
+
     // GET /configs - list all workflows
     if (url.pathname === "/configs" && method === "GET") {
       const workflows = manager.list();
