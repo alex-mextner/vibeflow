@@ -101,13 +101,12 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
 
 export const FlowEditor: React.FC = () => {
   const { flowId } = useParams<{ flowId: string }>();
-  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } =
-    useLayout();
+  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   const { data: workflow } = useFlow(flowId || "");
 
   // WebSocket for execution status updates
-  const { getNodeStatus, getNodeData, isConnected, nodeStatuses, lastMessage } = useExecutionWebSocket();
+  const { getNodeStatus, getNodeData } = useExecutionWebSocket();
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -144,12 +143,8 @@ export const FlowEditor: React.FC = () => {
   }, [pan, zoom]);
 
   // Touch state
-  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(
-    null
-  );
-  const [initialPinchDistance, setInitialPinchDistance] = useState<
-    number | null
-  >(null);
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
+  const [initialPinchDistance, setInitialPinchDistance] = useState<number | null>(null);
   const [initialZoom, setInitialZoom] = useState<number>(1);
 
   // Center canvas on nodes when workflow loads
@@ -180,9 +175,7 @@ export const FlowEditor: React.FC = () => {
   }, [workflow?.nodes]);
 
   useEffect(() => {
-    setAppBarLeftContent(
-      <FlowEditorToolbar position="left" flowName={workflow?.name} />
-    );
+    setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={workflow?.name} />);
     setAppBarRightContent(<FlowEditorToolbar position="right" />);
     return () => {
       setAppBarLeftContent(null);
@@ -271,9 +264,7 @@ export const FlowEditor: React.FC = () => {
 
     const handleLineHover = (e: MouseEvent) => {
       // Получаем все SVG с линиями
-      const svgElements = canvas.querySelectorAll(
-        '[data-connection-line="true"]'
-      );
+      const svgElements = canvas.querySelectorAll('[data-connection-line="true"]');
 
       let foundHoveredLine = false;
 
@@ -283,12 +274,8 @@ export const FlowEditor: React.FC = () => {
         const y = e.clientY - rect.top;
 
         // Находим невидимую толстую линию для проверки попадания
-        const hitPath = svg.querySelector(
-          '[data-hit-area="true"]'
-        ) as SVGPathElement;
-        const visiblePath = svg.querySelector(
-          '[data-visible-line="true"]'
-        ) as SVGPathElement;
+        const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
+        const visiblePath = svg.querySelector('[data-visible-line="true"]') as SVGPathElement;
 
         if (hitPath && visiblePath && (svg as SVGSVGElement).createSVGPoint) {
           const point = (svg as SVGSVGElement).createSVGPoint();
@@ -300,14 +287,10 @@ export const FlowEditor: React.FC = () => {
             if (hoveredLineRef.current !== visiblePath) {
               // Сбрасываем предыдущую линию
               if (hoveredLineRef.current) {
-                hoveredLineRef.current.style.stroke =
-                  hoveredLineRef.current.dataset.defaultStroke || "#828282";
-                hoveredLineRef.current.style.strokeWidth =
-                  hoveredLineRef.current.dataset.defaultWidth || "2";
+                hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || "#828282";
+                hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || "2";
                 // Сбрасываем z-index предыдущего контейнера
-                const prevContainer = hoveredLineRef.current.closest(
-                  "[data-connection-container]"
-                ) as HTMLElement;
+                const prevContainer = hoveredLineRef.current.closest("[data-connection-container]") as HTMLElement;
                 if (prevContainer) {
                   prevContainer.style.zIndex = "";
                 }
@@ -315,13 +298,9 @@ export const FlowEditor: React.FC = () => {
 
               // Подсвечиваем новую
               visiblePath.style.stroke = "#60a5fa";
-              visiblePath.style.strokeWidth = String(
-                Number(visiblePath.dataset.defaultWidth || 2) + 2
-              );
+              visiblePath.style.strokeWidth = String(Number(visiblePath.dataset.defaultWidth || 2) + 2);
               // Поднимаем контейнер наверх
-              const container = visiblePath.closest(
-                "[data-connection-container]"
-              ) as HTMLElement;
+              const container = visiblePath.closest("[data-connection-container]") as HTMLElement;
               if (container) {
                 container.style.zIndex = "1000";
               }
@@ -335,14 +314,10 @@ export const FlowEditor: React.FC = () => {
 
       // Если не нашли ни одной линии под курсором - сбрасываем hover
       if (!foundHoveredLine && hoveredLineRef.current) {
-        hoveredLineRef.current.style.stroke =
-          hoveredLineRef.current.dataset.defaultStroke || "#828282";
-        hoveredLineRef.current.style.strokeWidth =
-          hoveredLineRef.current.dataset.defaultWidth || "2";
+        hoveredLineRef.current.style.stroke = hoveredLineRef.current.dataset.defaultStroke || "#828282";
+        hoveredLineRef.current.style.strokeWidth = hoveredLineRef.current.dataset.defaultWidth || "2";
         // Сбрасываем z-index контейнера
-        const container = hoveredLineRef.current.closest(
-          "[data-connection-container]"
-        ) as HTMLElement;
+        const container = hoveredLineRef.current.closest("[data-connection-container]") as HTMLElement;
         if (container) {
           container.style.zIndex = "";
         }
@@ -456,9 +431,9 @@ export const FlowEditor: React.FC = () => {
           x: node.position?.[0] ?? 0,
           y: node.position?.[1] ?? 0,
           isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
-          isIf: node.type === "n8n-nodes-base.if"
+          isIf: node.type === "n8n-nodes-base.if",
         },
-      ])
+      ]),
     );
 
     const lines: JSX.Element[] = [];
@@ -490,7 +465,7 @@ export const FlowEditor: React.FC = () => {
               y1={fromY}
               x2={toNode.x}
               y2={toNode.y + nodeHeight / 2}
-            />
+            />,
           );
         });
       });
@@ -522,9 +497,7 @@ export const FlowEditor: React.FC = () => {
           className="dots-background"
           style={{
             backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
-            backgroundPosition: `${pan.x % (20 * zoom)}px ${
-              pan.y % (20 * zoom)
-            }px`,
+            backgroundPosition: `${pan.x % (20 * zoom)}px ${pan.y % (20 * zoom)}px`,
           }}
         ></div>
 
@@ -564,12 +537,12 @@ export const FlowEditor: React.FC = () => {
             const handleNodeClick = (e: React.MouseEvent) => {
               e.stopPropagation(); // Prevent canvas panning
 
-              console.log('Node clicked:', nodeId, 'status:', status);
+              console.log("Node clicked:", nodeId, "status:", status);
 
               // Only show drawer if node has execution status
-              if (status && status !== 'idle') {
+              if (status && status !== "idle") {
                 const data = getNodeData(nodeId);
-                console.log('Opening drawer with data:', { nodeId, status, data });
+                console.log("Opening drawer with data:", { nodeId, status, data });
                 setSelectedNode({
                   id: nodeId,
                   name: node.name,
@@ -579,41 +552,42 @@ export const FlowEditor: React.FC = () => {
                   output: data?.output,
                 });
               } else {
-                console.log('Not opening drawer - status is idle or undefined');
+                console.log("Not opening drawer - status is idle or undefined");
               }
             };
 
             const handleWebhookTrigger = async (e: React.MouseEvent) => {
               e.stopPropagation();
 
-              const webhookPath = node.parameters?.path || '/';
-              const cleanPath = webhookPath.startsWith('/') ? webhookPath.slice(1) : webhookPath;
-              const httpMethod = node.parameters?.httpMethod || 'POST';
+              const webhookPath = node.parameters?.path || "/";
+              const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
+              const httpMethod = node.parameters?.httpMethod || "POST";
 
               try {
                 const response = await fetch(`http://localhost:7576/webhook/${cleanPath}`, {
                   method: httpMethod,
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ triggered: true, timestamp: Date.now() })
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ triggered: true, timestamp: Date.now() }),
                 });
 
                 if (!response.ok) {
-                  console.error('Webhook trigger failed:', await response.text());
+                  console.error("Webhook trigger failed:", await response.text());
                 }
               } catch (error) {
-                console.error('Webhook trigger error:', error);
+                console.error("Webhook trigger error:", error);
               }
             };
 
             return (
+              // biome-ignore lint/a11y/useKeyWithClickEvents: does not matter here
               <div
                 key={node.id}
                 style={{
                   position: "absolute",
                   left: `${x}px`,
                   top: `${y}px`,
-                  cursor: status && status !== 'idle' ? 'pointer' : 'default',
-                  pointerEvents: 'auto', // Ensure node can receive events
+                  cursor: status && status !== "idle" ? "pointer" : "default",
+                  pointerEvents: "auto", // Ensure node can receive events
                 }}
                 onClick={handleNodeClick}
                 onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
@@ -650,10 +624,7 @@ export const FlowEditor: React.FC = () => {
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
 
       {/* Node Data Drawer */}
-      <NodeDataDrawer
-        node={selectedNode}
-        onClose={() => setSelectedNode(null)}
-      />
+      <NodeDataDrawer node={selectedNode} onClose={() => setSelectedNode(null)} />
     </>
   );
 };
