@@ -9,6 +9,7 @@ import { useFlow } from "@/store/flows";
 import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
+import { SubNode } from "../../components/app/SubNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
 import { StickyNote } from "../../components/app/StickyNote";
 import { NodeDataDrawer } from "../../components/app/NodeDataDrawer";
@@ -519,6 +520,13 @@ export const FlowEditor: React.FC = () => {
             const isWebhook = node.type.includes("webhook");
             const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
             const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
+
+            // Check if node has AI connection types (sub-nodes)
+            const nodeConnections = workflow?.connections?.[node.name];
+            const isSubNode = nodeConnections && Object.keys(nodeConnections).some(
+              key => key.startsWith("ai_")
+            );
+
             const status = getNodeStatus(node.id || node.name);
             const nodeId = node.id || node.name;
 
@@ -600,6 +608,8 @@ export const FlowEditor: React.FC = () => {
                     width={node.parameters?.width}
                     height={node.parameters?.height}
                   />
+                ) : isSubNode ? (
+                  <SubNode label={node.name} status={status} />
                 ) : isAI ? (
                   <AIAgentNode label={node.name} status={status} />
                 ) : (
