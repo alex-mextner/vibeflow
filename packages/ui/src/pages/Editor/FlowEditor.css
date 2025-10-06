@@ -10,10 +10,22 @@
 /* Node selection styles */
 .node-selected .node-square,
 .node-selected .ai-node-container,
-.node-selected .sub-node,
 .node-selected .sticky-note {
   box-shadow: inset 0 0 0 5px #60a5fa !important;
   transition: box-shadow 0.08s ease-out !important;
+}
+
+/* Sub-node selection - reduce border and add inset shadow */
+.node-selected .sub-node-container {
+  border: 5px solid rgba(0, 0, 0, 0.1) !important;
+  box-shadow: inset 0 0 0 5px #60a5fa !important;
+  transition: border 0.08s ease-out, box-shadow 0.08s ease-out !important;
+}
+
+/* Compensate label position when sub-node is selected */
+.node-selected .sub-node-label {
+  transform: translate(5px, -5px) !important;
+  transition: transform 0.08s ease-out !important;
 }
 
 /* Ensure border-radius is preserved for webhook nodes */

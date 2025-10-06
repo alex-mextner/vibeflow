@@ -2,6 +2,8 @@
 import { type JSX, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
+import { useLocalStorage } from "react-use";
+import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import {
@@ -243,6 +245,9 @@ export const FlowEditor: React.FC = () => {
   // User select disabled during selection (with delay for cleanup)
   const [userSelectDisabled, setUserSelectDisabled] = useState(false);
 
+  // Track if user has actually used Alt for partial selection (persisted in localStorage)
+  const [hasUsedAltSelection, setHasUsedAltSelection] = useLocalStorage("vibeflow-alt-selection-used", false);
+
   // Mouse handlers for panning/selection
   const handleMouseDown = (e: React.MouseEvent) => {
     // Don't start dragging if clicked on a connection or node
@@ -367,6 +372,22 @@ export const FlowEditor: React.FC = () => {
       setSelectedNodes(newSelectedNodes);
       setSelectedConnections(newSelectedConnections);
       setSelectionBox(null);
+
+      // Mark as used if user actually used Alt for selection
+      if (isPartialSelect) {
+        setHasUsedAltSelection(true);
+      }
+
+      // Show Alt tip only if user hasn't used Alt selection yet
+      if (!hasUsedAltSelection) {
+        // Show on unsuccessful selection (nothing selected) without Alt
+        if (newSelectedNodes.size === 0 && !isPartialSelect) {
+          toast.info("Tip: Hold Alt for partial selection", {
+            duration: 4000,
+            position: "bottom-right",
+          });
+        }
+      }
 
       // Re-enable user select after 300ms
       setTimeout(() => {
