@@ -1580,10 +1580,20 @@ export const FlowEditor: React.FC = () => {
       {/* Agent Iteration Panel Toggle Button - temporary for testing */}
       {!showAgentPanel && (
         <button
-          onClick={() => {
-            // For testing: use a mock execution ID
-            setCurrentExecutionId('exec_test_' + Date.now());
+          onClick={async () => {
+            // For testing: create mock execution and trigger chunks
+            const execId = 'exec_test_' + Date.now();
+            setCurrentExecutionId(execId);
             setShowAgentPanel(true);
+
+            // Trigger mock agent chunks
+            try {
+              const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:7576';
+              await fetch(`${apiUrl}/test/agent-chunks/${execId}`, { method: 'POST' });
+              console.log('[Test] Mock agent chunks triggered for', execId);
+            } catch (error) {
+              console.error('[Test] Failed to trigger mock chunks:', error);
+            }
           }}
           className="fixed bottom-20 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium"
           title="Open Agent Iterations (Test)"
