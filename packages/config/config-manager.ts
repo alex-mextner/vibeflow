@@ -481,4 +481,31 @@ export class ConfigManager {
 			conns.main?.flat().map((conn) => ({ from: name, ...conn })) || []
 		);
 	}
+
+	async delete(id: string): Promise<void> {
+		const workflow = this.workflows.get(id);
+		if (!workflow) throw new Error(`Workflow ${id} not found`);
+
+		console.log(`🗑️  Deleting workflow: ${id} (${workflow.name})`);
+
+		// Remove from memory
+		this.workflows.delete(id);
+
+		// Stop watching file
+		const watcher = this.fileWatchers.get(id);
+		if (watcher) {
+			watcher.close();
+			this.fileWatchers.delete(id);
+		}
+
+		// Remove watchers
+		this.watchers.delete(id);
+
+		// Delete file
+		const filePath = join(this.configDir, `${id}.json`);
+		const fs = await import('node:fs/promises');
+		await fs.unlink(filePath);
+
+		console.log(`✅ Workflow deleted successfully: ${id}`);
+	}
 }

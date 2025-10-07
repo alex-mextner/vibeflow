@@ -1,13 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
-import { useFlows, useUpdateFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
+import { useFlows, useUpdateFlow, useDeleteFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import "./FlowsPage.css";
 
 export function FlowsPage() {
   const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
   const { data: flows = [], isLoading, error } = useFlows();
   const updateFlow = useUpdateFlow();
+  const deleteFlow = useDeleteFlow();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingFlowId, setPendingFlowId] = useState<string | null>(null);
 
   useEffect(() => {
     // Set app bar content
@@ -44,6 +58,21 @@ export function FlowsPage() {
     // updateFlow.mutate({ id, workflow: { ...flow, active: checked } });
   };
 
+  const handleDeleteFlow = (e: React.MouseEvent, flowId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPendingFlowId(flowId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteFlow = async () => {
+    if (pendingFlowId) {
+      await deleteFlow.mutateAsync(pendingFlowId);
+      setPendingFlowId(null);
+      setDeleteDialogOpen(false);
+    }
+  };
+
   if (isLoading) {
     return <div className="p-4">Loading flows...</div>;
   }
@@ -63,7 +92,7 @@ export function FlowsPage() {
         <Toggle checked={isActive} onChange={(checked) => handleToggleActive(flow.id, checked)} />
         <Link
           to={`/flows/${flow.id}`}
-          className="no-underline"
+          className="no-underline flex-1"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "17px",
@@ -81,12 +110,36 @@ export function FlowsPage() {
             <span style={{ color: "var(--text-primary)" }}>{displayName[0]}</span>
           )}
         </Link>
+        <button
+          type="button"
+          onClick={(e) => handleDeleteFlow(e, flow.id)}
+          className="flow-delete-button"
+          title="Delete flow"
+        >
+          ✕
+        </button>
       </div>
     );
   };
 
   return (
     <>
+      {/* Delete Flow Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Flow</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this flow? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteFlow}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div
         className="flex flex-col items-start gap-6"
         style={{

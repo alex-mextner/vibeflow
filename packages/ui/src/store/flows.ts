@@ -52,6 +52,17 @@ export const useValidateFlow = () => {
   });
 };
 
+export const useDeleteFlow = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => configApi.deleteWorkflow(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
+    },
+  });
+};
+
 export const useGitStatus = () => {
   return useQuery({
     queryKey: ["git-status"],

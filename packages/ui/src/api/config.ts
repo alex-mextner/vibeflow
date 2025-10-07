@@ -106,4 +106,14 @@ export const configApi = {
     }
     return response.json();
   },
+
+  async deleteWorkflow(id: string): Promise<{ success: boolean }> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${id}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to delete workflow ${id}: ${response.statusText}`);
+    }
+    return response.json();
+  },
 };

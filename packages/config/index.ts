@@ -82,6 +82,17 @@ const server = Bun.serve({
       return jsonResponse({ success: true });
     }
 
+    // DELETE /configs/:id - delete workflow
+    if (configMatch && method === "DELETE") {
+      const id = configMatch[1];
+      try {
+        await manager.delete(id);
+        return jsonResponse({ success: true });
+      } catch (error) {
+        return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
+      }
+    }
+
     // POST /configs/:id/validate - validate specific workflow or provided data
     const validateMatch = url.pathname.match(/^\/configs\/([^/]+)\/validate$/);
     if (validateMatch && method === "POST") {
