@@ -363,7 +363,7 @@
 			"typeVersion": 1,
 			"position": [
 				1552,
-				-1088
+				-1198
 			],
 			"id": "04b2c843-a897-49e6-b6d1-67b3552fd6a3",
 			"name": "Brave Search 1'14",
@@ -382,7 +382,7 @@
 			"typeVersion": 1,
 			"position": [
 				1408,
-				-1088
+				-1198
 			],
 			"id": "291a9242-1c10-41b5-8e25-1dc05aa366a4",
 			"name": "OpenRouter Chat Model1",
@@ -402,7 +402,7 @@
 			"typeVersion": 1,
 			"position": [
 				1552,
-				-672
+				-792
 			],
 			"id": "5cc1dde7-a52c-4cf6-8cfa-760af6f1d446",
 			"name": "Brave Search 1'",
@@ -421,7 +421,7 @@
 			"typeVersion": 1,
 			"position": [
 				1408,
-				-672
+				-792
 			],
 			"id": "5eecdbb0-3325-43ae-8b20-b6cd40021a23",
 			"name": "OpenRouter Chat Model",
@@ -440,7 +440,7 @@
 			"typeVersion": 1,
 			"position": [
 				1536,
-				-240
+				-330
 			],
 			"id": "4ac4f342-35fa-4095-8197-1d34b4fcaa64",
 			"name": "Brave Search 1'15",
@@ -459,7 +459,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				-240
+				-330
 			],
 			"id": "b5ae44f6-919d-40b0-abd0-c657275a829a",
 			"name": "OpenRouter Chat Model2",
@@ -478,7 +478,7 @@
 			"typeVersion": 1,
 			"position": [
 				1552,
-				176
+				76
 			],
 			"id": "bb72bb6f-728c-4d1e-8ebd-c6e3d912100a",
 			"name": "Brave Search 1'16",
@@ -497,7 +497,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				176
+				76
 			],
 			"id": "8d6ee67f-6d27-4431-adf6-36ad4873faab",
 			"name": "OpenRouter Chat Model4",
@@ -516,7 +516,7 @@
 			"typeVersion": 1,
 			"position": [
 				1552,
-				624
+				454
 			],
 			"id": "0d5c8b3e-ddc6-4d82-952a-d8621f2e88f5",
 			"name": "Brave Search 1'17",
@@ -535,7 +535,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				624
+				454
 			],
 			"id": "4b43b29e-c0fa-4fc1-9eb3-b50e93559653",
 			"name": "OpenRouter Chat Model5",
@@ -554,7 +554,7 @@
 			"typeVersion": 1,
 			"position": [
 				1536,
-				1088
+				958
 			],
 			"id": "8a724bf3-ea5f-4510-b392-f893b3cd6410",
 			"name": "Brave Search 1'18",
@@ -573,32 +573,13 @@
 			"typeVersion": 1,
 			"position": [
 				1376,
-				1088
+				958
 			],
 			"id": "5b614a44-8930-4de7-a68f-2c4529c9337c",
 			"name": "OpenRouter Chat Model6",
 			"credentials": {
 				"openRouterApi": {
 					"name": "OpenRouter account"
-				}
-			}
-		},
-		{
-			"parameters": {
-				"query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Query', `Add up to 3 search requests at once, separated using OR keyword`, 'string') }}",
-				"additionalParameters": {}
-			},
-			"type": "@brave/n8n-nodes-brave-search.braveSearchTool",
-			"typeVersion": 1,
-			"position": [
-				1568,
-				1504
-			],
-			"id": "10517838-b41d-44d8-a871-2509568ab19e",
-			"name": "Brave Search 1'19",
-			"credentials": {
-				"braveSearchApi": {
-					"name": "Brave Search account"
 				}
 			}
 		},
@@ -611,7 +592,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				1504
+				1414
 			],
 			"id": "2583729f-da73-4ae8-9bfb-beeffd3c496e",
 			"name": "OpenRouter Chat Model7",
@@ -630,7 +611,7 @@
 			"typeVersion": 1,
 			"position": [
 				1536,
-				1968
+				1848
 			],
 			"id": "9ccdb1a9-4d80-4c04-b811-9c50ab2be274",
 			"name": "Brave Search 1'20",
@@ -649,7 +630,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				1968
+				1848
 			],
 			"id": "0e60b68e-6f0b-42bb-8e6d-d8b28a385cce",
 			"name": "OpenRouter Chat Model8",
@@ -669,7 +650,7 @@
 			"typeVersion": 1,
 			"position": [
 				1536,
-				2400
+				2310
 			],
 			"id": "fa68fea6-c4be-45c0-a538-6754ca3970cc",
 			"name": "Brave Search 1'21",
@@ -688,7 +669,7 @@
 			"typeVersion": 1,
 			"position": [
 				1392,
-				2400
+				2310
 			],
 			"id": "fb398dd6-8869-4386-a995-36171774a718",
 			"name": "OpenRouter Chat Model9",
@@ -1768,8 +1749,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1712,
-				352
+				1592,
+				-168
 			],
 			"id": "9a9c0da0-38c2-4ba1-9277-1456f3bd9e18",
 			"name": "OpenRouter Chat Model10",
@@ -1787,8 +1768,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1744,
-				-64
+				1604,
+				-614
 			],
 			"id": "fa9f9f1f-6d83-4737-a8e2-cddb7ae09151",
 			"name": "OpenRouter Chat Model11",
@@ -1806,8 +1787,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1664,
-				-672
+				1534,
+				-1062
 			],
 			"id": "4c1bc031-1947-41e6-8232-f9b13ac27a2c",
 			"name": "Structured Output Parser2"
@@ -1820,8 +1801,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1744,
-				-496
+				1624,
+				-1056
 			],
 			"id": "b1b89c18-4503-49b1-96ad-269c0a095ae9",
 			"name": "OpenRouter Chat Model12",
@@ -1839,8 +1820,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1664,
-				-240
+				1514,
+				-620
 			],
 			"id": "0f15a4fc-5be0-4eab-879a-7f7f06f57a32",
 			"name": "Structured Output Parser3"
@@ -1853,8 +1834,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1632,
-				176
+				1512,
+				-164
 			],
 			"id": "3d72cd0a-300b-4b9e-88d8-bf6055548f31",
 			"name": "Structured Output Parser4"
@@ -1867,8 +1848,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1744,
-				800
+				1604,
+				210
 			],
 			"id": "d70f11d8-9aad-474b-8df9-588f4ae341a9",
 			"name": "OpenRouter Chat Model14",
@@ -1886,8 +1867,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1664,
-				624
+				1514,
+				204
 			],
 			"id": "5f97abfc-c1f4-48ba-a419-d3083318beb8",
 			"name": "Structured Output Parser5"
@@ -1900,8 +1881,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1728,
-				1264
+				1608,
+				674
 			],
 			"id": "3e098030-c4e8-4117-9067-dea89cc57ecf",
 			"name": "OpenRouter Chat Model15",
@@ -1919,8 +1900,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1648,
-				1088
+				1498,
+				688
 			],
 			"id": "000d932d-1ec0-4a2a-af6a-cfe2b9f22a87",
 			"name": "Structured Output Parser6"
@@ -1933,8 +1914,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1744,
-				1680
+				1604,
+				1130
 			],
 			"id": "ebe4cac2-44f8-405f-a2b7-36b91d8d615e",
 			"name": "OpenRouter Chat Model16",
@@ -1952,8 +1933,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1648,
-				1504
+				1518,
+				1134
 			],
 			"id": "2eaec25b-4bc7-4991-a783-3c2c7c192616",
 			"name": "Structured Output Parser7"
@@ -1966,8 +1947,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1776,
-				2224
+				1616,
+				1554
 			],
 			"id": "7c9c1162-ca6d-48b9-9113-19b883bc4116",
 			"name": "OpenRouter Chat Model17",
@@ -1985,8 +1966,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1648,
-				1968
+				1528,
+				1558
 			],
 			"id": "abe243ec-b6b5-4d7e-83a7-8b65b2fb9efd",
 			"name": "Structured Output Parser8"
@@ -1999,8 +1980,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1760,
-				2576
+				1620,
+				2026
 			],
 			"id": "5365b2e5-aeaf-4f2a-beef-88c9edc4c78e",
 			"name": "OpenRouter Chat Model18",
@@ -2018,8 +1999,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1680,
-				2400
+				1530,
+				2030
 			],
 			"id": "de4ef834-41d6-4025-8998-149dda4e9ba8",
 			"name": "Structured Output Parser9"
@@ -2341,8 +2322,8 @@
 			"type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
 			"typeVersion": 1.2,
 			"position": [
-				1904,
-				1424
+				1554,
+				1414
 			],
 			"id": "fa076b32-eaac-4ff9-83fd-179df2900e13",
 			"name": "Query Data Tool2"
@@ -2467,7 +2448,7 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1472,
+				1462,
 				-1488
 			],
 			"id": "54ef59b0-0f71-464b-8217-0234d3f9e30a",
@@ -2486,8 +2467,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1488,
-				-1088
+				1478,
+				-1198
 			],
 			"id": "d7122519-11d3-4cc1-ac93-55f8216da3ce",
 			"name": "OpenRouter Chat Model21",
@@ -2505,8 +2486,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1488,
-				-672
+				1478,
+				-792
 			],
 			"id": "01ba7b10-4635-4b43-bf5f-f70f88887524",
 			"name": "OpenRouter Chat Model22",
@@ -2524,8 +2505,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1472,
-				-240
+				1462,
+				-330
 			],
 			"id": "d1309310-a076-4fb7-a128-a4a69e5cd62f",
 			"name": "OpenRouter Chat Model23",
@@ -2544,7 +2525,7 @@
 			"typeVersion": 1,
 			"position": [
 				1472,
-				1504
+				1414
 			],
 			"id": "b5ee301f-5832-45d8-8bc6-1aa96d0e05d9",
 			"name": "OpenRouter Chat Model24",
@@ -2563,7 +2544,7 @@
 			"typeVersion": 1,
 			"position": [
 				1472,
-				1968
+				1848
 			],
 			"id": "0eeed544-dc95-4834-ac13-aacf92c68ca5",
 			"name": "OpenRouter Chat Model25",
@@ -2601,7 +2582,7 @@
 			"typeVersion": 1,
 			"position": [
 				1472,
-				2400
+				2310
 			],
 			"id": "ebe6f007-5e3f-45d6-a017-74137dcc5372",
 			"name": "OpenRouter Chat Model27",
@@ -2620,7 +2601,7 @@
 			"typeVersion": 1,
 			"position": [
 				1472,
-				176
+				76
 			],
 			"id": "b3092cd0-11c6-46f3-ba26-7f00b2fdb755",
 			"name": "OpenRouter Chat Model28",
@@ -2639,7 +2620,7 @@
 			"typeVersion": 1,
 			"position": [
 				1472,
-				624
+				454
 			],
 			"id": "76c26e87-6a47-4be9-aa40-b136b3856ac4",
 			"name": "OpenRouter Chat Model29",
@@ -2658,7 +2639,7 @@
 			"typeVersion": 1,
 			"position": [
 				1456,
-				1088
+				958
 			],
 			"id": "fedde402-84b0-473f-b59d-9f78df2e11c4",
 			"name": "OpenRouter Chat Model30",
@@ -3093,11 +3074,6 @@
 						"index": 0
 					}
 				]
-			]
-		},
-		"Brave Search 1'19": {
-			"ai_tool": [
-				[]
 			]
 		},
 		"OpenRouter Chat Model7": {
