@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
 import { BottomToolbar } from "./Editor/components/BottomToolbar";
 import {
@@ -98,7 +99,7 @@ export function ExecutionsPage() {
             (c: any) =>
               c.type === chunk.type &&
               c.metadata?.timestamp === chunk.metadata?.timestamp &&
-              c.metadata?.nodeName === chunk.metadata?.nodeName
+              c.metadata?.nodeName === chunk.metadata?.nodeName,
           );
 
           if (existingChunkIndex !== -1 && skipHistoricalChunks) {
@@ -208,6 +209,19 @@ export function ExecutionsPage() {
       setStopDetailDialogOpen(false);
     }
   };
+
+  // Confirm delete in dialog: Cmd+Backspace
+  useHotkeys(
+    "mod+backspace",
+    (e) => {
+      e.preventDefault();
+      if (deleteDialogOpen) {
+        confirmDeleteExecution();
+      }
+    },
+    { enableOnFormTags: true },
+    [deleteDialogOpen, pendingExecutionId],
+  );
 
   const renderExecutionRow = (execution: (typeof executions.value)[0]) => {
     const statusColors = getStatusColor(execution.status);

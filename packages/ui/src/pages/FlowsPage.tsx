@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import { useFlows, useUpdateFlow, useDeleteFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
@@ -72,6 +73,19 @@ export function FlowsPage() {
       setDeleteDialogOpen(false);
     }
   };
+
+  // Confirm delete in dialog: Cmd+Backspace
+  useHotkeys(
+    "mod+backspace",
+    (e) => {
+      e.preventDefault();
+      if (deleteDialogOpen) {
+        confirmDeleteFlow();
+      }
+    },
+    { enableOnFormTags: true },
+    [deleteDialogOpen, pendingFlowId]
+  );
 
   if (isLoading) {
     return <div className="p-4">Loading flows...</div>;
