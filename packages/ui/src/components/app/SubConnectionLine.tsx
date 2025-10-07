@@ -18,6 +18,7 @@ interface AIConnectionLineProps {
   isSelected?: boolean; // Выделена ли связь
   isHovered?: boolean; // Наведён ли курсор
   connectionId?: string; // ID связи для выделения
+  zIndex?: number; // z-index для контроля наложения
 }
 
 export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
@@ -32,6 +33,7 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   isSelected = false,
   isHovered = false,
   connectionId,
+  zIndex = 1,
 }) => {
   // Защита от невалидных координат
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -93,6 +95,7 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
         height: `${height}px`,
         cursor: "pointer",
         pointerEvents: "none",
+        zIndex,
       }}
       data-ai-connection="true"
       data-connection-id={connectionId}

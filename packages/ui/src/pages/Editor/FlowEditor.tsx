@@ -1195,6 +1195,7 @@ export const FlowEditor: React.FC = () => {
               isSelected={isSelected}
               isHovered={isHovered}
               connectionId={connectionId}
+              zIndex={isSelected || isHovered ? 100 : 1}
             />,
           );
         });
@@ -1254,6 +1255,7 @@ export const FlowEditor: React.FC = () => {
                 isSelected={isSelected}
                 isHovered={isHovered}
                 connectionId={connectionId}
+                zIndex={isSelected || isHovered ? 100 : 1}
               />,
             );
           });
