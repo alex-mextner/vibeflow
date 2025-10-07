@@ -1,5 +1,5 @@
 {
-	"name": "ProofPRO Bot",
+	"name": "1",
 	"nodes": [
 		{
 			"parameters": {
@@ -9,8 +9,8 @@
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 2,
 			"position": [
-				240,
-				-960
+				1550,
+				210
 			],
 			"id": "status-01-1"
 		},
@@ -25,8 +25,8 @@
 			"type": "n8n-nodes-base.httpRequest",
 			"typeVersion": 3,
 			"position": [
-				720,
-				-960
+				2030,
+				210
 			],
 			"id": "load-prompt-01-1"
 		}

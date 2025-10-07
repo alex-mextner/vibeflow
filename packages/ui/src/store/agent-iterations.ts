@@ -40,7 +40,6 @@ export function processChunk(chunk: StructuredChunk) {
   }
 
   const current = agentExecutions.value.get(executionId);
-  console.log('[AgentStore] Processing chunk:', { type: chunk.type, executionId, hasCurrent: !!current });
 
   switch (chunk.type) {
     case 'begin':
