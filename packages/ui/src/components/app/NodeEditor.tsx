@@ -416,47 +416,61 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 							<PanelResizeHandle className={`w-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 
-							{/* Right Sidebar - Output */}
+							{/* Right Sidebar - Output & Errors */}
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
-								<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
-									<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
-										<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-											{node.error ? 'ERROR' : 'OUTPUT'}
-										</h3>
-									</div>
-									<div className="flex-1 overflow-auto">
-										{node.error ? (
-											<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a1010]' : 'bg-red-50'}`}>
-												<div className={`p-4 ${isDark ? 'text-red-300' : 'text-red-900'}`}>
-													<div className="font-semibold mb-2">{node.error.message}</div>
-													{node.error.stack && (
-														<details className="mt-2">
-															<summary className="text-xs cursor-pointer hover:underline">Stack trace</summary>
-															<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400' : 'text-red-800'}`}>
-																{node.error.stack}
-															</pre>
-														</details>
-													)}
-												</div>
+								<PanelGroup direction="vertical">
+									{/* Output Panel */}
+									<Panel defaultSize={node.error ? 50 : 100} minSize={30}>
+										<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
+											<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
 											</div>
-										) : (
-											<Editor
-												height="100%"
-												defaultLanguage="json"
-												value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
-												theme={isDark ? "vs-dark" : "vs"}
-												options={{
-													readOnly: true,
-													minimap: { enabled: false },
-													fontSize: 12,
-													lineNumbers: "off",
-													scrollBeyondLastLine: false,
-													automaticLayout: true,
-												}}
-											/>
-										)}
-									</div>
-								</div>
+											<div className="flex-1 overflow-auto">
+												<Editor
+													height="100%"
+													defaultLanguage="json"
+													value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
+													theme={isDark ? "vs-dark" : "vs"}
+													options={{
+														readOnly: true,
+														minimap: { enabled: false },
+														fontSize: 12,
+														lineNumbers: "off",
+														scrollBeyondLastLine: false,
+														automaticLayout: true,
+													}}
+												/>
+											</div>
+										</div>
+									</Panel>
+
+									{/* Errors Panel - only show if there's an error */}
+									{node.error && (
+										<>
+											<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
+											<Panel defaultSize={50} minSize={20}>
+												<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a1010]' : 'bg-red-50'}`}>
+													<div className={`px-4 py-2 border-b ${isDark ? 'border-red-900/50 bg-red-900/20' : 'border-red-200 bg-red-100'}`}>
+														<h3 className={`text-xs font-semibold ${isDark ? 'text-red-400' : 'text-red-700'}`}>ERRORS</h3>
+													</div>
+													<div className="flex-1 overflow-auto p-4">
+														<div className={`${isDark ? 'text-red-300' : 'text-red-900'}`}>
+															<div className="font-semibold mb-2">{node.error.message}</div>
+															{node.error.stack && (
+																<details className="mt-2">
+																	<summary className="text-xs cursor-pointer hover:underline">Stack trace</summary>
+																	<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400' : 'text-red-800'}`}>
+																		{node.error.stack}
+																	</pre>
+																</details>
+															)}
+														</div>
+													</div>
+												</div>
+											</Panel>
+										</>
+									)}
+								</PanelGroup>
 							</Panel>
 						</PanelGroup>
 					)}
