@@ -12,6 +12,74 @@ VibeFlow is a comprehensive workflow runner interface built with React and TypeS
 
 **@repo/ui** - React-приложение с визуальным редактором workflow. Показывает ноды, связи, поддерживает real-time обновления через WebSocket от @repo/config.
 
+## UI Guidelines
+
+### Dialogs and Alerts
+
+**IMPORTANT:** Never use native `alert()`, `confirm()`, or `window.alert()`/`window.confirm()` in the UI.
+
+Always use shadcn/ui `AlertDialog` component instead:
+
+```tsx
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+// For confirmation dialogs
+<AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+  <AlertDialogContent>
+    <AlertDialogHeader>
+      <AlertDialogTitle>Confirm Action</AlertDialogTitle>
+      <AlertDialogDescription>
+        Are you sure you want to proceed?
+      </AlertDialogDescription>
+    </AlertDialogHeader>
+    <AlertDialogFooter>
+      <AlertDialogCancel>Cancel</AlertDialogCancel>
+      <AlertDialogAction onClick={handleConfirm}>Confirm</AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+</AlertDialog>
+
+// For error/info dialogs
+<AlertDialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
+  <AlertDialogContent>
+    <AlertDialogHeader>
+      <AlertDialogTitle>Error</AlertDialogTitle>
+      <AlertDialogDescription>{errorMessage}</AlertDialogDescription>
+    </AlertDialogHeader>
+    <AlertDialogFooter>
+      <AlertDialogAction>OK</AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+</AlertDialog>
+```
+
+### Keyboard Shortcuts for Dialogs
+
+All confirmation dialogs (delete, discard changes, etc.) should support `Cmd+Backspace` (or `Ctrl+Backspace` on Windows/Linux) to confirm the action:
+
+```tsx
+useHotkeys(
+  "mod+backspace",
+  (e) => {
+    e.preventDefault();
+    if (dialogOpen) {
+      handleConfirm();
+    }
+  },
+  { enableOnFormTags: true },
+  [dialogOpen]
+);
+```
+
 ## Features
 
 ### 🎨 Modern UI Design

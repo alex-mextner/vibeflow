@@ -4,6 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "../ui/alert-dialog";
 
 // Recursive parameter form component
 interface ParameterFormProps {
@@ -135,6 +145,9 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const [loading, setLoading] = useState(true);
 	const editorRef = useRef<any>(null);
 	const monacoRef = useRef<any>(null);
+	const [errorDialogOpen, setErrorDialogOpen] = useState(false);
+	const [errorMessage, setErrorMessage] = useState("");
+	const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
 
 	// Detect system theme
 	const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -192,7 +205,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			// Don't close modal after save
 		} catch (err) {
 			console.error("Failed to save node:", err);
-			alert(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`);
+			setErrorMessage(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`);
+			setErrorDialogOpen(true);
 		}
 	}, [node, workflowId, parameters, isDirty]);
 
@@ -216,18 +230,31 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			e.preventDefault();
 
 			if (isDirty) {
-				const shouldDiscard = window.confirm(
-					"У вас есть несохраненные изменения. Отменить изменения и закрыть?",
-				);
-				if (shouldDiscard) {
-					onClose();
-				}
+				setDiscardDialogOpen(true);
 			} else {
 				onClose();
 			}
 		},
 		{ enableOnFormTags: true },
 		[onClose, isDirty],
+	);
+
+	const handleDiscardChanges = () => {
+		setDiscardDialogOpen(false);
+		onClose();
+	};
+
+	// Confirm discard in dialog: Cmd+Backspace
+	useHotkeys(
+		"mod+backspace",
+		(e) => {
+			e.preventDefault();
+			if (discardDialogOpen) {
+				handleDiscardChanges();
+			}
+		},
+		{ enableOnFormTags: true },
+		[discardDialogOpen]
 	);
 
 	const handleBackdropClick = async (e: React.MouseEvent) => {
@@ -476,6 +503,35 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 					)}
 				</div>
 			</div>
+
+			{/* Error Dialog */}
+			<AlertDialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Ошибка</AlertDialogTitle>
+						<AlertDialogDescription>{errorMessage}</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogAction>OK</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+
+			{/* Discard Changes Dialog */}
+			<AlertDialog open={discardDialogOpen} onOpenChange={setDiscardDialogOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Несохраненные изменения</AlertDialogTitle>
+						<AlertDialogDescription>
+							У вас есть несохраненные изменения. Отменить изменения и закрыть?
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Отмена</AlertDialogCancel>
+						<AlertDialogAction onClick={handleDiscardChanges}>Отменить изменения</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 };

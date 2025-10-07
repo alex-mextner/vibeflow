@@ -187,6 +187,10 @@ export const FlowEditor: React.FC = () => {
   // Delete confirmation dialog
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
+  // Error dialog
+  const [deleteErrorDialogOpen, setDeleteErrorDialogOpen] = useState(false);
+  const [deleteErrorMessage, setDeleteErrorMessage] = useState("");
+
   // Track last click time for double-click detection
   const lastClickTimeRef = useRef<{ [nodeId: string]: number }>({});
 
@@ -1060,7 +1064,8 @@ export const FlowEditor: React.FC = () => {
       setShowDeleteDialog(false);
     } catch (error) {
       console.error("Failed to delete items:", error);
-      alert(`Ошибка при удалении: ${error instanceof Error ? error.message : String(error)}`);
+      setDeleteErrorMessage(`Ошибка при удалении: ${error instanceof Error ? error.message : String(error)}`);
+      setDeleteErrorDialogOpen(true);
       setShowDeleteDialog(false);
     }
   };
@@ -1751,6 +1756,19 @@ export const FlowEditor: React.FC = () => {
           <AlertDialogFooter>
             <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteNodes}>Удалить</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Error Dialog */}
+      <AlertDialog open={deleteErrorDialogOpen} onOpenChange={setDeleteErrorDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ошибка</AlertDialogTitle>
+            <AlertDialogDescription>{deleteErrorMessage}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction>OK</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
