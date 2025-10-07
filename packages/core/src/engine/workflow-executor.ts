@@ -270,19 +270,41 @@ export class WorkflowExecutor {
       return result;
     }
 
-    // Continue to next node if not waiting
-    const nextNodes = this.getNextNodes(workflow, node);
-    if (nextNodes.length > 0) {
-      // For now, just execute the first next node
-      // TODO: Handle parallel execution
-      return await this.executeFromNode(
-        workflow,
-        nextNodes[0]!,
-        result[0] || [],
-        runExecutionData,
-        additionalData,
-        mode
-      );
+    // Continue to next nodes based on which outputs have data
+    const connections = workflow.connections[node.name];
+    if (connections && connections.main) {
+      // Iterate through each output index
+      for (let outputIndex = 0; outputIndex < result.length; outputIndex++) {
+        const outputData = result[outputIndex];
+
+        // Skip empty outputs
+        if (!outputData || outputData.length === 0) {
+          continue;
+        }
+
+        // Get connections for this specific output index
+        const outputConnections = connections.main[outputIndex];
+        if (!outputConnections || outputConnections.length === 0) {
+          continue;
+        }
+
+        // Execute all nodes connected to this output
+        for (const connection of outputConnections) {
+          const nextNode = workflow.nodes.find(n => n.name === connection.node);
+          if (nextNode) {
+            await this.executeFromNode(
+              workflow,
+              nextNode,
+              outputData,
+              runExecutionData,
+              additionalData,
+              mode
+            );
+          }
+        }
+      }
+
+      return result;
     }
 
     // No more nodes - execution completed
