@@ -138,7 +138,7 @@ export class NodeLoader {
 
         // Find exported node classes
         // n8n nodes typically export the node class directly or as a property
-        const nodeClasses = this.extractNodeClasses(module);
+        const nodeClasses = this.extractNodeClasses(module, pkg.name);
 
         for (const [nodeType, NodeClass] of Object.entries(nodeClasses)) {
           registry[nodeType] = NodeClass;
@@ -155,7 +155,7 @@ export class NodeLoader {
   /**
    * Extract node classes from imported module
    */
-  private extractNodeClasses(module: any): Record<string, new () => Node> {
+  private extractNodeClasses(module: any, packageName?: string): Record<string, new () => Node> {
     const classes: Record<string, new () => Node> = {};
 
     // Handle CommonJS modules (exports are in module.default for Bun)
@@ -168,7 +168,27 @@ export class NodeLoader {
           // Create instance to get description
           const instance = new (value as any)();
           if (instance.description?.name) {
-            classes[instance.description.name] = value as new () => Node;
+            const NodeClass = value as new () => Node;
+            const shortName = instance.description.name;
+
+            // Register by short name (e.g., "braveSearch")
+            classes[shortName] = NodeClass;
+
+            // For external nodes, also register by package-based names
+            if (packageName) {
+              // Register by package name (e.g., "@brave/n8n-nodes-brave-search")
+              classes[packageName] = NodeClass;
+
+              // Register by package.nodeName (e.g., "@brave/n8n-nodes-brave-search.braveSearch")
+              classes[`${packageName}.${shortName}`] = NodeClass;
+
+              // If usableAsTool, register with Tool suffix
+              // (e.g., "@brave/n8n-nodes-brave-search.braveSearchTool")
+              if (instance.description?.usableAsTool) {
+                classes[`${packageName}.${shortName}Tool`] = NodeClass;
+                console.log(`✓ Registered tool node: ${packageName}.${shortName}Tool`);
+              }
+            }
           }
         } catch (error) {
           console.warn(`Failed to instantiate node class ${key}:`, error);
