@@ -632,7 +632,7 @@ BRAVE_SEARCH_API_KEY=your_key_here
 
 ```bash
 cd packages/core
-bun run run-big.ts
+bun run dev
 ```
 
 Вы увидите:
@@ -927,7 +927,7 @@ bun add n8n-nodes-playwright-scripts
 ```bash
 # Запустить в foreground для просмотра логов
 cd packages/core
-bun run run-big.ts
+bun run dev
 ```
 
 ### Изменить порт

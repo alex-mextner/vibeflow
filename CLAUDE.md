@@ -536,7 +536,7 @@ BRAVE_SEARCH_API_KEY=your_key
 
 # Run server
 cd packages/core
-bun run run-big.ts
+bun run dev
 ```
 
 Server starts at `http://localhost:7576`
