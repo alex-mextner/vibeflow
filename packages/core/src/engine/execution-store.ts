@@ -9,6 +9,8 @@ import type {
   IWorkflowExecuteAdditionalData,
 } from '../types/index.ts';
 import type { NodeExecutionStatus } from '../types/execution-status.ts';
+import type { DatabaseService } from '../database/database-service.ts';
+import type { ExecutionRecord, NodeStateRecord } from '../database/types.ts';
 
 export interface NodeExecutionState {
   nodeId: string;
@@ -44,6 +46,11 @@ export interface ActiveExecution {
 export class ExecutionStore {
   private executions = new Map<string, StoredExecution>();
   private activeExecutions = new Map<string, ActiveExecution>();
+  private database?: DatabaseService;
+
+  constructor(database?: DatabaseService) {
+    this.database = database;
+  }
 
   save(execution: StoredExecution): void {
     this.executions.set(execution.id, execution);
@@ -75,16 +82,39 @@ export class ExecutionStore {
 
   // Active execution management
   createActiveExecution(id: string, workflowId?: string): void {
+    const startTime = Date.now();
     this.activeExecutions.set(id, {
       id,
       workflowId,
       nodeStates: new Map(),
-      startTime: Date.now(),
+      startTime,
     });
+
+    // Save to database
+    if (this.database) {
+      const record: ExecutionRecord = {
+        id,
+        workflow_id: workflowId,
+        status: 'running',
+        start_time: startTime,
+        created_at: startTime,
+      };
+      this.database.createExecution(record);
+    }
   }
 
   deleteActiveExecution(id: string): void {
     this.activeExecutions.delete(id);
+    // Don't delete from DB - keep for history
+  }
+
+  /**
+   * Complete execution (update status in DB)
+   */
+  completeExecution(id: string, status: 'completed' | 'error', endTime?: number): void {
+    if (this.database) {
+      this.database.updateExecutionStatus(id, status, endTime || Date.now());
+    }
   }
 
   getActiveExecution(id: string): ActiveExecution | undefined {
@@ -101,7 +131,6 @@ export class ExecutionStore {
     const activeExec = this.activeExecutions.get(executionId);
     if (activeExec) {
       activeExec.nodeStates.set(nodeState.nodeId, nodeState);
-      return;
     }
 
     // Fallback to stored execution
@@ -109,6 +138,34 @@ export class ExecutionStore {
     if (execution) {
       execution.nodeStates.set(nodeState.nodeId, nodeState);
     }
+
+    // Save to database
+    if (this.database) {
+      const record: NodeStateRecord = {
+        execution_id: executionId,
+        node_id: nodeState.nodeId,
+        node_name: nodeState.nodeName,
+        status: this.mapNodeStatusToDb(nodeState.status),
+        input_data: nodeState.input ? JSON.stringify(nodeState.input) : undefined,
+        output_data: nodeState.output ? JSON.stringify(nodeState.output) : undefined,
+        start_time: nodeState.startTime,
+        end_time: nodeState.endTime,
+        error_message: nodeState.error?.message,
+        error_stack: nodeState.error?.stack,
+        created_at: Date.now(),
+      };
+      this.database.saveNodeState(record);
+    }
+  }
+
+  private mapNodeStatusToDb(
+    status: NodeExecutionStatus
+  ): 'idle' | 'executing' | 'success' | 'error' | 'paused' {
+    // Map NodeExecutionStatus to DB status
+    if (status === 'executing') return 'executing';
+    if (status === 'success') return 'success';
+    if (status === 'error') return 'error';
+    return 'idle';
   }
 
   // Get node state for an execution

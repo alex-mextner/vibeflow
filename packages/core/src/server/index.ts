@@ -3,6 +3,7 @@
  */
 
 import type { ServerWebSocket } from "bun";
+import { DatabaseService } from "../database/database-service.ts";
 import { ExecutionStore } from "../engine/execution-store.ts";
 import { NodeLoader } from "../engine/node-loader.ts";
 import { WebhookRegistry } from "../engine/webhook-registry.ts";
@@ -27,11 +28,17 @@ export interface ServerConfig {
    * @default process.cwd()
    */
   projectRoot?: string;
+  /**
+   * Database path for SQLite persistence
+   * @default "packages/core/data/vibeflow.db"
+   */
+  databasePath?: string;
 }
 
 export class VibeflowServer {
   private executor: WorkflowExecutor | undefined;
-  private executionStore = new ExecutionStore();
+  private database: DatabaseService;
+  private executionStore: ExecutionStore;
   private webhookRegistry = new WebhookRegistry();
   private nodeRegistry: NodeRegistry;
   private loadedNodes: string[] = [];
@@ -44,6 +51,12 @@ export class VibeflowServer {
     private config: ServerConfig = {}
   ) {
     this.nodeRegistry = builtinNodeRegistry;
+
+    // Initialize database
+    this.database = new DatabaseService(config.databasePath);
+
+    // Initialize execution store with database
+    this.executionStore = new ExecutionStore(this.database);
   }
 
   /**
@@ -155,6 +168,10 @@ export class VibeflowServer {
       return;
     }
 
+    // 1. Save chunk to database
+    this.database.saveChunk(chunk);
+
+    // 2. Send to active SSE clients
     const clients = this.sseClients.get(executionId);
     if (!clients || clients.size === 0) {
       return;
@@ -318,10 +335,17 @@ export class VibeflowServer {
             start: (controller) => {
               // Register this client
               this.registerSSEClient(executionId, controller);
+              const encoder = new TextEncoder();
 
               // Send initial comment to keep connection alive
-              const encoder = new TextEncoder();
               controller.enqueue(encoder.encode(`: SSE stream started for ${executionId}\n\n`));
+
+              // Load and send historical chunks from database
+              const historicalChunks = this.database.getChunks(executionId);
+              for (const chunk of historicalChunks) {
+                const data = `event: chunk\ndata: ${JSON.stringify(chunk)}\n\n`;
+                controller.enqueue(encoder.encode(data));
+              }
             },
             cancel: () => {
               // Client disconnected - cleanup happens in sendChunkToSSE
@@ -476,6 +500,50 @@ export class VibeflowServer {
           }
         }
 
+        // API: GET /api/executions - List all executions with pagination
+        if (req.method === "GET" && path === "/api/executions") {
+          const limit = parseInt(url.searchParams.get("limit") || "50");
+          const offset = parseInt(url.searchParams.get("offset") || "0");
+          const executions = this.database.getAllExecutions(limit, offset);
+          return jsonResponse(executions);
+        }
+
+        // API: GET /api/executions/:id - Get execution details with chunks and node states
+        if (req.method === "GET" && path.startsWith("/api/executions/") && !path.endsWith("/chunks")) {
+          const executionId = path.slice("/api/executions/".length);
+
+          if (!executionId) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          const execution = this.database.getExecution(executionId);
+
+          if (!execution) {
+            return jsonResponse({ error: "Execution not found" }, 404);
+          }
+
+          const chunks = this.database.getChunks(executionId);
+          const nodeStates = this.database.getNodeStates(executionId);
+
+          return jsonResponse({
+            ...execution,
+            chunks,
+            nodeStates,
+          });
+        }
+
+        // API: GET /api/executions/:id/chunks - Get chunks for execution
+        if (req.method === "GET" && path.startsWith("/api/executions/") && path.endsWith("/chunks")) {
+          const executionId = path.slice("/api/executions/".length, -"/chunks".length);
+
+          if (!executionId) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          const chunks = this.database.getChunks(executionId);
+          return jsonResponse(chunks);
+        }
+
         // Status route: GET /status
         if (req.method === "GET" && path === "/status") {
           const activationWebhooks = Array.from(
@@ -483,7 +551,7 @@ export class VibeflowServer {
           ).map(([path, info]) => ({
             path,
             httpMethod: info.httpMethod,
-            workflow: info.workflow.name || 'unnamed',
+            workflow: info.workflow.meta?.instanceId || 'unnamed',
             webhookNode: info.webhookNodeName,
           }));
 
@@ -554,6 +622,10 @@ export class VibeflowServer {
     );
     console.log(`   GET  ${baseUrl}/status - Server status`);
     console.log(`   GET  ${baseUrl}/nodes - List all available nodes`);
+    console.log(`   GET  ${baseUrl}/api/executions - List all executions`);
+    console.log(`   GET  ${baseUrl}/api/executions/:id - Get execution details`);
+    console.log(`   GET  ${baseUrl}/api/executions/:id/chunks - Get execution chunks`);
+    console.log(`   GET  ${baseUrl}/sse/execution/:id - SSE stream for execution`);
     console.log(`   WS   ${wsUrl}/ws/execution - Execution status updates`);
 
     return server;

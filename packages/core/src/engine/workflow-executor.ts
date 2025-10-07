@@ -204,6 +204,11 @@ export class WorkflowExecutor {
         input: inputData, // Include input data that caused the error
       });
 
+      // Mark execution as error in database
+      const executionId = additionalData.executionId || 'unknown';
+      this.executionStore.completeExecution(executionId, 'error');
+      this.executionStore.deleteActiveExecution(executionId);
+
       throw error;
     }
 
@@ -278,6 +283,11 @@ export class WorkflowExecutor {
         mode
       );
     }
+
+    // No more nodes - execution completed
+    const executionId = additionalData.executionId || 'unknown';
+    this.executionStore.completeExecution(executionId, 'completed');
+    this.executionStore.deleteActiveExecution(executionId);
 
     return result;
   }
