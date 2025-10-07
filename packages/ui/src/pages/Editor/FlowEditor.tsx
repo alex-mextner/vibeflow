@@ -181,6 +181,7 @@ export const FlowEditor: React.FC = () => {
     parameters?: Record<string, any>;
     input?: any;
     output?: any;
+    error?: { message: string; stack?: string };
   } | null>(null);
 
   // Delete confirmation dialog
@@ -1443,6 +1444,7 @@ export const FlowEditor: React.FC = () => {
                     parameters: node.parameters,
                     input: data?.input,
                     output: data?.output,
+                    error: data?.error,
                   });
                   lastClickTimeRef.current[nodeId] = 0; // Reset
                   return;

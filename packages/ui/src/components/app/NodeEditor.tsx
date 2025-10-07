@@ -121,6 +121,7 @@ interface NodeEditorProps {
 		parameters?: Record<string, any>;
 		input?: any;
 		output?: any;
+		error?: { message: string; stack?: string };
 	} | null;
 	workflowId: string;
 	onClose: () => void;
@@ -419,23 +420,41 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
 								<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
 									<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
-										<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
+										<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+											{node.error ? 'ERROR' : 'OUTPUT'}
+										</h3>
 									</div>
 									<div className="flex-1 overflow-auto">
-										<Editor
-											height="100%"
-											defaultLanguage="json"
-											value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
-											theme={isDark ? "vs-dark" : "vs"}
-											options={{
-												readOnly: true,
-												minimap: { enabled: false },
-												fontSize: 12,
-												lineNumbers: "off",
-												scrollBeyondLastLine: false,
-												automaticLayout: true,
-											}}
-										/>
+										{node.error ? (
+											<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a1010]' : 'bg-red-50'}`}>
+												<div className={`p-4 ${isDark ? 'text-red-300' : 'text-red-900'}`}>
+													<div className="font-semibold mb-2">{node.error.message}</div>
+													{node.error.stack && (
+														<details className="mt-2">
+															<summary className="text-xs cursor-pointer hover:underline">Stack trace</summary>
+															<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400' : 'text-red-800'}`}>
+																{node.error.stack}
+															</pre>
+														</details>
+													)}
+												</div>
+											</div>
+										) : (
+											<Editor
+												height="100%"
+												defaultLanguage="json"
+												value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
+												theme={isDark ? "vs-dark" : "vs"}
+												options={{
+													readOnly: true,
+													minimap: { enabled: false },
+													fontSize: 12,
+													lineNumbers: "off",
+													scrollBeyondLastLine: false,
+													automaticLayout: true,
+												}}
+											/>
+										)}
 									</div>
 								</div>
 							</Panel>

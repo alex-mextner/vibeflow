@@ -95,7 +95,7 @@ export function useExecutionWebSocket(
     Map<string, NodeExecutionStatus>
   >(new Map());
   const [nodeData, setNodeData] = useState<
-    Map<string, { input?: any; output?: any }>
+    Map<string, { input?: any; output?: any; error?: { message: string; stack?: string } }>
   >(new Map());
   const [isConnected, setIsConnected] = useState(false);
   const [lastMessage, setLastMessage] = useState<ExecutionStatusMessage | null>(
@@ -178,6 +178,7 @@ export function useExecutionWebSocket(
                   next.set(nodeState.nodeId, {
                     input: nodeState.input,
                     output: nodeState.output,
+                    error: nodeState.error,
                   });
                 }
                 break;
@@ -201,12 +202,11 @@ export function useExecutionWebSocket(
                 }
                 break;
               case "node.execution.error":
-                if (message.input) {
-                  next.set(message.nodeId, {
-                    input: message.input,
-                    output: prev.get(message.nodeId)?.output
-                  });
-                }
+                next.set(message.nodeId, {
+                  input: message.input || prev.get(message.nodeId)?.input,
+                  output: prev.get(message.nodeId)?.output,
+                  error: message.error,
+                });
                 break;
             }
 

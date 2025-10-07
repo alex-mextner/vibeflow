@@ -55,8 +55,8 @@ export class SplitInBatches extends Node {
     const items = context.getInputData();
     const returnData: INodeExecutionData[] = [];
 
-    // Get batch size
-    const batchSize = context.getNodeParameter('batchSize', 0) as number;
+    // Get batch size with fallback to default (10)
+    const batchSize = context.getNodeParameter('batchSize', 0, 10) as number;
     const options = context.getNodeParameter('options', 0, {}) as any;
 
     if (batchSize <= 0) {
