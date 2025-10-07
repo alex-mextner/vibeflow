@@ -6,6 +6,7 @@ import type {
   ISupplyDataFunctions,
   SupplyData,
 } from '../../../../src/types/index.ts';
+import { jsonExampleToZod, jsonSchemaToZod, parseJsonSafely } from './schema-converter.ts';
 
 /**
  * Structured Output Parser Node
@@ -96,16 +97,47 @@ export class OutputParserStructured extends Node {
   async supplyData(context: ISupplyDataFunctions, itemIndex: number): Promise<SupplyData> {
     const schemaType = context.getNodeParameter('schemaType', itemIndex, 'fromJson') as string;
 
-    // For simplicity, we'll use a basic Zod schema
-    // In big.json, the output parser doesn't have parameters - it just passes through
-    // So we'll create a simple pass-through schema
-    const schema = z.object({
-      generated_questions: z.array(z.any()).optional(),
-      web_fetch_results: z.array(z.any()).optional(),
-      research_focus: z.any().optional(),
-    }).passthrough(); // Allow any additional properties
+    let zodSchema: z.ZodType<any>;
 
-    const parser = StructuredOutputParser.fromZodSchema(schema);
+    if (schemaType === 'fromJson') {
+      // Generate schema from example JSON
+      const jsonSchemaExample = context.getNodeParameter('jsonSchemaExample', itemIndex, '') as string;
+
+      if (!jsonSchemaExample || jsonSchemaExample.trim() === '') {
+        // Fallback to passthrough schema
+        zodSchema = z.object({}).passthrough();
+      } else {
+        const exampleData = parseJsonSafely(jsonSchemaExample);
+        if (exampleData) {
+          zodSchema = jsonExampleToZod(exampleData);
+        } else {
+          console.warn('Failed to parse jsonSchemaExample, using passthrough schema');
+          zodSchema = z.object({}).passthrough();
+        }
+      }
+    } else if (schemaType === 'manual') {
+      // Use manually defined JSON Schema
+      const inputSchema = context.getNodeParameter('inputSchema', itemIndex, '') as string;
+
+      if (!inputSchema || inputSchema.trim() === '') {
+        // Fallback to passthrough schema
+        zodSchema = z.object({}).passthrough();
+      } else {
+        const schemaData = parseJsonSafely(inputSchema);
+        if (schemaData) {
+          zodSchema = jsonSchemaToZod(schemaData);
+        } else {
+          console.warn('Failed to parse inputSchema, using passthrough schema');
+          zodSchema = z.object({}).passthrough();
+        }
+      }
+    } else {
+      // Unknown schema type - fallback to passthrough
+      console.warn(`Unknown schemaType: ${schemaType}, using passthrough schema`);
+      zodSchema = z.object({}).passthrough();
+    }
+
+    const parser = StructuredOutputParser.fromZodSchema(zodSchema);
 
     return {
       response: parser,
