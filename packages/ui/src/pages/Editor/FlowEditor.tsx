@@ -607,6 +607,12 @@ export const FlowEditor: React.FC = () => {
       // Finalize node drag - persist positions via API
       const offset = nodeDragState.currentOffset || { x: 0, y: 0 };
 
+      // If no actual movement, just clear drag state
+      if (offset.x === 0 && offset.y === 0) {
+        setNodeDragState(null);
+        return;
+      }
+
       // Immediately set optimistic positions (prevents any jump)
       const newOptimistic = new Map<string, [number, number]>();
       nodeDragState.startPositions.forEach((startPos, nodeId) => {
@@ -620,9 +626,15 @@ export const FlowEditor: React.FC = () => {
       setNodeDragState(null);
 
       try {
-        // Update all dragged nodes' positions via API
-        const updatePromises = Array.from(nodeDragState.startPositions.entries()).map(
-          async ([nodeId, startPos]) => {
+        // Update all dragged nodes' positions via API (only if position changed)
+        const updatePromises = Array.from(nodeDragState.startPositions.entries())
+          .filter(([_nodeId, startPos]) => {
+            // Skip PATCH if position hasn't changed
+            const newX = startPos.x + offset.x;
+            const newY = startPos.y + offset.y;
+            return newX !== startPos.x || newY !== startPos.y;
+          })
+          .map(async ([nodeId, startPos]) => {
             const newX = startPos.x + offset.x;
             const newY = startPos.y + offset.y;
 
@@ -644,8 +656,7 @@ export const FlowEditor: React.FC = () => {
             }
 
             return response.json();
-          }
-        );
+          });
 
         await Promise.all(updatePromises);
         // useEffect will clear optimisticPositions when WebSocket update arrives
