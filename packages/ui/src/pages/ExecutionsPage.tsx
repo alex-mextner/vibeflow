@@ -14,6 +14,16 @@ import {
   formatDate,
   type ExecutionWithDetails,
 } from "@/store/executions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import "./ExecutionsPage.css";
 
 export function ExecutionsPage() {
@@ -21,6 +31,10 @@ export function ExecutionsPage() {
   const [executionDetails, setExecutionDetails] = useState<ExecutionWithDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const logContainerRef = useRef<HTMLDivElement>(null);
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [stopDetailDialogOpen, setStopDetailDialogOpen] = useState(false);
+  const [pendingExecutionId, setPendingExecutionId] = useState<string | null>(null);
 
   useEffect(() => {
     setAppBarLeftContent(
@@ -150,20 +164,48 @@ export function ExecutionsPage() {
     }
   };
 
-  const handleStopExecution = async (e: React.MouseEvent, executionId: string) => {
+  const handleStopExecution = (e: React.MouseEvent, executionId: string) => {
     e.stopPropagation();
-    if (confirm("Are you sure you want to stop this execution?")) {
-      await stopExecution(executionId);
+    setPendingExecutionId(executionId);
+    setStopDialogOpen(true);
+  };
+
+  const confirmStopExecution = async () => {
+    if (pendingExecutionId) {
+      await stopExecution(pendingExecutionId);
+      setPendingExecutionId(null);
+      setStopDialogOpen(false);
     }
   };
 
-  const handleDeleteExecution = async (e: React.MouseEvent, executionId: string) => {
+  const handleDeleteExecution = (e: React.MouseEvent, executionId: string) => {
     e.stopPropagation();
-    if (confirm("Are you sure you want to delete this execution?")) {
-      const deleted = await deleteExecution(executionId);
-      if (deleted && selectedExecution.value === executionId) {
+    setPendingExecutionId(executionId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteExecution = async () => {
+    if (pendingExecutionId) {
+      const deleted = await deleteExecution(pendingExecutionId);
+      if (deleted && selectedExecution.value === pendingExecutionId) {
         selectExecution(null);
       }
+      setPendingExecutionId(null);
+      setDeleteDialogOpen(false);
+    }
+  };
+
+  const handleStopDetailExecution = () => {
+    setStopDetailDialogOpen(true);
+  };
+
+  const confirmStopDetailExecution = async () => {
+    if (executionDetails) {
+      const stopped = await stopExecution(executionDetails.id);
+      if (stopped) {
+        selectExecution(null);
+      }
+      setStopDetailDialogOpen(false);
     }
   };
 
@@ -429,14 +471,7 @@ export function ExecutionsPage() {
               {executionDetails.status === "running" && (
                 <button
                   type="button"
-                  onClick={async () => {
-                    if (confirm("Are you sure you want to stop this execution?")) {
-                      const stopped = await stopExecution(executionDetails.id);
-                      if (stopped) {
-                        selectExecution(null);
-                      }
-                    }
-                  }}
+                  onClick={handleStopDetailExecution}
                   className="bg-[#FF3B30] text-white border-none cursor-pointer hover:bg-[#FF0000] transition-colors"
                   style={{
                     fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
@@ -610,6 +645,54 @@ export function ExecutionsPage() {
   return (
     <>
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
+
+      {/* Stop Execution Dialog */}
+      <AlertDialog open={stopDialogOpen} onOpenChange={setStopDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop Execution</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to stop this execution? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmStopExecution}>Stop</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Execution Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Execution</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this execution? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteExecution}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Stop Detail Execution Dialog */}
+      <AlertDialog open={stopDetailDialogOpen} onOpenChange={setStopDetailDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop Execution</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to stop this execution? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmStopDetailExecution}>Stop</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Left Panel - Executions List */}
       <div
