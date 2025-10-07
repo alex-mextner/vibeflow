@@ -4,6 +4,7 @@
  */
 
 import type { AIMessageChunk, MessageContentText } from "@langchain/core/messages";
+import { HumanMessage, AIMessage, ToolMessage, SystemMessage } from "@langchain/core/messages";
 import type { StreamEvent } from "@langchain/core/types/stream";
 import type { IExecuteFunctions, INodeExecutionData, INodeTypeDescription } from "../../../../src/types/index.ts";
 import { Node } from "../../base/Node.ts";
@@ -156,6 +157,158 @@ async function processEventStream(
 }
 
 export class Agent extends Node {
+  /**
+   * Run agent loop with tool calling
+   */
+  private async runAgentLoop(
+    context: IExecuteFunctions,
+    model: any,
+    messages: any[],
+    tools: any[],
+    maxIterations: number,
+    useStreaming: boolean,
+    itemIndex: number
+  ): Promise<AgentResult> {
+    const result: AgentResult = {
+      output: "",
+      intermediateSteps: [],
+    };
+
+    // Create tool lookup map
+    const toolMap = new Map<string, any>();
+    for (const tool of tools) {
+      const toolName = tool.name || tool.constructor?.name || "unknown_tool";
+      toolMap.set(toolName, tool);
+    }
+
+    // Signal beginning
+    if (context.sendChunk) {
+      await context.sendChunk("begin", itemIndex);
+    }
+
+    try {
+      for (let iteration = 0; iteration < maxIterations; iteration++) {
+        console.log(`[Agent] Iteration ${iteration + 1}/${maxIterations}`);
+
+        // Invoke model
+        const response = await model.invoke(messages);
+
+        // Check for tool calls
+        const toolCalls = response.tool_calls || [];
+
+        if (toolCalls.length === 0) {
+          // No more tool calls - we're done
+          const finalContent = typeof response.content === "string"
+            ? response.content
+            : JSON.stringify(response.content);
+
+          result.output = finalContent;
+
+          // Stream final response if enabled
+          if (context.sendChunk && finalContent) {
+            await context.sendChunk("item", itemIndex, finalContent);
+          }
+
+          break;
+        }
+
+        // Add AI message to history
+        messages.push(new AIMessage({
+          content: response.content || "",
+          tool_calls: toolCalls,
+        }));
+
+        // Execute each tool call
+        for (const toolCall of toolCalls) {
+          const toolName = toolCall.name;
+          const toolInput = toolCall.args;
+          const toolCallId = toolCall.id || `call_${Date.now()}`;
+
+          console.log(`[Agent] Calling tool: ${toolName} with input:`, toolInput);
+
+          // Record intermediate step
+          result.intermediateSteps!.push({
+            action: {
+              tool: toolName,
+              toolInput,
+              log: `Calling ${toolName}`,
+              toolCallId,
+            },
+          });
+
+          // Send tool call info via SSE
+          if (context.sendChunk) {
+            await context.sendChunk("item", itemIndex, {
+              type: "tool_call",
+              tool: toolName,
+              input: toolInput,
+            });
+          }
+
+          // Execute tool
+          let toolOutput: string;
+          try {
+            const tool = toolMap.get(toolName);
+            if (!tool) {
+              throw new Error(`Tool "${toolName}" not found`);
+            }
+
+            const toolResult = await tool.invoke(toolInput);
+            toolOutput = typeof toolResult === "string" ? toolResult : JSON.stringify(toolResult);
+
+            console.log(`[Agent] Tool ${toolName} returned:`, toolOutput.substring(0, 200));
+
+            // Record observation
+            const lastStep = result.intermediateSteps![result.intermediateSteps!.length - 1];
+            if (lastStep) {
+              lastStep.observation = toolOutput;
+            }
+
+            // Send tool result via SSE
+            if (context.sendChunk) {
+              await context.sendChunk("item", itemIndex, {
+                type: "tool_result",
+                tool: toolName,
+                result: toolOutput.substring(0, 500), // Truncate for SSE
+              });
+            }
+          } catch (error) {
+            toolOutput = `Error executing tool: ${error instanceof Error ? error.message : String(error)}`;
+            console.error(`[Agent] Tool ${toolName} failed:`, error);
+          }
+
+          // Add tool message to history
+          messages.push(new ToolMessage({
+            content: toolOutput,
+            tool_call_id: toolCallId,
+          }));
+        }
+
+        // Check if we've reached max iterations
+        if (iteration === maxIterations - 1) {
+          result.output = "Maximum iterations reached. Agent stopped.";
+          if (context.sendChunk) {
+            await context.sendChunk("item", itemIndex, result.output);
+          }
+          break;
+        }
+      }
+    } catch (error) {
+      if (context.sendChunk) {
+        await context.sendChunk("error", itemIndex, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      throw error;
+    } finally {
+      if (context.sendChunk) {
+        await context.sendChunk("end", itemIndex);
+      }
+    }
+
+    return result;
+  }
+
   description: INodeTypeDescription = {
     displayName: "AI Agent",
     name: "@n8n/n8n-nodes-langchain.agent",
@@ -229,14 +382,20 @@ export class Agent extends Node {
       const text = context.getNodeParameter("text", i, "") as string;
       const options = context.getNodeParameter("options", i, {}) as any;
 
-      // Get connected LLM model
+      // Get connected AI components
       const model = context.getInputConnectionData ? await context.getInputConnectionData("ai_languageModel", i) : null;
+      const tools = context.getInputConnectionData ? await context.getInputConnectionData("ai_tool", i) : null;
+      const outputParser = context.getInputConnectionData ? await context.getInputConnectionData("ai_outputParser", i) : null;
+      const memory = context.getInputConnectionData ? await context.getInputConnectionData("ai_memory", i) : null;
 
       if (!model) {
         throw new Error(
           "AI Agent requires a connected Language Model. Please connect an LLM node to the ai_languageModel input.",
         );
       }
+
+      // Ensure tools is an array
+      const toolsArray = tools ? (Array.isArray(tools) ? tools : [tools]) : [];
 
       // Prepare input prompt
       const input = promptType === "define" ? text : JSON.stringify(items[i].json);
@@ -245,25 +404,64 @@ export class Agent extends Node {
         throw new Error("Input prompt is required. Please provide text or connect previous node data.");
       }
 
+      // Prepare model with tools if available
+      let workingModel = model;
+      if (toolsArray.length > 0) {
+        console.log(`[Agent] Binding ${toolsArray.length} tools to model`);
+        workingModel = model.bindTools(toolsArray);
+      }
+
+      // Initialize message history
+      const messages: any[] = [];
+
+      // Add system message if provided
+      const systemMessage = options?.systemMessage;
+      if (systemMessage) {
+        messages.push(new SystemMessage(systemMessage));
+      }
+
+      // Add initial user message
+      messages.push(new HumanMessage(input));
+
       // Check if streaming is available
       const streamingEnabled = context.isStreaming && context.isStreaming();
-      const hasStreamEvents = typeof model.streamEvents === 'function';
+      const hasStreamEvents = typeof workingModel.streamEvents === 'function';
 
       let result: AgentResult;
 
-      if (streamingEnabled && hasStreamEvents) {
-        // Use streaming with iteration tracking
-        // streamEvents expects input directly, not wrapped in object
-        const eventStream = model.streamEvents(input, { version: "v2" });
-
-        result = await processEventStream(context, eventStream, i, options?.returnIntermediateSteps ?? true);
+      // If we have tools, run the agent loop
+      if (toolsArray.length > 0) {
+        result = await this.runAgentLoop(
+          context,
+          workingModel,
+          messages,
+          toolsArray,
+          options?.maxIterations || 10,
+          streamingEnabled && hasStreamEvents,
+          i
+        );
       } else {
-        // Fallback to simple invoke (no streaming)
-        const response = await model.invoke(input);
+        // No tools - simple LLM call
+        if (streamingEnabled && hasStreamEvents) {
+          const eventStream = workingModel.streamEvents(messages, { version: "v2" });
+          result = await processEventStream(context, eventStream, i, false);
+        } else {
+          const response = await workingModel.invoke(messages);
+          result = {
+            output: typeof response.content === "string" ? response.content : JSON.stringify(response.content),
+          };
+        }
+      }
 
-        result = {
-          output: typeof response.content === "string" ? response.content : JSON.stringify(response.content),
-        };
+      // Apply output parser if connected
+      if (outputParser && result.output) {
+        try {
+          const parsed = await outputParser.parse(result.output);
+          result.output = typeof parsed === "string" ? parsed : JSON.stringify(parsed);
+        } catch (error) {
+          console.warn("[Agent] Output parser failed:", error);
+          // Continue with unparsed output
+        }
       }
 
       const item: INodeExecutionData = {
@@ -275,6 +473,10 @@ export class Agent extends Node {
             model: model.constructor?.name || "Unknown",
             maxIterations: options?.maxIterations || 10,
             streamingEnabled,
+            toolsConnected: toolsArray.length,
+            toolsUsed: result.intermediateSteps?.length || 0,
+            hasOutputParser: !!outputParser,
+            hasMemory: !!memory,
           },
         },
       };

@@ -19,7 +19,9 @@
       "Bash(curl:*)",
       "Bash(bunx shadcn@latest add:*)",
       "Bash(sqlite3:*)",
-      "Bash(jq:*)"
+      "Bash(jq:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)"
     ],
     "deny": [],
     "ask": []
