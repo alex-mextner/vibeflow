@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useLayout } from "@/components/Layout";
 import { BottomToolbar } from "./Editor/components/BottomToolbar";
 import {
@@ -20,6 +20,7 @@ export function ExecutionsPage() {
   const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
   const [executionDetails, setExecutionDetails] = useState<ExecutionWithDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const logContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setAppBarLeftContent(
@@ -54,7 +55,7 @@ export function ExecutionsPage() {
     };
   }, [setAppBarLeftContent, setAppBarRightContent]);
 
-  // Load execution details when selected
+  // Load execution details when selected and subscribe to SSE updates
   useEffect(() => {
     if (selectedExecution.value) {
       setLoadingDetails(true);
@@ -62,6 +63,73 @@ export function ExecutionsPage() {
         setExecutionDetails(details);
         setLoadingDetails(false);
       });
+
+      // Subscribe to SSE for real-time chunk updates
+      const eventSource = new EventSource(`http://localhost:7576/sse/execution/${selectedExecution.value}`);
+      let skipHistoricalChunks = true;
+
+      // After 1 second, stop skipping chunks (historical chunks should have loaded by then)
+      const historicalTimeout = setTimeout(() => {
+        skipHistoricalChunks = false;
+      }, 1000);
+
+      eventSource.addEventListener("chunk", (event) => {
+        const chunk = JSON.parse(event.data);
+
+        setExecutionDetails((prev) => {
+          if (!prev) return prev;
+
+          // Skip historical chunks if we already have them from initial load
+          const existingChunkIndex = prev.chunks?.findIndex(
+            (c: any) =>
+              c.type === chunk.type &&
+              c.metadata?.timestamp === chunk.metadata?.timestamp &&
+              c.metadata?.nodeName === chunk.metadata?.nodeName
+          );
+
+          if (existingChunkIndex !== -1 && skipHistoricalChunks) {
+            return prev;
+          }
+
+          // Update status if it's a final chunk
+          let newStatus = prev.status;
+          if (chunk.type === "end" && chunk.metadata?.nodeName) {
+            // Check if this is the last node - if so, mark as completed
+            newStatus = "completed";
+          } else if (chunk.type === "error") {
+            newStatus = "error";
+          }
+
+          return {
+            ...prev,
+            status: newStatus,
+            end_time: newStatus !== "running" ? Date.now() : prev.end_time,
+            chunks: [...(prev.chunks || []), chunk],
+          };
+        });
+
+        // Also update the execution in the list
+        if (chunk.type === "end" || chunk.type === "error") {
+          fetchExecutions();
+        }
+
+        // Auto-scroll to bottom
+        setTimeout(() => {
+          if (logContainerRef.current) {
+            logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+          }
+        }, 50);
+      });
+
+      eventSource.onerror = () => {
+        eventSource.close();
+        clearTimeout(historicalTimeout);
+      };
+
+      return () => {
+        eventSource.close();
+        clearTimeout(historicalTimeout);
+      };
     } else {
       setExecutionDetails(null);
     }
@@ -454,7 +522,7 @@ export function ExecutionsPage() {
         </div>
 
         {/* Chunks Log */}
-        <div className="flex-1 overflow-y-auto" style={{ padding: "16px 20px" }}>
+        <div ref={logContainerRef} className="flex-1 overflow-y-auto" style={{ padding: "16px 20px" }}>
           <h3
             className="text-black mb-3"
             style={{
