@@ -19,6 +19,7 @@ import { NodeExecutor } from './node-executor.ts';
 import { ExecutionStore, type StoredExecution } from './execution-store.ts';
 import { WebhookRegistry } from './webhook-registry.ts';
 import { SupplyDataContext } from './supply-data-context.ts';
+import { createN8nTool } from '../langchain-integration/N8nToolWrapper.ts';
 
 export interface NodeRegistry {
   [nodeType: string]: new () => Node;
@@ -591,9 +592,11 @@ export class WorkflowExecutor {
 
               const sourceNodeInstance = new SourceNodeClass();
 
+              let suppliedData: any = null;
+
               // Check if it has supplyData method
               if (sourceNodeInstance.supplyData) {
-                // Create supply data context
+                // LangChain nodes with supplyData (LLM, OutputParser, etc.)
                 const supplyContext = new SupplyDataContext(
                   sourceNode,
                   inputData,
@@ -602,23 +605,36 @@ export class WorkflowExecutor {
                   mode
                 );
 
-                // Call supplyData for each item (usually just one for AI nodes)
                 const itemIndex = connection.index || 0;
-                const supplyData = await sourceNodeInstance.supplyData(supplyContext, itemIndex);
+                const supplyDataResult = await sourceNodeInstance.supplyData(supplyContext, itemIndex);
+                suppliedData = supplyDataResult.response;
+              } else if (connectionType === NodeConnectionTypes.AiTool && sourceNodeInstance.description?.usableAsTool) {
+                // Regular n8n node marked as usableAsTool - wrap it as LangChain Tool
+                console.log(`[WorkflowExecutor] Creating N8nTool wrapper for: ${sourceNode.name} (${sourceNode.type})`);
 
-                // Store the supplied data
+                suppliedData = createN8nTool({
+                  nodeInstance: sourceNodeInstance,
+                  nodeConfig: sourceNode,
+                  additionalData,
+                  mode,
+                });
+              }
+
+              // Store the supplied data if we got any
+              if (suppliedData) {
+                const itemIndex = connection.index || 0;
                 const connectionKey = `${connectionType}_${itemIndex}`;
 
                 // If we already have data for this connection, make it an array
                 const existingData = aiConnectionData.get(connectionKey);
                 if (existingData) {
                   if (Array.isArray(existingData)) {
-                    existingData.push(supplyData.response);
+                    existingData.push(suppliedData);
                   } else {
-                    aiConnectionData.set(connectionKey, [existingData, supplyData.response]);
+                    aiConnectionData.set(connectionKey, [existingData, suppliedData]);
                   }
                 } else {
-                  aiConnectionData.set(connectionKey, supplyData.response);
+                  aiConnectionData.set(connectionKey, suppliedData);
                 }
               }
             }

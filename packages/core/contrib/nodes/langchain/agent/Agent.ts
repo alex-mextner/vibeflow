@@ -174,10 +174,19 @@ export class Agent extends Node {
       intermediateSteps: [],
     };
 
-    // Create tool lookup map
+    // Create tool lookup map and log tool details
     const toolMap = new Map<string, any>();
+    console.log(`[Agent] Registering ${tools.length} tools:`);
     for (const tool of tools) {
       const toolName = tool.name || tool.constructor?.name || "unknown_tool";
+      const toolDescription = tool.description || "No description";
+      console.log(`[Agent]   - ${toolName}: ${toolDescription}`);
+
+      // Log tool schema if available
+      if (tool.schema) {
+        console.log(`[Agent]     Schema fields:`, Object.keys(tool.schema.shape || {}));
+      }
+
       toolMap.set(toolName, tool);
     }
 
@@ -195,6 +204,8 @@ export class Agent extends Node {
 
         // Check for tool calls
         const toolCalls = response.tool_calls || [];
+
+        console.log(`[Agent] Response tool_calls:`, toolCalls.length > 0 ? toolCalls.map((tc: any) => tc.name) : "none");
 
         if (toolCalls.length === 0) {
           // No more tool calls - we're done
