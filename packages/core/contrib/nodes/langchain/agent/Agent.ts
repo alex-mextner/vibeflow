@@ -533,12 +533,20 @@ export class Agent extends Node {
       }
 
       // Apply output parser if connected
+      let parserError: { message: string; rawOutput?: string } | undefined;
       if (outputParser && result.output) {
         try {
           const parsed = await outputParser.parse(result.output);
           result.output = typeof parsed === "string" ? parsed : JSON.stringify(parsed);
         } catch (error) {
-          console.warn("[Agent] Output parser failed:", error);
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          console.warn("[Agent] Output parser failed:", errorMessage);
+
+          // Store error for frontend display
+          parserError = {
+            message: `Output parser failed: ${errorMessage}`,
+            rawOutput: result.output.substring(0, 500) + (result.output.length > 500 ? '...' : ''),
+          };
           // Continue with unparsed output
         }
       }
@@ -556,6 +564,7 @@ export class Agent extends Node {
             toolsUsed: result.intermediateSteps?.length || 0,
             hasOutputParser: !!outputParser,
             hasMemory: !!memory,
+            parserError,
           },
         },
       };

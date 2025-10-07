@@ -130,7 +130,19 @@ interface NodeEditorProps {
 		type: string;
 		parameters?: Record<string, any>;
 		input?: any;
-		output?: any;
+		output?: Array<Array<{
+			json?: {
+				metadata?: {
+					parserError?: {
+						message: string;
+						rawOutput?: string;
+					};
+					[key: string]: any;
+				};
+				[key: string]: any;
+			};
+			[key: string]: any;
+		}>>;
 		error?: { message: string; stack?: string };
 	} | null;
 	workflowId: string;
@@ -447,7 +459,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
 								<PanelGroup direction="vertical">
 									{/* Output Panel */}
-									<Panel defaultSize={node.error ? 50 : 100} minSize={30}>
+									<Panel defaultSize={node.error || node.output?.[0]?.[0]?.json?.metadata?.parserError ? 50 : 100} minSize={30}>
 										<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
 											<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
 												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
@@ -471,8 +483,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 										</div>
 									</Panel>
 
-									{/* Errors Panel - only show if there's an error */}
-									{node.error && (
+									{/* Errors Panel - show if there's a node error OR parser error */}
+									{(node.error || node.output?.[0]?.[0]?.json?.metadata?.parserError) && (
 										<>
 											<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 											<Panel defaultSize={50} minSize={20}>
@@ -482,14 +494,35 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 													</div>
 													<div className="flex-1 overflow-auto p-4">
 														<div className={`${isDark ? 'text-red-300' : 'text-red-900'}`}>
-															<div className="font-semibold mb-2">{node.error.message}</div>
-															{node.error.stack && (
-																<details className="mt-2">
-																	<summary className="text-xs cursor-pointer hover:underline">Stack trace</summary>
-																	<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400' : 'text-red-800'}`}>
-																		{node.error.stack}
-																	</pre>
-																</details>
+															{/* Show node execution error */}
+															{node.error && (
+																<>
+																	<div className="font-semibold mb-2">{node.error.message}</div>
+																	{node.error.stack && (
+																		<details className="mt-2">
+																			<summary className="text-xs cursor-pointer hover:underline">Stack trace</summary>
+																			<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400' : 'text-red-800'}`}>
+																				{node.error.stack}
+																			</pre>
+																		</details>
+																	)}
+																</>
+															)}
+
+															{/* Show parser error */}
+															{node.output?.[0]?.[0]?.json?.metadata?.parserError && (
+																<>
+																	{node.error && <hr className={`my-4 ${isDark ? 'border-red-900/50' : 'border-red-200'}`} />}
+																	<div className="font-semibold mb-2">{node.output[0][0].json.metadata.parserError.message}</div>
+																	{node.output[0][0].json.metadata.parserError.rawOutput && (
+																		<details className="mt-2" open>
+																			<summary className="text-xs cursor-pointer hover:underline">Raw output from agent</summary>
+																			<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400 bg-[#1a0000] p-2 rounded' : 'text-red-800 bg-red-100 p-2 rounded'}`}>
+																				{node.output[0][0].json.metadata.parserError.rawOutput}
+																			</pre>
+																		</details>
+																	)}
+																</>
 															)}
 														</div>
 													</div>
