@@ -52,13 +52,13 @@ export class WorkflowExecutor {
     }
 
     // Create active execution tracking
-    this.executionStore.createActiveExecution(executionId, workflow.meta?.instanceId);
+    this.executionStore.createActiveExecution(executionId, workflow.id, workflow);
 
     // Broadcast workflow execution started
     this.broadcastFn?.({
       type: "workflow.execution.started",
       executionId,
-      workflowId: workflow.meta?.instanceId,
+      workflowId: workflow.id,
       timestamp: Date.now(),
     });
 
@@ -392,13 +392,13 @@ export class WorkflowExecutor {
     const executionId = this.generateExecutionId();
 
     // Create active execution tracking
-    this.executionStore.createActiveExecution(executionId, workflow.meta?.instanceId);
+    this.executionStore.createActiveExecution(executionId, workflow.id, workflow);
 
     // Broadcast workflow execution started
     this.broadcastFn?.({
       type: "workflow.execution.started",
       executionId,
-      workflowId: workflow.meta?.instanceId,
+      workflowId: workflow.id,
       timestamp: Date.now(),
     });
 
@@ -495,7 +495,7 @@ export class WorkflowExecutor {
 
       this.webhookRegistry.register(webhookPath, {
         executionId: additionalData.executionId!,
-        workflowId: workflow.meta?.instanceId || 'default',
+        workflowId: workflow.id || 'default',
         nodeName: node.name,
         webhookId: node.webhookId,
       });

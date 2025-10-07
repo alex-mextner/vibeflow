@@ -81,7 +81,7 @@ export class ExecutionStore {
   }
 
   // Active execution management
-  createActiveExecution(id: string, workflowId?: string): void {
+  createActiveExecution(id: string, workflowId?: string, workflow?: IWorkflowBase): void {
     const startTime = Date.now();
     this.activeExecutions.set(id, {
       id,
@@ -97,6 +97,7 @@ export class ExecutionStore {
         workflow_id: workflowId,
         status: 'running',
         start_time: startTime,
+        workflow_data: workflow ? JSON.stringify(workflow) : undefined,
         created_at: startTime,
       };
       this.database.createExecution(record);

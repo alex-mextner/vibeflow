@@ -17,7 +17,8 @@
       "Bash(bun:*)",
       "Read(//Users/ultra/xp/proofpro_bot/**)",
       "Bash(curl:*)",
-      "Bash(bunx shadcn@latest add:*)"
+      "Bash(bunx shadcn@latest add:*)",
+      "Bash(sqlite3:*)"
     ],
     "deny": [],
     "ask": []

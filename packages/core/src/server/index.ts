@@ -262,7 +262,7 @@ export class VibeflowServer {
       const snapshot: ExecutionStatusMessage = {
         type: "execution.state.snapshot",
         executionId: execution.id,
-        workflowId: execution.workflow.meta?.instanceId,
+        workflowId: execution.workflow.id,
         nodeStates,
         timestamp: Date.now(),
       };
@@ -505,7 +505,25 @@ export class VibeflowServer {
           const limit = parseInt(url.searchParams.get("limit") || "50");
           const offset = parseInt(url.searchParams.get("offset") || "0");
           const executions = this.database.getAllExecutions(limit, offset);
-          return jsonResponse(executions);
+
+          // Add workflow name from workflow_data
+          const enrichedExecutions = executions.map((exec) => {
+            let workflowName = "Unnamed Workflow";
+            if (exec.workflow_data) {
+              try {
+                const workflow = JSON.parse(exec.workflow_data);
+                workflowName = workflow.name || workflow.id || "Unnamed Workflow";
+              } catch (e) {
+                // Ignore parse errors
+              }
+            }
+            return {
+              ...exec,
+              workflow_name: workflowName,
+            };
+          });
+
+          return jsonResponse(enrichedExecutions);
         }
 
         // API: GET /api/executions/:id - Get execution details with chunks and node states
@@ -525,8 +543,20 @@ export class VibeflowServer {
           const chunks = this.database.getChunks(executionId);
           const nodeStates = this.database.getNodeStates(executionId);
 
+          // Add workflow name from workflow_data
+          let workflowName = "Unnamed Workflow";
+          if (execution.workflow_data) {
+            try {
+              const workflow = JSON.parse(execution.workflow_data);
+              workflowName = workflow.name || workflow.id || "Unnamed Workflow";
+            } catch (e) {
+              // Ignore parse errors
+            }
+          }
+
           return jsonResponse({
             ...execution,
+            workflow_name: workflowName,
             chunks,
             nodeStates,
           });
@@ -544,6 +574,61 @@ export class VibeflowServer {
           return jsonResponse(chunks);
         }
 
+        // API: POST /api/executions/:id/stop - Stop running execution
+        if (req.method === "POST" && path.startsWith("/api/executions/") && path.endsWith("/stop")) {
+          const executionId = path.slice("/api/executions/".length, -"/stop".length);
+
+          if (!executionId) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          const execution = this.database.getExecution(executionId);
+
+          if (!execution) {
+            return jsonResponse({ error: "Execution not found" }, 404);
+          }
+
+          if (execution.status !== "running") {
+            return jsonResponse({ error: "Execution is not running" }, 400);
+          }
+
+          // Update execution status to error (stopped)
+          this.database.updateExecutionStatus(executionId, "error", Date.now());
+
+          // Delete from active executions
+          this.executionStore.deleteActiveExecution(executionId);
+
+          return jsonResponse({
+            success: true,
+            message: "Execution stopped",
+            executionId
+          });
+        }
+
+        // API: DELETE /api/executions/:id - Delete execution
+        if (req.method === "DELETE" && path.startsWith("/api/executions/")) {
+          const executionId = path.slice("/api/executions/".length);
+
+          if (!executionId || executionId.includes("/")) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          const execution = this.database.getExecution(executionId);
+
+          if (!execution) {
+            return jsonResponse({ error: "Execution not found" }, 404);
+          }
+
+          // Delete execution (cascades to chunks and node states)
+          this.database.deleteExecution(executionId);
+
+          return jsonResponse({
+            success: true,
+            message: "Execution deleted",
+            executionId
+          });
+        }
+
         // Status route: GET /status
         if (req.method === "GET" && path === "/status") {
           const activationWebhooks = Array.from(
@@ -551,7 +636,7 @@ export class VibeflowServer {
           ).map(([path, info]) => ({
             path,
             httpMethod: info.httpMethod,
-            workflow: info.workflow.meta?.instanceId || 'unnamed',
+            workflow: info.workflow.id || 'unnamed',
             webhookNode: info.webhookNodeName,
           }));
 

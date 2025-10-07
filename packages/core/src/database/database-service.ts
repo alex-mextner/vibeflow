@@ -3,6 +3,8 @@
  */
 
 import { Database } from 'bun:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type {
   ExecutionRecord,
   ChunkRecord,
@@ -16,6 +18,11 @@ export class DatabaseService {
 
   constructor(dbPath: string = 'packages/core/data/vibeflow.db') {
     this.dbPath = dbPath;
+
+    // Ensure directory exists
+    const dir = dirname(dbPath);
+    mkdirSync(dir, { recursive: true });
+
     this.db = new Database(dbPath, { create: true });
     this.init();
   }

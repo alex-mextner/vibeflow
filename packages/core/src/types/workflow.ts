@@ -68,6 +68,8 @@ export interface INode {
 }
 
 export interface IWorkflowBase {
+  id?: string;
+  name?: string;
   nodes: INode[];
   connections: { [nodeName: string]: IConnections };
   meta?: {
