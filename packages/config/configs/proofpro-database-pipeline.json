@@ -375,7 +375,7 @@
 		},
 		{
 			"parameters": {
-				"model": "qwen/qwen3-235b-a22b:free",
+				"model": "deepseek/deepseek-chat-v3.1:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -414,7 +414,7 @@
 		},
 		{
 			"parameters": {
-				"model": "qwen/qwen3-235b-a22b:free",
+				"model": "deepseek/deepseek-chat-v3.1:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -452,7 +452,7 @@
 		},
 		{
 			"parameters": {
-				"model": "qwen/qwen3-235b-a22b:free",
+				"model": "deepseek/deepseek-chat-v3.1:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -490,7 +490,7 @@
 		},
 		{
 			"parameters": {
-				"model": "qwen/qwen3-235b-a22b:free",
+				"model": "deepseek/deepseek-chat-v3.1:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -528,7 +528,7 @@
 		},
 		{
 			"parameters": {
-				"model": "qwen/qwen3-235b-a22b:free",
+				"model": "deepseek/deepseek-chat-v3.1:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -702,7 +702,7 @@
 		{
 			"parameters": {
 				"promptType": "define",
-				"text": "={{ $json.md }}\n\nYou have 50 iterations Agent-Tool only, don't exceed it!",
+				"text": "={{ JSON.stringify($json) }}\n\nCall only one tool per once, it's rate limited as 1 per second. You have 50 iterations Agent-Tool only, don't exceed it!",
 				"needsFallback": true,
 				"options": {
 					"maxIterations": 100
@@ -1696,41 +1696,7 @@
 		},
 		{
 			"parameters": {
-				"conditions": {
-					"options": {
-						"caseSensitive": true,
-						"leftValue": "",
-						"typeValidation": "strict",
-						"version": 2
-					},
-					"conditions": [
-						{
-							"id": "c871aea4-9b5d-4644-9ca3-0d14c7f18c82",
-							"leftValue": "={{ $node['Get questions'].json.questions }}",
-							"rightValue": "",
-							"operator": {
-								"type": "array",
-								"operation": "notEmpty",
-								"singleValue": true
-							}
-						}
-					],
-					"combinator": "and"
-				},
-				"options": {}
-			},
-			"type": "n8n-nodes-base.if",
-			"typeVersion": 2.2,
-			"position": [
-				2688,
-				-1360
-			],
-			"id": "f8e01c03-2e22-4c94-98dd-f6bfe97bb868",
-			"name": "If"
-		},
-		{
-			"parameters": {
-				"jsCode": "let data = {};\ntry {\n  const rawOutput = $node[\"AI Agent01\"].json.output || '{}';\n  const cleanOutput = rawOutput.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/^```json|```$/g, '').trim();\n  const parsed = parseJSON(cleanOutput);\n  data = parsed.structure || parsed;\n} catch (e) {\n  console.error('Register Wait 01', e);\n}\nconst questions = data.research_questions || [];\nreturn {\n  json: {\n    data,\n    questions,\n  }\n}"
+				"jsCode": "let data = {};\ntry {\n  const rawOutput = $node[\"AI Agent01\"].json.output || '{}';\n  const cleanOutput = rawOutput.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/^```json|```$/g, '').trim();\n  const parsed = parseJSON(cleanOutput);\n  data = parsed.structure || parsed;\n} catch (e) {\n  console.error('Get questions error:', e);\n}\nconst questions = data.research_questions || [];\nreturn {\n  json: {\n    data,\n    questions,\n    md: $json.md || $node[\"AI Agent01\"].json.md,  // preserve md field\n  }\n}"
 			},
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 2,
@@ -2461,7 +2427,7 @@
 		},
 		{
 			"parameters": {
-				"model": "deepseek/deepseek-chat-v3.1:free",
+				"model": "qwen/qwen3-235b-a22b:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -2480,7 +2446,7 @@
 		},
 		{
 			"parameters": {
-				"model": "deepseek/deepseek-chat-v3.1:free",
+				"model": "qwen/qwen3-235b-a22b:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -2499,7 +2465,7 @@
 		},
 		{
 			"parameters": {
-				"model": "deepseek/deepseek-chat-v3.1:free",
+				"model": "qwen/qwen3-235b-a22b:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -2594,7 +2560,7 @@
 		},
 		{
 			"parameters": {
-				"model": "deepseek/deepseek-chat-v3.1:free",
+				"model": "qwen/qwen3-235b-a22b:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -2613,7 +2579,7 @@
 		},
 		{
 			"parameters": {
-				"model": "deepseek/deepseek-chat-v3.1:free",
+				"model": "qwen/qwen3-235b-a22b:free",
 				"options": {}
 			},
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -3596,29 +3562,11 @@
 				]
 			]
 		},
-		"If": {
-			"main": [
-				[
-					{
-						"node": "Register Wait 01",
-						"type": "main",
-						"index": 0
-					}
-				],
-				[
-					{
-						"node": "AI Agent01",
-						"type": "main",
-						"index": 0
-					}
-				]
-			]
-		},
 		"Get questions": {
 			"main": [
 				[
 					{
-						"node": "If",
+						"node": "Register Wait 01",
 						"type": "main",
 						"index": 0
 					}

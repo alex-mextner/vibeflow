@@ -244,11 +244,25 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
   // Helpers
   helpers = {
     async httpRequest(options: any): Promise<any> {
-      let { method = 'GET', url, body, json = false, headers = {} } = options;
+      let { method = 'GET', url, body, json = false, headers = {}, qs, returnFullResponse = false } = options;
 
       // Replace host.docker.internal with localhost if REPLACE_DOCKER_HOST is set
       if (process.env.REPLACE_DOCKER_HOST === 'true') {
         url = url.replace(/host\.docker\.internal/g, 'localhost');
+      }
+
+      // Add query string parameters if provided
+      if (qs) {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(qs)) {
+          if (value !== undefined && value !== null) {
+            params.append(key, String(value));
+          }
+        }
+        const queryString = params.toString();
+        if (queryString) {
+          url = `${url}?${queryString}`;
+        }
       }
 
       const fetchOptions: RequestInit = {
@@ -270,7 +284,44 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
         throw new Error(`HTTP request failed: ${response.status} ${response.statusText}`);
       }
 
+      console.log('[httpRequest] Response preview:', typeof responseData,
+        typeof responseData === 'string' ? responseData.substring(0, 200) : JSON.stringify(responseData).substring(0, 200));
+
+      // If returnFullResponse is true, return full response object (like n8n)
+      if (returnFullResponse) {
+        return {
+          body: responseData,
+          statusCode: response.status,
+          statusMessage: response.statusText,
+          headers: Object.fromEntries(response.headers.entries()),
+        };
+      }
+
       return responseData;
+    },
+    async httpRequestWithAuthentication(this: ExecutionContext, credentialsType: string, requestOptions: any): Promise<any> {
+      // Get credentials
+      const credentials = await this.helpers.getCredentials(credentialsType);
+
+      // Add authentication headers (Brave uses X-Subscription-Token)
+      const headers = requestOptions.headers || {};
+      if (credentials.apiKey) {
+        headers['X-Subscription-Token'] = credentials.apiKey;
+      }
+
+      console.log('[httpRequestWithAuthentication]', {
+        url: requestOptions.url,
+        qs: requestOptions.qs,
+        method: requestOptions.method || 'GET',
+        hasApiKey: !!credentials.apiKey,
+        body: requestOptions.body ? JSON.stringify(requestOptions.body).substring(0, 200) : undefined,
+      });
+
+      return this.helpers.httpRequest({
+        ...requestOptions,
+        method: requestOptions.method || 'GET', // Default to GET if not specified
+        headers,
+      });
     },
     getCredentials: async (type: string): Promise<{ [key: string]: any }> => {
       const credentialName = this.node.credentials?.[type]?.name;
@@ -303,6 +354,15 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
         apiKey,
         url,
       };
+    },
+    returnJsonArray(items: any[]): any[] {
+      // Convert items to n8n format with json property
+      return items.map((item) => {
+        if (item && typeof item === 'object' && 'json' in item) {
+          return item;
+        }
+        return { json: item };
+      });
     },
   };
 }

@@ -89,6 +89,20 @@ export function createExpressionContext(
     $workflow: { id: 'workflow', name: 'Workflow' },
     $item: (index: number) => inputData[index],
     $items: inputData,
+    // $fromAI - stub for n8n AI parameter generation
+    // In real n8n, this prompts LLM to generate parameter value
+    // For tools called by LangChain Agent, return the value from input
+    $fromAI: (paramName: string, description: string, type: string) => {
+      // Check if value is in current item's json (passed by N8nToolWrapper)
+      console.log(`[expression] $fromAI: param="${paramName}", $json=`, currentItem?.json);
+      const value = currentItem?.json?.[paramName.toLowerCase()];
+      if (value !== undefined) {
+        console.log(`[expression] $fromAI ✓ resolved: ${paramName} = ${value}`);
+        return value;
+      }
+      console.log(`[expression] $fromAI ✗ not found in $json, returning empty`);
+      return '';
+    },
   };
 }
 
