@@ -93,7 +93,7 @@ async function testAgentWithTools() {
     const llmNode = new OpenRouterLlm();
     const llmContext = new MockExecutionContext(
       {
-        model: 'qwen/qwq-32b-preview:free',
+        model: 'qwen/qwen3-235b-a22b:free',
         options: {
           temperature: 0.7,
           maxTokens: 500,

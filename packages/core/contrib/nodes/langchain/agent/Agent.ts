@@ -200,12 +200,30 @@ export class Agent extends Node {
         console.log(`[Agent] Iteration ${iteration + 1}/${maxIterations}`);
 
         // Invoke model
+        console.log(`[Agent] Invoking model with ${messages.length} messages`);
         const response = await model.invoke(messages);
+
+        // Debug: log full response structure
+        console.log(`[Agent] Response structure:`, {
+          hasContent: !!response.content,
+          contentType: typeof response.content,
+          hasToolCalls: !!response.tool_calls,
+          toolCallsType: typeof response.tool_calls,
+          responseKeys: Object.keys(response),
+        });
 
         // Check for tool calls
         const toolCalls = response.tool_calls || [];
 
         console.log(`[Agent] Response tool_calls:`, toolCalls.length > 0 ? toolCalls.map((tc: any) => tc.name) : "none");
+
+        if (toolCalls.length === 0 && response.content) {
+          console.log(`[Agent] Response content preview:`,
+            typeof response.content === 'string'
+              ? response.content.substring(0, 200)
+              : JSON.stringify(response.content).substring(0, 200)
+          );
+        }
 
         if (toolCalls.length === 0) {
           // No more tool calls - we're done
@@ -417,9 +435,22 @@ export class Agent extends Node {
 
       // Prepare model with tools if available
       let workingModel = model;
-      if (toolsArray.length > 0) {
+      let shouldUseTools = toolsArray.length > 0;
+
+      if (shouldUseTools) {
         console.log(`[Agent] Binding ${toolsArray.length} tools to model`);
-        workingModel = model.bindTools(toolsArray);
+        console.log(`[Agent] Model: ${model.modelName || model.model}`);
+
+        try {
+          workingModel = model.bindTools(toolsArray);
+          console.log(`[Agent] ✓ Tools bound successfully`);
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          console.warn(`[Agent] ⚠ Failed to bind tools:`, errorMessage);
+          console.warn(`[Agent]   Continuing without tools`);
+          workingModel = model;
+          shouldUseTools = false;
+        }
       }
 
       // Initialize message history
@@ -440,27 +471,64 @@ export class Agent extends Node {
 
       let result: AgentResult;
 
-      // If we have tools, run the agent loop
-      if (toolsArray.length > 0) {
-        result = await this.runAgentLoop(
-          context,
-          workingModel,
-          messages,
-          toolsArray,
-          options?.maxIterations || 10,
-          streamingEnabled && hasStreamEvents,
-          i
-        );
+      // If we have tools and model supports them, run the agent loop
+      if (shouldUseTools) {
+        try {
+          result = await this.runAgentLoop(
+            context,
+            workingModel,
+            messages,
+            toolsArray,
+            options?.maxIterations || 10,
+            !!(streamingEnabled && hasStreamEvents),
+            i
+          );
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : String(error);
+
+          // If error is about tools not being supported, retry without tools
+          if (errorMessage.includes('No endpoints found that support tool use') ||
+              errorMessage.includes('does not support tool use') ||
+              errorMessage.includes('MODEL_NOT_FOUND')) {
+            console.warn(`[Agent] ⚠ Model doesn't support tools (detected during execution)`);
+            console.warn(`[Agent]   Retrying without tools...`);
+
+            // Retry without tools
+            workingModel = model;
+            shouldUseTools = false;
+
+            // Fall through to simple LLM call below
+            if (streamingEnabled && hasStreamEvents) {
+              const eventStream = workingModel.streamEvents(messages, { version: "v2" });
+              result = await processEventStream(context, eventStream, i, false);
+            } else {
+              const response = await workingModel.invoke(messages);
+              result = {
+                output: typeof response.content === "string" ? response.content : JSON.stringify(response.content),
+              };
+            }
+          } else {
+            // Other error - rethrow
+            throw error;
+          }
+        }
       } else {
         // No tools - simple LLM call
         if (streamingEnabled && hasStreamEvents) {
           const eventStream = workingModel.streamEvents(messages, { version: "v2" });
           result = await processEventStream(context, eventStream, i, false);
         } else {
-          const response = await workingModel.invoke(messages);
-          result = {
-            output: typeof response.content === "string" ? response.content : JSON.stringify(response.content),
-          };
+          try {
+            const response = await workingModel.invoke(messages);
+            result = {
+              output: typeof response.content === "string" ? response.content : JSON.stringify(response.content),
+            };
+          } catch (error) {
+            // Wrap the error with more context
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            console.error(`[Agent] Error during simple invoke:`, errorMessage);
+            throw new Error(`Agent execution failed: ${errorMessage}`);
+          }
         }
       }
 
