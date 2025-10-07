@@ -1730,7 +1730,7 @@
 		},
 		{
 			"parameters": {
-				"jsCode": "let data = {};\ntry {\n  const rawOutput = $node[\"AI Agent01\"].json.output || '{}';\n  const cleanOutput = rawOutput.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\n  const parsed = parseJSON(cleanOutput);\n  data = parsed.structure || parsed;\n} catch (e) {\n  console.error('Register Wait 01', e);\n}\nconst questions = data.research_questions || [];\nreturn {\n  json: {\n    data,\n    questions,\n  }\n}"
+				"jsCode": "let data = {};\ntry {\n  const rawOutput = $node[\"AI Agent01\"].json.output || '{}';\n  const cleanOutput = rawOutput.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/^```json|```$/g, '').trim();\n  const parsed = parseJSON(cleanOutput);\n  data = parsed.structure || parsed;\n} catch (e) {\n  console.error('Register Wait 01', e);\n}\nconst questions = data.research_questions || [];\nreturn {\n  json: {\n    data,\n    questions,\n  }\n}"
 			},
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 2,
