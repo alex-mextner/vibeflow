@@ -71,9 +71,12 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
     setShowCancelDialog(false);
   };
 
-  const handleEscape = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && commitState === "editing") {
       setShowCancelDialog(true);
+    } else if (e.key === "Enter" && commitState === "editing") {
+      e.preventDefault();
+      handleSaveClick();
     }
   };
 
@@ -97,7 +100,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
         <Input
           value={commitMessage}
           onChange={(e) => onCommitMessageChange?.(e.target.value)}
-          onKeyDown={handleEscape}
+          onKeyDown={handleKeyDown}
           placeholder="Commit message..."
           className="w-96 mr-2"
           autoFocus
