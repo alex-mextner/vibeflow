@@ -323,34 +323,69 @@ export const FlowEditor: React.FC = () => {
   const [initialPinchDistance, setInitialPinchDistance] = useState<number | null>(null);
   const [initialZoom, setInitialZoom] = useState<number>(1);
 
-  // Center canvas on nodes when workflow loads (only once on initial load)
+  // Center canvas on trigger node when workflow loads (only once on initial load)
   useEffect(() => {
     if (workflow?.nodes && workflow.nodes.length > 0 && !hasInitializedPan) {
-      const positions = workflow.nodes.map((node) => ({
-        x: node.position?.[0] ?? 0,
-        y: node.position?.[1] ?? 0,
-      }));
+      // Build connection map to find nodes without inputs
+      const hasIncomingConnection = new Set<string>();
+      if (workflow.connections) {
+        Object.values(workflow.connections).forEach((conns) => {
+          // Check main connections
+          conns.main?.forEach((outputGroup) => {
+            outputGroup.forEach((conn) => {
+              hasIncomingConnection.add(conn.node);
+            });
+          });
+          // Check AI connections
+          Object.entries(conns).forEach(([connType, connGroups]) => {
+            if (!connType.startsWith('ai_')) return;
+            if (!Array.isArray(connGroups)) return;
+            connGroups.forEach((outputGroup: any) => {
+              if (!Array.isArray(outputGroup)) return;
+              outputGroup.forEach((conn: any) => {
+                hasIncomingConnection.add(conn.node);
+              });
+            });
+          });
+        });
+      }
 
-      const minX = Math.min(...positions.map((p) => p.x));
-      const maxX = Math.max(...positions.map((p) => p.x));
-      const minY = Math.min(...positions.map((p) => p.y));
-      const maxY = Math.max(...positions.map((p) => p.y));
-
-      const centerX = (minX + maxX) / 2;
-      const centerY = (minY + maxY) / 2;
-
-      // Center in viewport (accounting for 200px node width)
-      const viewportCenterX = window.innerWidth / 2;
-      const viewportCenterY = window.innerHeight / 2;
-
-      setPan({
-        x: viewportCenterX - centerX - 100,
-        y: viewportCenterY - centerY - 100,
+      // Find trigger node (webhook or node without incoming connections)
+      const triggerNodes = workflow.nodes.filter((node) => {
+        const isWebhook = node.type.includes('webhook');
+        const noInputs = !hasIncomingConnection.has(node.name);
+        return isWebhook || noInputs;
       });
+
+      let targetNode = null;
+      if (triggerNodes.length === 1) {
+        // Only one trigger node - use it
+        targetNode = triggerNodes[0];
+      } else if (triggerNodes.length > 1) {
+        // Multiple trigger nodes - prefer webhook
+        targetNode = triggerNodes.find((node) => node.type.includes('webhook')) || triggerNodes[0];
+      } else {
+        // No trigger nodes found - fallback to first node
+        targetNode = workflow.nodes[0];
+      }
+
+      if (targetNode) {
+        const nodeX = targetNode.position?.[0] ?? 0;
+        const nodeY = targetNode.position?.[1] ?? 0;
+
+        // Position trigger node at top-left with padding
+        const paddingX = 120;
+        const paddingY = 120;
+
+        setPan({
+          x: paddingX - nodeX,
+          y: paddingY - nodeY,
+        });
+      }
 
       setHasInitializedPan(true);
     }
-  }, [workflow?.nodes, hasInitializedPan]);
+  }, [workflow?.nodes, workflow?.connections, hasInitializedPan]);
 
   useEffect(() => {
     setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={workflow?.name} />);
