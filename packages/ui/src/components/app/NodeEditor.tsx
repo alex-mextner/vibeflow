@@ -89,21 +89,27 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 						className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
 					/>
 				) : typeof value === "string" ? (
-					value.length > 100 ? (
-						<textarea
-							value={value}
-							onChange={(e) => onChange(path, e.target.value)}
-							rows={3}
-							className={`w-full px-2 py-1 text-sm border rounded font-mono ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
-						/>
-					) : (
-						<input
-							type="text"
-							value={value}
-							onChange={(e) => onChange(path, e.target.value)}
-							className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
-						/>
-					)
+					(() => {
+						const hasNewlines = value.includes('\n');
+						const newlineCount = (value.match(/\n/g) || []).length;
+						const isLongText = newlineCount > 10 || value.length > 100;
+
+						return hasNewlines || value.length > 100 ? (
+							<textarea
+								value={value}
+								onChange={(e) => onChange(path, e.target.value)}
+								rows={isLongText ? 15 : Math.min(newlineCount + 2, 6)}
+								className={`w-full px-2 py-1 text-sm border rounded font-mono resize-y ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+							/>
+						) : (
+							<input
+								type="text"
+								value={value}
+								onChange={(e) => onChange(path, e.target.value)}
+								className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+							/>
+						);
+					})()
 				) : (
 					<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
 						{JSON.stringify(value)}
