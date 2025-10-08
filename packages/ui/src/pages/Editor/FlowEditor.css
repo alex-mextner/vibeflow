@@ -1,3 +1,11 @@
+/* Prevent text selection on canvas */
+.main-canvas * {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
 .dots-background {
   position: absolute;
   top: 0;
