@@ -14,6 +14,39 @@ VibeFlow is a comprehensive workflow runner interface built with React and TypeS
 
 ## UI Guidelines
 
+### Theme Support
+
+The UI supports both light and dark themes using CSS `@media (prefers-color-scheme: dark)`:
+
+- **Light theme**: Default, uses light backgrounds and dark text
+- **Dark theme**: Automatically applied based on system preferences
+
+When writing CSS, always provide both theme variants:
+
+```css
+/* Light theme (default) */
+.element {
+  background: rgba(255, 255, 255, 0.7);
+  color: #000;
+}
+
+/* Dark theme */
+@media (prefers-color-scheme: dark) {
+  .element {
+    background: rgba(28, 28, 30, 0.7);
+    color: #fff;
+  }
+}
+```
+
+Common colors:
+
+- Light theme backgrounds: `#fff`, `rgba(255, 255, 255, 0.7)`
+- Dark theme backgrounds: `#1c1c1e`, `rgba(28, 28, 30, 0.7)`
+- Use `backdrop-filter: blur(20px)` for frosted glass effects
+
+Prefer using css variables and Tailwind classes for consistency.
+
 ### Dialogs and Alerts
 
 **IMPORTANT:** Never use native `alert()`, `confirm()`, or `window.alert()`/`window.confirm()` in the UI.

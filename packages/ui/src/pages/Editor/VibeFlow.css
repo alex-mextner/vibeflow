@@ -644,6 +644,7 @@
   background: rgba(120, 120, 128, 0.16);
   mix-blend-mode: plus-darker;
   position: relative;
+  backdrop-filter: blur(6px);
 }
 
 .search-icon {
@@ -734,8 +735,16 @@
   align-items: center;
   height: 100%;
   padding: 16px 16px 36px 16px;
-  background: var(--bg-secondary);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
   justify-content: flex-end;
+  border-radius: 16px 16px 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toolbar-content {
+    background: rgba(28, 28, 30, 0.7);
+  }
 }
 
 .toolbar-buttons-grid {
