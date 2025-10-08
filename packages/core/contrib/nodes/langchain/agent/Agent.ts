@@ -349,7 +349,14 @@ export class Agent extends Node {
     defaults: {
       name: "AI Agent",
     },
-    inputs: ["main"],
+    inputs: [
+      "main",
+      { type: "ai_languageModel", displayName: "Model", required: true, maxConnections: 1 },
+      { type: "ai_languageModel", displayName: "Fallback Model", required: false, maxConnections: 1 },
+      { type: "ai_tool", displayName: "Tools", required: false },
+      { type: "ai_outputParser", displayName: "Output Parser", required: false, maxConnections: 1 },
+      { type: "ai_memory", displayName: "Memory", required: false, maxConnections: 1 },
+    ],
     outputs: ["main"],
     properties: [
       {
@@ -412,14 +419,22 @@ export class Agent extends Node {
       const options = context.getNodeParameter("options", i, {}) as any;
 
       // Get connected AI components
-      const model = context.getInputConnectionData ? await context.getInputConnectionData("ai_languageModel", i) : null;
+      const model = context.getInputConnectionData ? await context.getInputConnectionData("ai_languageModel", i, 0) : null;
+      const fallbackModel = context.getInputConnectionData ? await context.getInputConnectionData("ai_languageModel", i, 1) : null;
       const tools = context.getInputConnectionData ? await context.getInputConnectionData("ai_tool", i) : null;
       const outputParser = context.getInputConnectionData ? await context.getInputConnectionData("ai_outputParser", i) : null;
       const memory = context.getInputConnectionData ? await context.getInputConnectionData("ai_memory", i) : null;
+      const needsFallback = context.getNodeParameter("needsFallback", i, false) as boolean;
 
       if (!model) {
         throw new Error(
           "AI Agent requires a connected Language Model. Please connect an LLM node to the ai_languageModel input.",
+        );
+      }
+
+      if (needsFallback && !fallbackModel) {
+        throw new Error(
+          "Fallback Model enabled but not connected. Please connect a fallback model or disable the fallback option.",
         );
       }
 
@@ -433,23 +448,49 @@ export class Agent extends Node {
         throw new Error("Input prompt is required. Please provide text or connect previous node data.");
       }
 
-      // Prepare model with tools if available
+      // Prepare model with tools first, then add fallback
       let workingModel = model;
+      let fallbackWithTools = fallbackModel;
       let shouldUseTools = toolsArray.length > 0;
 
+      // First, bind tools to both primary and fallback models
       if (shouldUseTools) {
         console.log(`[Agent] Binding ${toolsArray.length} tools to model`);
         console.log(`[Agent] Model: ${model.modelName || model.model}`);
 
         try {
           workingModel = model.bindTools(toolsArray);
-          console.log(`[Agent] ✓ Tools bound successfully`);
+          console.log(`[Agent] ✓ Tools bound to primary model`);
+
+          // Also bind tools to fallback model if available
+          if (needsFallback && fallbackModel) {
+            try {
+              fallbackWithTools = fallbackModel.bindTools(toolsArray);
+              console.log(`[Agent] ✓ Tools bound to fallback model`);
+            } catch (fbError) {
+              console.warn(`[Agent] ⚠ Failed to bind tools to fallback model, using fallback without tools`);
+              fallbackWithTools = fallbackModel;
+            }
+          }
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : String(error);
           console.warn(`[Agent] ⚠ Failed to bind tools:`, errorMessage);
           console.warn(`[Agent]   Continuing without tools`);
           workingModel = model;
+          fallbackWithTools = fallbackModel;
           shouldUseTools = false;
+        }
+      }
+
+      // Now add fallback after tools are bound
+      if (needsFallback && fallbackWithTools) {
+        console.log(`[Agent] Configuring fallback model:`, fallbackModel.modelName || fallbackModel.model);
+        try {
+          workingModel = workingModel.withFallbacks({ fallbacks: [fallbackWithTools] });
+          console.log(`[Agent] ✓ Fallback model configured`);
+        } catch (error) {
+          console.warn(`[Agent] ⚠ Failed to configure fallback:`, error);
+          console.warn(`[Agent]   Continuing with primary model only`);
         }
       }
 
@@ -486,6 +527,17 @@ export class Agent extends Node {
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : String(error);
 
+          // Check for rate limit error
+          if (errorMessage.includes('429') || errorMessage.includes('rate limit') || errorMessage.includes('RATE_LIMIT')) {
+            console.error(`[Agent] ⚠ Rate limit error detected:`, errorMessage);
+            if (needsFallback && fallbackModel) {
+              console.log(`[Agent]   Fallback model should handle this automatically via withFallbacks()`);
+            } else {
+              console.log(`[Agent]   No fallback model configured - consider adding one to handle rate limits`);
+            }
+            throw error; // Re-throw to let user know about rate limit
+          }
+
           // If error is about tools not being supported, retry without tools
           if (errorMessage.includes('No endpoints found that support tool use') ||
               errorMessage.includes('does not support tool use') ||
@@ -493,8 +545,12 @@ export class Agent extends Node {
             console.warn(`[Agent] ⚠ Model doesn't support tools (detected during execution)`);
             console.warn(`[Agent]   Retrying without tools...`);
 
-            // Retry without tools
-            workingModel = model;
+            // Retry without tools, preserving fallback
+            if (needsFallback && fallbackModel) {
+              workingModel = model.withFallbacks({ fallbacks: [fallbackModel] });
+            } else {
+              workingModel = model;
+            }
             shouldUseTools = false;
 
             // Fall through to simple LLM call below
@@ -526,6 +582,17 @@ export class Agent extends Node {
           } catch (error) {
             // Wrap the error with more context
             const errorMessage = error instanceof Error ? error.message : String(error);
+
+            // Check for rate limit error
+            if (errorMessage.includes('429') || errorMessage.includes('rate limit') || errorMessage.includes('RATE_LIMIT')) {
+              console.error(`[Agent] ⚠ Rate limit error detected:`, errorMessage);
+              if (needsFallback && fallbackModel) {
+                console.log(`[Agent]   Fallback model should handle this automatically via withFallbacks()`);
+              } else {
+                console.log(`[Agent]   No fallback model configured - consider adding one to handle rate limits`);
+              }
+            }
+
             console.error(`[Agent] Error during simple invoke:`, errorMessage);
             throw new Error(`Agent execution failed: ${errorMessage}`);
           }

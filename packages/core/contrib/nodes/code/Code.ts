@@ -144,24 +144,41 @@ export class Code extends Node {
           // Try to fix common JSON issues
           let fixedText = text.trim();
 
-          // Fix unterminated strings by adding closing quotes
-          // This is a heuristic - count quotes and add missing ones
-          const quoteCount = (fixedText.match(/"/g) || []).length;
-          if (quoteCount % 2 !== 0) {
-            // Odd number of quotes - try to close the last unterminated string
+          // Fix unterminated strings by finding the last quote and ensuring it's closed
+          // This handles both ASCII and Unicode (including Cyrillic) characters
+          let inString = false;
+          let lastQuotePos = -1;
+          let openBraceCount = 0;
+          let closeBraceCount = 0;
+          let openBracketCount = 0;
+          let closeBracketCount = 0;
+
+          for (let i = 0; i < fixedText.length; i++) {
+            const char = fixedText[i];
+            const prevChar = i > 0 ? fixedText[i - 1] : '';
+
+            if (char === '"' && prevChar !== '\\') {
+              inString = !inString;
+              lastQuotePos = i;
+            } else if (!inString) {
+              if (char === '{') openBraceCount++;
+              else if (char === '}') closeBraceCount++;
+              else if (char === '[') openBracketCount++;
+              else if (char === ']') closeBracketCount++;
+            }
+          }
+
+          // If we're still in a string at the end, close it
+          if (inString && lastQuotePos !== -1) {
             fixedText = fixedText + '"';
           }
 
-          // Try to close unclosed braces/brackets
-          const openBraces = (fixedText.match(/\{/g) || []).length;
-          const closeBraces = (fixedText.match(/\}/g) || []).length;
-          const openBrackets = (fixedText.match(/\[/g) || []).length;
-          const closeBrackets = (fixedText.match(/\]/g) || []).length;
-
-          for (let i = 0; i < openBrackets - closeBrackets; i++) {
+          // Close unclosed brackets
+          for (let i = 0; i < openBracketCount - closeBracketCount; i++) {
             fixedText += ']';
           }
-          for (let i = 0; i < openBraces - closeBraces; i++) {
+          // Close unclosed braces
+          for (let i = 0; i < openBraceCount - closeBraceCount; i++) {
             fixedText += '}';
           }
 
@@ -169,7 +186,48 @@ export class Code extends Node {
           try {
             return JSON.parse(fixedText);
           } catch (fixError) {
-            throw new Error(`Failed to parse JSON: ${e instanceof Error ? e.message : String(e)}\nOriginal text: ${text.substring(0, 500)}\nAfter fixes: ${fixedText.substring(0, 500)}`);
+            // Last resort: try to find the longest valid JSON substring
+            // Sometimes LLMs return incomplete JSON with trailing text
+            let bestMatch = null;
+            let bestLength = 0;
+
+            // Try to find valid JSON by progressively removing chars from the end
+            for (let endPos = fixedText.length; endPos > fixedText.length * 0.5; endPos -= 10) {
+              let candidate = fixedText.substring(0, endPos);
+
+              // Ensure we're at a reasonable JSON boundary
+              const lastBrace = candidate.lastIndexOf('}');
+              const lastBracket = candidate.lastIndexOf(']');
+              const lastQuote = candidate.lastIndexOf('"');
+
+              // Try cutting at the last closing brace/bracket
+              for (const cutPos of [lastBrace + 1, lastBracket + 1, lastQuote + 1].filter(p => p > 0)) {
+                candidate = fixedText.substring(0, cutPos);
+                try {
+                  const parsed = JSON.parse(candidate);
+                  if (candidate.length > bestLength) {
+                    bestMatch = parsed;
+                    bestLength = candidate.length;
+                  }
+                  break;
+                } catch {
+                  // Try next position
+                }
+              }
+
+              if (bestMatch) break;
+            }
+
+            if (bestMatch) {
+              console.warn('[parseJSON] Successfully recovered partial JSON');
+              return bestMatch;
+            }
+
+            // Absolute last resort - return empty object
+            console.error('[parseJSON] All parsing attempts failed, returning empty object');
+            console.error(`[parseJSON] Original (first 500): ${text.substring(0, 500)}`);
+            console.error(`[parseJSON] Fixed (first 500): ${fixedText.substring(0, 500)}`);
+            return {};
           }
         }
       },
