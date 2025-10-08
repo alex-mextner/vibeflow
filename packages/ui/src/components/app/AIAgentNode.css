@@ -67,54 +67,72 @@
   opacity: 0.5;
 }
 
-/* Port hover state during drag */
-.connection-port.hovered {
-  background: #fff !important;
+/* Active ports - compatible ports that can receive connection (green) */
+.connection-port.active {
   opacity: 1 !important;
-  z-index: 100;
+  background: #22c55e !important; /* Green */
+  transition: all 0.15s ease;
 }
 
 @media (prefers-color-scheme: light) {
+  .connection-port.active {
+    background: #16a34a !important; /* Darker green for light theme */
+  }
+}
+
+/* Approaching/Hovered ports - nearest port or hovered port (black/white square) */
+.connection-port.approaching,
+.connection-port.hovered {
+  opacity: 1 !important;
+  background: #fff !important;
+  z-index: 100;
+  transition: all 0.15s ease;
+}
+
+@media (prefers-color-scheme: light) {
+  .connection-port.approaching,
   .connection-port.hovered {
     background: #000 !important;
   }
 }
 
-/* Make hovered ports square and larger */
-.connection-port-left.hovered,
-.connection-port-right.hovered {
-  width: 12px !important;
-  height: 12px !important;
-  border-radius: 2px !important;
-}
-
+/* Make approaching/hovered ports large and square */
+.connection-port-left.approaching,
 .connection-port-left.hovered {
-  left: -7px !important;
-}
-
-.connection-port-right.hovered {
-  right: -7px !important;
-}
-
-.connection-port-top-left.hovered,
-.connection-port-top-right.hovered,
-.connection-port-bottom-left.hovered,
-.connection-port-bottom-center.hovered,
-.connection-port-bottom-right.hovered {
   width: 12px !important;
   height: 12px !important;
+  left: -7px !important;
   border-radius: 2px !important;
 }
 
-.connection-port-top-left.hovered,
-.connection-port-top-right.hovered {
-  top: -8px !important;
+.connection-port-right.approaching,
+.connection-port-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  right: -7px !important;
+  border-radius: 2px !important;
 }
 
+.connection-port-top-left.approaching,
+.connection-port-top-left.hovered,
+.connection-port-top-right.approaching,
+.connection-port-top-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  top: -8px !important;
+  border-radius: 2px !important;
+}
+
+.connection-port-bottom-left.approaching,
 .connection-port-bottom-left.hovered,
+.connection-port-bottom-center.approaching,
 .connection-port-bottom-center.hovered,
+.connection-port-bottom-right.approaching,
 .connection-port-bottom-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
   bottom: -8px !important;
+  border-radius: 2px !important;
 }
 
 /* Port positioning - vertical (left/right) */

@@ -19,7 +19,10 @@ interface AIAgentNodeProps {
   onPortMouseLeave?: () => void;
   connectedPorts?: Set<string>; // Set of connected port IDs
   hoveredPortId?: string | null; // ID of port being hovered during drag
+  approachingPortId?: string | null; // ID of port being approached during drag
   isDragging?: boolean; // Whether a connection is being dragged
+  dragSourcePortType?: 'input' | 'output' | null; // Type of port being dragged from
+  dragSourceNodeId?: string | null; // ID of node being dragged from
 }
 
 export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
@@ -31,7 +34,10 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
   onPortMouseLeave,
   connectedPorts = new Set(),
   hoveredPortId = null,
-  isDragging = false
+  approachingPortId = null,
+  isDragging = false,
+  dragSourcePortType = null,
+  dragSourceNodeId = null
 }) => {
   const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -52,6 +58,42 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
 
   const isPortConnected = (portId: string) => connectedPorts.has(portId);
   const isPortHovered = (portId: string) => hoveredPortId === portId;
+  const isPortApproaching = (portId: string) => approachingPortId === portId;
+
+  // Check if specific port type is hovered (to distinguish input from output with same portId)
+  const isPortHoveredByType = (portId: string, portType: 'input' | 'output') => {
+    if (hoveredPortId !== portId) return false;
+    // Only highlight the compatible port type during drag
+    if (!isDragging || !dragSourcePortType) return true;
+    // Don't highlight ports on source node
+    if (dragSourceNodeId === nodeId) return false;
+    // Only highlight compatible ports
+    return (dragSourcePortType === 'output' && portType === 'input') ||
+           (dragSourcePortType === 'input' && portType === 'output');
+  };
+
+  // Check if specific port type is approaching (to distinguish input from output with same portId)
+  const isPortApproachingByType = (portId: string, portType: 'input' | 'output') => {
+    if (approachingPortId !== portId) return false;
+    // Only highlight the compatible port type during drag
+    if (!isDragging || !dragSourcePortType) return false;
+    // Don't highlight ports on source node
+    if (dragSourceNodeId === nodeId) return false;
+    // Only highlight compatible ports
+    return (dragSourcePortType === 'output' && portType === 'input') ||
+           (dragSourcePortType === 'input' && portType === 'output');
+  };
+
+  // Check if port is compatible with current drag (should be active)
+  const isPortActive = (portType: 'input' | 'output') => {
+    if (!isDragging || !dragSourcePortType) return false;
+    // Don't activate ports on the source node itself
+    if (dragSourceNodeId === nodeId) return false;
+    // Input ports are active when dragging from output, and vice versa
+    return (dragSourcePortType === 'output' && portType === 'input') ||
+           (dragSourcePortType === 'input' && portType === 'output');
+  };
+
   return (
     <div className="ai-agent-node">
       <div className={cn(
@@ -81,7 +123,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-left",
             !isPortConnected('main-input') && 'transparent',
-            isPortHovered('main') && 'hovered'
+            isPortActive('input') && 'active',
+            isPortApproachingByType('main', 'input') && 'approaching',
+            isPortHoveredByType('main', 'input') && 'hovered'
           )}
           data-port-id="main"
           data-port-type="input"
@@ -93,7 +137,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-right",
             !isPortConnected('main-output') && 'transparent',
-            isPortHovered('main') && 'hovered'
+            isPortActive('output') && 'active',
+            isPortApproachingByType('main', 'output') && 'approaching',
+            isPortHoveredByType('main', 'output') && 'hovered'
           )}
           data-port-id="main"
           data-port-type="output"
@@ -107,7 +153,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-top-left",
             !isPortConnected('ai_prompt') && 'transparent',
-            isPortHovered('ai_prompt') && 'hovered'
+            isPortActive('input') && 'active',
+            isPortApproachingByType('ai_prompt', 'input') && 'approaching',
+            isPortHoveredByType('ai_prompt', 'input') && 'hovered'
           )}
           data-port-id="ai_prompt"
           data-port-type="input"
@@ -119,7 +167,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-top-right",
             !isPortConnected('ai_outputParser') && 'transparent',
-            isPortHovered('ai_outputParser') && 'hovered'
+            isPortActive('input') && 'active',
+            isPortApproachingByType('ai_outputParser', 'input') && 'approaching',
+            isPortHoveredByType('ai_outputParser', 'input') && 'hovered'
           )}
           data-port-id="ai_outputParser"
           data-port-type="input"
@@ -133,7 +183,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-bottom-left",
             !isPortConnected('ai_languageModel') && 'transparent',
-            isPortHovered('ai_languageModel') && 'hovered'
+            isPortActive('output') && 'active',
+            isPortApproachingByType('ai_languageModel', 'output') && 'approaching',
+            isPortHoveredByType('ai_languageModel', 'output') && 'hovered'
           )}
           data-port-id="ai_languageModel"
           data-port-type="output"
@@ -145,7 +197,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-bottom-center",
             !isPortConnected('ai_memory') && 'transparent',
-            isPortHovered('ai_memory') && 'hovered'
+            isPortActive('output') && 'active',
+            isPortApproachingByType('ai_memory', 'output') && 'approaching',
+            isPortHoveredByType('ai_memory', 'output') && 'hovered'
           )}
           data-port-id="ai_memory"
           data-port-type="output"
@@ -157,7 +211,9 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
           className={cn(
             "connection-port connection-port-bottom-right",
             !isPortConnected('ai_tool') && 'transparent',
-            isPortHovered('ai_tool') && 'hovered'
+            isPortActive('output') && 'active',
+            isPortApproachingByType('ai_tool', 'output') && 'approaching',
+            isPortHoveredByType('ai_tool', 'output') && 'hovered'
           )}
           data-port-id="ai_tool"
           data-port-type="output"

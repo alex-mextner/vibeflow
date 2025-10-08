@@ -265,7 +265,7 @@ export const FlowEditor: React.FC = () => {
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
 
   // Connection dragging state
-  const { dragState, startDrag, updateDragPosition, setHoveredPort, endDrag, cancelDrag } = useDragConnection();
+  const { dragState, startDrag, updateDragPosition, setHoveredPort, setApproachingPort, endDrag, cancelDrag } = useDragConnection();
 
   // Node dragging state
   const [nodeDragState, setNodeDragState] = useState<{
@@ -514,31 +514,49 @@ export const FlowEditor: React.FC = () => {
 
       updateDragPosition({ x: canvasX, y: canvasY });
 
-      // Find nearest input port using distance check (same logic as mouseUp)
-      let nearestNode: { id: string; name: string; distance: number } | null = null;
-      let minDistance = 50; // Maximum snap distance
+      // Find nearest compatible port for "approaching" visualization
+      let nearestNode: { id: string; distance: number } | null = null;
+      let minDistance = 80; // Maximum snap distance
 
       workflow.nodes.forEach((node) => {
         const nodeX = node.position?.[0] ?? 0;
         const nodeY = node.position?.[1] ?? 0;
         const nodeHeight = 100;
+        const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
 
-        // Check distance to left edge (input port)
-        const distance = Math.sqrt(
-          Math.pow(canvasX - nodeX, 2) +
-          Math.pow(canvasY - (nodeY + nodeHeight / 2), 2)
-        );
+        // Skip self-connection
+        if (node.id === dragState.sourceNodeId) return;
 
-        if (distance < minDistance) {
-          minDistance = distance;
-          nearestNode = { id: node.id, name: node.name, distance };
+        // Check compatible port based on drag source type
+        if (dragState.sourcePortType === 'output') {
+          // Dragging from output - check input port (left edge)
+          const distance = Math.sqrt(
+            (canvasX - nodeX) ** 2 +
+            (canvasY - (nodeY + nodeHeight / 2)) ** 2
+          );
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestNode = { id: node.id, distance };
+          }
+        } else if (dragState.sourcePortType === 'input') {
+          // Dragging from input - check output port (right edge)
+          const distance = Math.sqrt(
+            (canvasX - (nodeX + nodeWidth)) ** 2 +
+            (canvasY - (nodeY + nodeHeight / 2)) ** 2
+          );
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestNode = { id: node.id, distance };
+          }
         }
       });
 
       if (nearestNode) {
-        setHoveredPort(nearestNode.id, 'main');
+        setApproachingPort(nearestNode.id, 'main');
       } else {
-        setHoveredPort(null, null);
+        setApproachingPort(null, null);
       }
     } else if (isDragging) {
       setPan({
@@ -774,7 +792,7 @@ export const FlowEditor: React.FC = () => {
       const dropX = (e.clientX - canvasRect.left - pan.x) / zoom;
       const dropY = (e.clientY - canvasRect.top - pan.y) / zoom;
 
-      // Find nearest input port
+      // Find nearest compatible port
       let nearestNode: { id: string; name: string; distance: number } | null = null;
       let minDistance = 50; // Maximum snap distance
 
@@ -782,41 +800,70 @@ export const FlowEditor: React.FC = () => {
         const nodeX = node.position?.[0] ?? 0;
         const nodeY = node.position?.[1] ?? 0;
         const nodeHeight = 100;
+        const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
 
-        // Check distance to left edge (input port)
-        const distance = Math.sqrt(
-          Math.pow(dropX - nodeX, 2) +
-          Math.pow(dropY - (nodeY + nodeHeight / 2), 2)
-        );
+        // Skip self-connection
+        if (node.id === dragState.sourceNodeId) return;
 
-        if (distance < minDistance) {
-          minDistance = distance;
-          nearestNode = { id: node.id, name: node.name, distance };
+        // Check compatible port based on drag source type
+        if (dragState.sourcePortType === 'output') {
+          // Dragging from output - check input port (left edge)
+          const distance = Math.sqrt(
+            (dropX - nodeX) ** 2 +
+            (dropY - (nodeY + nodeHeight / 2)) ** 2
+          );
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestNode = { id: node.id, name: node.name, distance };
+          }
+        } else if (dragState.sourcePortType === 'input') {
+          // Dragging from input - check output port (right edge)
+          const distance = Math.sqrt(
+            (dropX - (nodeX + nodeWidth)) ** 2 +
+            (dropY - (nodeY + nodeHeight / 2)) ** 2
+          );
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestNode = { id: node.id, name: node.name, distance };
+          }
         }
       });
 
       if (nearestNode && dragState.sourceNodeId) {
         // Create connection via config API
         const sourceNode = workflow.nodes.find((n) => n.id === dragState.sourceNodeId);
-        if (!sourceNode) {
+        const targetNode = workflow.nodes.find((n) => n.id === nearestNode.id);
+
+        if (!sourceNode || !targetNode) {
           endDrag();
           return;
         }
 
         try {
-          // Use node IDs for the API
-          const sourceId = sourceNode.id;
-          const targetId = nearestNode.id;
+          // Determine source and target based on drag direction
+          let fromNodeId: string;
+          let toNodeId: string;
+
+          if (dragState.sourcePortType === 'output') {
+            // Dragging from output to input (normal direction)
+            fromNodeId = sourceNode.id;
+            toNodeId = nearestNode.id;
+          } else {
+            // Dragging from input to output (reverse direction)
+            fromNodeId = nearestNode.id;
+            toNodeId = sourceNode.id;
+          }
 
           console.log('Creating connection:', {
-            sourceId,
-            targetId,
-            sourceName: sourceNode.name,
-            targetName: nearestNode.name,
+            fromNodeId,
+            toNodeId,
+            dragDirection: dragState.sourcePortType,
           });
 
           const response = await fetch(
-            `http://localhost:7575/configs/${flowId}/edges/${sourceId}/${targetId}`,
+            `http://localhost:7575/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1634,11 +1681,6 @@ export const FlowEditor: React.FC = () => {
               };
 
               const handlePortMouseDown = (nodeId: string, portId: string, portType: 'input' | 'output', e: React.MouseEvent) => {
-                if (portType === 'input') {
-                  // For now, only allow dragging from output ports
-                  return;
-                }
-
                 e.stopPropagation();
                 e.preventDefault();
 
@@ -1657,7 +1699,14 @@ export const FlowEditor: React.FC = () => {
               };
 
               const handlePortMouseEnter = (nodeId: string, portId: string, portType: 'input' | 'output') => {
-                if (dragState.isDragging && portType === 'input') {
+                if (!dragState.isDragging) return;
+
+                // Check port compatibility: output can connect to input, input can connect to output
+                const isCompatible =
+                  (dragState.sourcePortType === 'output' && portType === 'input') ||
+                  (dragState.sourcePortType === 'input' && portType === 'output');
+
+                if (isCompatible && nodeId !== dragState.sourceNodeId) {
                   setHoveredPort(nodeId, portId);
                 }
               };
@@ -1711,7 +1760,10 @@ export const FlowEditor: React.FC = () => {
                       onPortMouseLeave={handlePortMouseLeave}
                       connectedPorts={connectedPorts}
                       hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
                       isDragging={dragState.isDragging}
+                      dragSourcePortType={dragState.sourcePortType}
+                      dragSourceNodeId={dragState.sourceNodeId}
                     />
                   ) : (
                     <BasicNode
@@ -1727,7 +1779,10 @@ export const FlowEditor: React.FC = () => {
                       connectedPorts={connectedPorts}
                       hideInputPort={isWebhook}
                       hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
                       isDragging={dragState.isDragging}
+                      dragSourcePortType={dragState.sourcePortType}
+                      dragSourceNodeId={dragState.sourceNodeId}
                     />
                   )}
                 </div>

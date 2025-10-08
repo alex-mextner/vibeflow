@@ -78,31 +78,50 @@
   opacity: 0.5;
 }
 
-.connection-port.hovered {
-  background: #fff !important;
+/* Active ports - compatible ports that can receive connection (green) */
+.connection-port.active {
   opacity: 1 !important;
-  z-index: 100;
+  background: #22c55e !important; /* Green */
+  transition: all 0.15s ease;
 }
 
 @media (prefers-color-scheme: light) {
+  .connection-port.active {
+    background: #16a34a !important; /* Darker green for light theme */
+  }
+}
+
+/* Approaching/Hovered ports - nearest port or hovered port (black/white square) */
+.connection-port.approaching,
+.connection-port.hovered {
+  opacity: 1 !important;
+  background: #fff !important;
+  z-index: 100;
+  transition: all 0.15s ease;
+}
+
+@media (prefers-color-scheme: light) {
+  .connection-port.approaching,
   .connection-port.hovered {
     background: #000 !important;
   }
 }
 
-.connection-port-left.hovered,
-.connection-port-right.hovered {
+/* Make approaching/hovered left/right ports large and square */
+.connection-port-left.approaching,
+.connection-port-left.hovered {
   width: 12px !important;
   height: 12px !important;
+  left: -7px !important;
   border-radius: 2px !important;
 }
 
-.connection-port-left.hovered {
-  left: -7px !important;
-}
-
+.connection-port-right.approaching,
 .connection-port-right.hovered {
+  width: 12px !important;
+  height: 12px !important;
   right: -7px !important;
+  border-radius: 2px !important;
 }
 
 .connection-port-left {
