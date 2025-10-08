@@ -80,7 +80,8 @@ export const useGitStatus = (workflowId?: string) => {
     },
     // No polling - data comes from WebSocket
     staleTime: Infinity, // Never automatically refetch
-    enabled: !!workflowId, // Only fetch if workflowId provided
+    enabled: false, // Disabled - data only comes from WebSocket
+    initialData: workflowId ? { workflowId, hasChanges: false } : { status: "", hasChanges: false },
   });
 };
 

@@ -40,11 +40,16 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
   const { flowId } = useParams();
   const { data: workflow } = useFlow(flowId || "");
   const updateFlowMutation = useUpdateFlow();
-  const { data: gitStatus } = useGitStatus();
+  const { data: gitStatus } = useGitStatus(flowId);
 
   const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const hasChanges = gitStatus?.hasChanges ?? false;
+
+  // Debug logging
+  console.log('[FlowEditorToolbar] gitStatus:', gitStatus);
+  console.log('[FlowEditorToolbar] hasChanges:', hasChanges);
+  console.log('[FlowEditorToolbar] commitState:', commitState);
 
   const handleToggleActive = (checked: boolean) => {
     if (!flowId || !workflow) return;

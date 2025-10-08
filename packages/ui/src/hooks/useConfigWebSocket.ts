@@ -105,12 +105,14 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
 
             case "git-status":
               // Git status update for specific workflow
+              console.log('📊 Git status received:', message.data);
               if (message.data.workflowId) {
                 // Update git status for specific workflow
                 queryClient.setQueryData(["git-status", message.data.workflowId], {
                   workflowId: message.data.workflowId,
                   hasChanges: message.data.hasChanges
                 });
+                console.log(`✅ Updated git status for workflow ${message.data.workflowId}: hasChanges=${message.data.hasChanges}`);
               } else {
                 // Legacy: global git status (fallback)
                 queryClient.setQueryData(["git-status"], message.data);

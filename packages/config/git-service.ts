@@ -1,15 +1,15 @@
 export class GitService {
-	private configDir: string;
+	private workingDir: string;
 	private pendingCommitMessage: string | null = null;
 
-	constructor(configDir: string) {
-		this.configDir = configDir;
+	constructor(workingDir: string) {
+		this.workingDir = workingDir;
 	}
 
 	async getDiff(): Promise<string> {
 		// Get diff for staged and unstaged changes in configs/
-		const proc = Bun.spawn(['git', 'diff', 'HEAD', 'configs/'], {
-			cwd: this.configDir,
+		const proc = Bun.spawn(['git', 'diff', 'HEAD', 'packages/config/configs/'], {
+			cwd: this.workingDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});
@@ -27,8 +27,8 @@ export class GitService {
 	}
 
 	async getStatus(): Promise<string> {
-		const proc = Bun.spawn(['git', 'status', '--short', 'configs/'], {
-			cwd: this.configDir,
+		const proc = Bun.spawn(['git', 'status', '--short', 'packages/config/configs/'], {
+			cwd: this.workingDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});
@@ -41,8 +41,9 @@ export class GitService {
 
 	async getFileDiff(filepath: string): Promise<string> {
 		// Get diff for specific file relative to HEAD
-		const proc = Bun.spawn(['git', 'diff', 'HEAD', filepath], {
-			cwd: this.configDir,
+		// filepath should be relative to git repo root (e.g., "packages/config/configs/xxx.json")
+		const proc = Bun.spawn(['git', 'diff', 'HEAD', '--', filepath], {
+			cwd: this.workingDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});
@@ -55,7 +56,12 @@ export class GitService {
 
 	async hasFileChanges(filepath: string): Promise<boolean> {
 		const diff = await this.getFileDiff(filepath);
-		return diff.trim().length > 0;
+		const hasChanges = diff.trim().length > 0;
+		console.log(`🔍 Git diff for ${filepath}:`, hasChanges ? `HAS CHANGES (${diff.length} chars)` : 'NO CHANGES');
+		if (hasChanges) {
+			console.log(`   First 200 chars: ${diff.substring(0, 200)}`);
+		}
+		return hasChanges;
 	}
 
 	async generateCommitMessage(diff: string): Promise<string> {
@@ -114,8 +120,8 @@ export class GitService {
 
 	async commit(message: string): Promise<void> {
 		// Add configs folder
-		const addProc = Bun.spawn(['git', 'add', 'configs/'], {
-			cwd: this.configDir,
+		const addProc = Bun.spawn(['git', 'add', 'packages/config/configs/'], {
+			cwd: this.workingDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});
@@ -129,7 +135,7 @@ export class GitService {
 
 		// Commit with message
 		const commitProc = Bun.spawn(['git', 'commit', '-am', message], {
-			cwd: this.configDir,
+			cwd: this.workingDir,
 			stdout: 'pipe',
 			stderr: 'pipe',
 		});

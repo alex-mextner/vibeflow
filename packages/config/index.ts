@@ -5,8 +5,28 @@ import type { ServerWebSocket } from "bun";
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 
+// Find git repository root
+const findGitRoot = async (startPath: string): Promise<string> => {
+  const { join } = await import('node:path');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+
+  let currentPath = resolve(startPath);
+  while (currentPath !== '/') {
+    const gitPath = join(currentPath, '.git');
+    if (existsSync(gitPath)) {
+      return currentPath;
+    }
+    currentPath = join(currentPath, '..');
+  }
+  throw new Error('Git repository not found');
+};
+
+const gitRoot = await findGitRoot(process.cwd());
+console.log(`📂 Git root: ${gitRoot}`);
+
 const manager = new ConfigManager(CONFIGS_DIR);
-const gitService = new GitService(process.cwd());
+const gitService = new GitService(gitRoot);
 
 // Load all configs on startup
 await manager.loadAll();
@@ -214,7 +234,7 @@ const server = Bun.serve({
     if (statusMatch && method === "GET") {
       const workflowId = statusMatch[1];
       try {
-        const filepath = `configs/${workflowId}.json`;
+        const filepath = `packages/config/configs/${workflowId}.json`;
         const hasChanges = await gitService.hasFileChanges(filepath);
 
         return jsonResponse({
@@ -264,6 +284,33 @@ const server = Bun.serve({
 
         await gitService.commit(message);
 
+        // After commit, broadcast updated git status to all connected clients
+        // Check all workflows that clients are subscribed to
+        const subscribedWorkflows = new Set<string>();
+        clients.forEach((subs) => {
+          subs.forEach(workflowId => subscribedWorkflows.add(workflowId));
+        });
+
+        // Send updated git status for each subscribed workflow
+        for (const workflowId of subscribedWorkflows) {
+          const filepath = `packages/config/configs/${workflowId}.json`;
+          const hasChanges = await gitService.hasFileChanges(filepath);
+
+          const message = JSON.stringify({
+            type: "git-status",
+            data: {
+              workflowId,
+              hasChanges
+            }
+          });
+
+          clients.forEach((subs, client) => {
+            if (subs.has(workflowId)) {
+              client.send(message);
+            }
+          });
+        }
+
         return jsonResponse({
           success: true,
           message: "Commit created successfully"
@@ -304,7 +351,7 @@ const server = Bun.serve({
             const workflow = manager.getWorkflow(data.workflowId);
 
             // Check if this specific file has git changes
-            const filepath = `configs/${data.workflowId}.json`;
+            const filepath = `packages/config/configs/${data.workflowId}.json`;
             const hasChanges = await gitService.hasFileChanges(filepath);
 
             // Notify all clients subscribed to this workflow
@@ -338,7 +385,7 @@ const server = Bun.serve({
 
           // Send initial git status for this workflow
           try {
-            const filepath = `configs/${data.workflowId}.json`;
+            const filepath = `packages/config/configs/${data.workflowId}.json`;
             const hasChanges = await gitService.hasFileChanges(filepath);
             ws.send(JSON.stringify({
               type: "git-status",
