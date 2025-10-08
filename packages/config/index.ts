@@ -209,6 +209,25 @@ const server = Bun.serve({
       }
     }
 
+    // GET /status/:workflowId - check if specific workflow has changes
+    const statusMatch = url.pathname.match(/^\/status\/([^/]+)$/);
+    if (statusMatch && method === "GET") {
+      const workflowId = statusMatch[1];
+      try {
+        const filepath = `configs/${workflowId}.json`;
+        const hasChanges = await gitService.hasFileChanges(filepath);
+
+        return jsonResponse({
+          workflowId,
+          hasChanges,
+        });
+      } catch (error) {
+        return jsonResponse({
+          error: error instanceof Error ? error.message : String(error)
+        }, 500);
+      }
+    }
+
     // POST /commit - generate commit message from diff
     if (url.pathname === "/commit" && method === "POST") {
       try {
@@ -272,7 +291,7 @@ const server = Bun.serve({
       const workflows = manager.list();
       ws.send(JSON.stringify({ type: "initial", data: workflows }));
     },
-    message(ws, message) {
+    async message(ws, message) {
       const data = JSON.parse(message as string);
 
       if (data.type === "subscribe" && data.workflowId) {
@@ -281,8 +300,13 @@ const server = Bun.serve({
           subscriptions.add(data.workflowId);
 
           // Set up watcher for this workflow if not already watching
-          manager.watch(data.workflowId, () => {
+          manager.watch(data.workflowId, async () => {
             const workflow = manager.getWorkflow(data.workflowId);
+
+            // Check if this specific file has git changes
+            const filepath = `configs/${data.workflowId}.json`;
+            const hasChanges = await gitService.hasFileChanges(filepath);
+
             // Notify all clients subscribed to this workflow
             clients.forEach((subs, client) => {
               if (subs.has(data.workflowId)) {
@@ -290,6 +314,15 @@ const server = Bun.serve({
                   type: "config-updated",
                   workflowId: data.workflowId,
                   data: workflow
+                }));
+
+                // Also send git status for this specific file
+                client.send(JSON.stringify({
+                  type: "git-status",
+                  data: {
+                    workflowId: data.workflowId,
+                    hasChanges
+                  }
                 }));
               }
             });
@@ -302,6 +335,21 @@ const server = Bun.serve({
             workflowId: data.workflowId,
             data: workflow
           }));
+
+          // Send initial git status for this workflow
+          try {
+            const filepath = `configs/${data.workflowId}.json`;
+            const hasChanges = await gitService.hasFileChanges(filepath);
+            ws.send(JSON.stringify({
+              type: "git-status",
+              data: {
+                workflowId: data.workflowId,
+                hasChanges
+              }
+            }));
+          } catch (error) {
+            console.error(`Failed to check git status for ${data.workflowId}:`, error);
+          }
         }
       }
 

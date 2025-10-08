@@ -63,11 +63,24 @@ export const useDeleteFlow = () => {
   });
 };
 
-export const useGitStatus = () => {
+export const useGitStatus = (workflowId?: string) => {
   return useQuery({
-    queryKey: ["git-status"],
-    queryFn: () => configApi.getStatus(),
-    refetchInterval: 5000, // Poll every 5 seconds
+    queryKey: workflowId ? ["git-status", workflowId] : ["git-status"],
+    queryFn: async () => {
+      if (workflowId) {
+        // Get status for specific workflow
+        const response = await fetch(`http://localhost:7575/status/${workflowId}`);
+        if (!response.ok) {
+          throw new Error("Failed to fetch git status");
+        }
+        return response.json();
+      }
+      // Get global status
+      return configApi.getStatus();
+    },
+    // No polling - data comes from WebSocket
+    staleTime: Infinity, // Never automatically refetch
+    enabled: !!workflowId, // Only fetch if workflowId provided
   });
 };
 

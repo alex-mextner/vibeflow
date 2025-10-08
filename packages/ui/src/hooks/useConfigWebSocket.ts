@@ -102,6 +102,20 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
 
               console.log(`✅ Query cache updated for workflow: ${message.workflowId}`);
               break;
+
+            case "git-status":
+              // Git status update for specific workflow
+              if (message.data.workflowId) {
+                // Update git status for specific workflow
+                queryClient.setQueryData(["git-status", message.data.workflowId], {
+                  workflowId: message.data.workflowId,
+                  hasChanges: message.data.hasChanges
+                });
+              } else {
+                // Legacy: global git status (fallback)
+                queryClient.setQueryData(["git-status"], message.data);
+              }
+              break;
           }
         } catch (error) {
           console.error("Failed to parse config WebSocket message:", error);

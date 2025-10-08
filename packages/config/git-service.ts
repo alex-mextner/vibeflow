@@ -39,6 +39,25 @@ export class GitService {
 		return output;
 	}
 
+	async getFileDiff(filepath: string): Promise<string> {
+		// Get diff for specific file relative to HEAD
+		const proc = Bun.spawn(['git', 'diff', 'HEAD', filepath], {
+			cwd: this.configDir,
+			stdout: 'pipe',
+			stderr: 'pipe',
+		});
+
+		const output = await new Response(proc.stdout).text();
+		await proc.exited;
+
+		return output;
+	}
+
+	async hasFileChanges(filepath: string): Promise<boolean> {
+		const diff = await this.getFileDiff(filepath);
+		return diff.trim().length > 0;
+	}
+
 	async generateCommitMessage(diff: string): Promise<string> {
 		const apiKey = process.env.OPENROUTER_API_KEY;
 		if (!apiKey) {

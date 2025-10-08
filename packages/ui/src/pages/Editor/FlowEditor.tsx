@@ -124,7 +124,7 @@ export const FlowEditor: React.FC = () => {
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   const { data: workflow } = useFlow(flowId || "");
-  const { data: gitStatus } = useGitStatus();
+  const { data: gitStatus } = useGitStatus(flowId);
 
   // WebSocket for config updates (auto-reload workflow when changed)
   useConfigWebSocket({ workflowId: flowId });
