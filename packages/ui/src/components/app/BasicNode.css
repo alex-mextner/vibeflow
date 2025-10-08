@@ -4,7 +4,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  height: 120px;
+  min-height: 120px;
   z-index: 10;
   position: relative;
 }
@@ -137,11 +137,11 @@
 
 .node-label {
   display: flex;
-  height: 16px;
+  min-height: 16px;
   justify-content: center;
   align-items: center;
   align-self: stretch;
-  background: var(--bg-secondary);
+  background: var(--bg-primary);
   position: relative;
 }
 
@@ -156,10 +156,7 @@
   font-style: normal;
   font-weight: 400;
   line-height: 16px;
-  position: absolute;
-  left: 0px;
-  top: 0px;
-  height: 16px;
+  min-height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
