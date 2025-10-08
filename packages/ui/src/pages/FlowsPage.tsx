@@ -4,6 +4,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import { useFlows, useUpdateFlow, useDeleteFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
+import { configApi } from "@/api/config";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,9 +55,22 @@ export function FlowsPage() {
     const flow = flows.find((f) => f.id === id);
     if (!flow) return;
 
-    // TODO: need to update with full workflow data from server
-    // For now this won't work because we need the full N8nWorkflow object
-    // updateFlow.mutate({ id, workflow: { ...flow, active: checked } });
+    try {
+      // Get the full workflow from the server
+      const workflow = await configApi.getWorkflow(id);
+
+      // Update the workflow's active state
+      workflow.active = checked;
+
+      // Save to config server (updates the JSON file)
+      // Config server will notify core server via WebSocket
+      // Using mutation automatically invalidates cache and updates UI
+      await updateFlow.mutateAsync({ id, workflow });
+
+      console.log(`✓ Workflow ${checked ? "activated" : "deactivated"}: ${flow.name}`);
+    } catch (error) {
+      console.error("Failed to toggle workflow:", error);
+    }
   };
 
   const handleDeleteFlow = (e: React.MouseEvent, flowId: string) => {
@@ -84,7 +98,7 @@ export function FlowsPage() {
       }
     },
     { enableOnFormTags: true },
-    [deleteDialogOpen, pendingFlowId]
+    [deleteDialogOpen, pendingFlowId],
   );
 
   if (isLoading) {

@@ -1,5 +1,5 @@
 {
-	"name": "ProofPRO Bot - Mike`s Pipeline",
+	"name": "ProofPRO Bot",
 	"nodes": [
 		{
 			"parameters": {
@@ -1310,13 +1310,13 @@
 		{
 			"parameters": {
 				"content": "# 🍢 Описание воркфлоу\n## [Notion page](https://www.notion.so/thsm/277d447ac4b180c9a50fcc6bdf84b2e6?source=copy_link)",
-				"height": 224,
-				"width": 1232
+				"height": 130,
+				"width": 240
 			},
 			"type": "n8n-nodes-base.stickyNote",
 			"position": [
-				-352,
-				-2128
+				-322,
+				-1908
 			],
 			"typeVersion": 1,
 			"id": "fffe846b-c9b8-48ef-b142-825980bd0dea",
@@ -1786,8 +1786,8 @@
 			"type": "@n8n/n8n-nodes-langchain.outputParserStructured",
 			"typeVersion": 1.3,
 			"position": [
-				1514,
-				-620
+				1544,
+				-660
 			],
 			"id": "0f15a4fc-5be0-4eab-879a-7f7f06f57a32",
 			"name": "Structured Output Parser3"

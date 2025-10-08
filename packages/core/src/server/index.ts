@@ -33,6 +33,11 @@ export interface ServerConfig {
    * @default "packages/core/data/vibeflow.db"
    */
   databasePath?: string;
+  /**
+   * Config server URL for loading workflows
+   * @default "http://localhost:7575"
+   */
+  configServerUrl?: string;
 }
 
 export class VibeflowServer {
@@ -45,6 +50,10 @@ export class VibeflowServer {
   private wsClients = new Set<ServerWebSocket<unknown>>();
   // SSE (Server-Sent Events) clients for streaming agent iterations
   private sseClients = new Map<string, Set<ReadableStreamDefaultController>>();
+  // Config server WebSocket for workflow updates
+  private configWs: WebSocket | null = null;
+  // Map of active workflows (workflow_id -> workflow)
+  private activeWorkflows = new Map<string, any>();
 
   constructor(
     builtinNodeRegistry: NodeRegistry,
@@ -76,6 +85,125 @@ export class VibeflowServer {
       // Pass chunk handler to executor for SSE streaming
       (chunk) => this.sendChunkToSSE(chunk)
     );
+
+    // Connect to config server for workflow updates
+    await this.connectToConfigServer();
+  }
+
+  /**
+   * Connect to config server WebSocket to receive workflow updates
+   */
+  private async connectToConfigServer(): Promise<void> {
+    const configUrl = this.config.configServerUrl || "http://localhost:7575";
+    const wsUrl = configUrl.replace('http://', 'ws://').replace('https://', 'wss://') + '/ws';
+
+    console.log(`🔌 Connecting to config server: ${wsUrl}`);
+
+    try {
+      this.configWs = new WebSocket(wsUrl);
+
+      this.configWs.onopen = async () => {
+        console.log('✓ Connected to config server');
+
+        // Load initial workflows
+        await this.loadWorkflowsFromConfigServer();
+      };
+
+      this.configWs.onmessage = async (event) => {
+        try {
+          const message = JSON.parse(event.data.toString());
+
+          if (message.type === 'initial') {
+            // Initial list of workflows
+            console.log(`📋 Received ${message.data.length} workflows from config server`);
+            await this.syncWorkflows(message.data);
+          } else if (message.type === 'config-updated') {
+            // Workflow was updated
+            const workflow = message.data;
+            console.log(`🔄 Workflow updated: ${workflow.name} (${workflow.id})`);
+            await this.handleWorkflowUpdate(workflow);
+          }
+        } catch (error) {
+          console.error('Error processing config server message:', error);
+        }
+      };
+
+      this.configWs.onerror = (error) => {
+        console.error('Config server WebSocket error:', error);
+      };
+
+      this.configWs.onclose = () => {
+        console.log('⚠️  Disconnected from config server');
+        // Try to reconnect after 5 seconds
+        setTimeout(() => this.connectToConfigServer(), 5000);
+      };
+    } catch (error) {
+      console.error('Failed to connect to config server:', error);
+    }
+  }
+
+  /**
+   * Load all workflows from config server
+   */
+  private async loadWorkflowsFromConfigServer(): Promise<void> {
+    const configUrl = this.config.configServerUrl || "http://localhost:7575";
+
+    try {
+      const response = await fetch(`${configUrl}/configs`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch workflows: ${response.statusText}`);
+      }
+
+      const workflows = await response.json();
+      await this.syncWorkflows(workflows);
+
+      // Subscribe to updates for all workflows
+      if (this.configWs && this.configWs.readyState === WebSocket.OPEN) {
+        for (const workflow of workflows) {
+          this.configWs.send(JSON.stringify({
+            type: 'subscribe',
+            workflowId: workflow.id
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load workflows from config server:', error);
+    }
+  }
+
+  /**
+   * Sync workflows - activate active ones, deactivate inactive ones
+   */
+  private async syncWorkflows(workflows: any[]): Promise<void> {
+    for (const workflow of workflows) {
+      await this.handleWorkflowUpdate(workflow);
+    }
+  }
+
+  /**
+   * Handle workflow update from config server
+   */
+  private async handleWorkflowUpdate(workflow: any): Promise<void> {
+    const wasActive = this.activeWorkflows.has(workflow.id);
+    const isActive = workflow.active === true;
+
+    if (isActive && !wasActive) {
+      // Activate workflow
+      console.log(`  ✓ Activating: ${workflow.name}`);
+      await this.activateWorkflow(workflow);
+      this.activeWorkflows.set(workflow.id, workflow);
+    } else if (!isActive && wasActive) {
+      // Deactivate workflow
+      console.log(`  ✗ Deactivating: ${workflow.name}`);
+      this.deactivateWorkflow(workflow.id);
+      this.activeWorkflows.delete(workflow.id);
+    } else if (isActive && wasActive) {
+      // Update active workflow (might have changed configuration)
+      console.log(`  🔄 Updating: ${workflow.name}`);
+      this.deactivateWorkflow(workflow.id);
+      await this.activateWorkflow(workflow);
+      this.activeWorkflows.set(workflow.id, workflow);
+    }
   }
 
   /**
@@ -145,6 +273,31 @@ export class VibeflowServer {
 
       const baseUrl = this.config.baseUrl || `http://${this.config.hostname || 'localhost'}:${this.config.port || 3000}`;
       console.log(`  → ${httpMethod} ${baseUrl}/webhook/${cleanPath}`);
+    }
+  }
+
+  /**
+   * Deactivate workflow - unregister webhooks
+   */
+  deactivateWorkflow(workflowId: string): void {
+    // Get all activation webhooks and find ones for this workflow
+    const allWebhooks = this.webhookRegistry.getAllActivationWebhooks();
+    const pathsToRemove: string[] = [];
+
+    for (const [path, info] of allWebhooks.entries()) {
+      if (info.workflow.id === workflowId) {
+        pathsToRemove.push(path);
+      }
+    }
+
+    // Unregister each webhook path
+    for (const path of pathsToRemove) {
+      this.webhookRegistry.unregisterActivation(path);
+      console.log(`  ✗ Unregistered webhook: ${path}`);
+    }
+
+    if (pathsToRemove.length === 0) {
+      console.log(`  No webhooks to unregister for workflow: ${workflowId}`);
     }
   }
 

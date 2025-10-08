@@ -1,8 +1,8 @@
 /**
- * Development server - activates all workflows from WORKFLOWS_DIR
+ * Development server - activates all workflows from config server
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   Agent,
@@ -48,7 +48,7 @@ try {
 // Get configuration from environment
 const port = parseInt(process.env.PORT || "7576", 10);
 const baseUrl = process.env.BASE_URL || `http://localhost:${port}`;
-const workflowsDir = process.env.WORKFLOWS_DIR || "workflows";
+const configServerUrl = process.env.CONFIG_SERVER_URL || "http://localhost:7575";
 
 // Create server with builtin nodes
 const server = new VibeflowServer(
@@ -75,6 +75,7 @@ const server = new VibeflowServer(
     port,
     baseUrl,
     autoLoadExternalNodes: true,
+    configServerUrl,
   },
 );
 
@@ -86,36 +87,7 @@ await server.init();
 // Start server
 server.start();
 
-// Load and activate all workflows from directory
-console.log(`\n📂 Loading workflows from: ${workflowsDir}\n`);
-
-try {
-  const workflowPath = join(process.cwd(), workflowsDir);
-  const files = await readdir(workflowPath);
-  const jsonFiles = files.filter((f) => f.endsWith(".json"));
-
-  if (jsonFiles.length === 0) {
-    console.log("⚠ No workflow files (.json) found in directory");
-  } else {
-    for (const file of jsonFiles) {
-      try {
-        const content = await readFile(join(workflowPath, file), "utf-8");
-        const workflow = JSON.parse(content);
-
-        // Activate workflow
-        await server.activateWorkflow(workflow);
-
-        console.log(`✓ Activated: ${workflow.name || file} (${workflow.nodes?.length || 0} nodes)`);
-      } catch (error) {
-        console.error(`✗ Failed to activate ${file}:`, error instanceof Error ? error.message : error);
-      }
-    }
-
-    console.log(`\n✅ ${jsonFiles.length} workflow(s) activated!`);
-  }
-} catch (error) {
-  console.error("\n❌ Failed to load workflows:", error);
-}
-
 console.log(`\n🌐 Server running at ${baseUrl}`);
-console.log("   Webhooks are active and ready to receive requests\n");
+console.log(`📡 Connected to config server at ${configServerUrl}`);
+console.log("   Workflows will be activated/deactivated automatically based on config changes\n");
+

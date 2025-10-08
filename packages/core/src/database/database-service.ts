@@ -312,7 +312,7 @@ export class DatabaseService {
   ): void {
     // Build dynamic update query
     const fields: string[] = [];
-    const values: any[] = [];
+    const values: (string | number | null)[] = [];
 
     if (updates.status !== undefined) {
       fields.push('status = ?');
