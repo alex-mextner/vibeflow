@@ -1,5 +1,5 @@
 /** biome-ignore-all lint/a11y/noStaticElementInteractions: does not matter here */
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
 import { useLocalStorage } from "react-use";
@@ -20,7 +20,8 @@ import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
 import { useDragConnection } from "@/hooks/useDragConnection";
 import { cn } from "@/lib/utils";
-import { useFlow } from "@/store/flows";
+import { useFlow, useGitStatus } from "@/store/flows";
+import { configApi } from "@/api/config";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
@@ -123,6 +124,7 @@ export const FlowEditor: React.FC = () => {
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   const { data: workflow } = useFlow(flowId || "");
+  const { data: gitStatus } = useGitStatus();
 
   // WebSocket for config updates (auto-reload workflow when changed)
   useConfigWebSocket({ workflowId: flowId });
@@ -190,6 +192,48 @@ export const FlowEditor: React.FC = () => {
   // Error dialog
   const [deleteErrorDialogOpen, setDeleteErrorDialogOpen] = useState(false);
   const [deleteErrorMessage, setDeleteErrorMessage] = useState("");
+
+  // Commit state (shared with toolbar)
+  const [commitState, setCommitState] = useState<"idle" | "loading" | "editing">("idle");
+  const [commitMessage, setCommitMessage] = useState("");
+
+  // Save handler (shared with toolbar and hotkey)
+  const handleSave = useCallback(async () => {
+    const hasChanges = gitStatus?.hasChanges ?? false;
+    if (!hasChanges && commitState === "idle") {
+      return; // Nothing to save
+    }
+
+    if (commitState === "editing") {
+      // Approve commit
+      try {
+        await configApi.approveCommit(commitMessage);
+        toast.success("Changes committed successfully");
+        setCommitState("idle");
+        setCommitMessage("");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to commit");
+      }
+    } else {
+      // Prepare commit
+      setCommitState("loading");
+      try {
+        const result = await configApi.prepareCommit();
+        setCommitMessage(result.message);
+        setCommitState("editing");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to prepare commit");
+        setCommitState("idle");
+      }
+    }
+  }, [commitState, commitMessage, gitStatus]);
+
+  // Cancel commit handler
+  const handleCancelCommit = useCallback(async () => {
+    await configApi.cancelCommit();
+    setCommitState("idle");
+    setCommitMessage("");
+  }, []);
 
   // Track last click time for double-click detection
   const lastClickTimeRef = useRef<{ [nodeId: string]: number }>({});
@@ -310,12 +354,21 @@ export const FlowEditor: React.FC = () => {
 
   useEffect(() => {
     setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={workflow?.name} />);
-    setAppBarRightContent(<FlowEditorToolbar position="right" />);
+    setAppBarRightContent(
+      <FlowEditorToolbar
+        position="right"
+        commitState={commitState}
+        commitMessage={commitMessage}
+        onCommitMessageChange={setCommitMessage}
+        onSave={handleSave}
+        onCancelCommit={handleCancelCommit}
+      />
+    );
     return () => {
       setAppBarLeftContent(null);
       setAppBarRightContent(null);
     };
-  }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name]);
+  }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name, commitState, commitMessage, handleSave, handleCancelCommit]);
 
   // Selection box state
   const [selectionBox, setSelectionBox] = useState<{
@@ -1110,6 +1163,19 @@ export const FlowEditor: React.FC = () => {
     },
     { enableOnFormTags: true }, // Enable in dialog
     [showDeleteDialog] // Re-bind when dialog state changes
+  );
+
+  // Save hotkey: Cmd+S (only when NodeEditor is closed)
+  useHotkeys(
+    "mod+s",
+    (e) => {
+      e.preventDefault();
+      if (!selectedNode) {
+        handleSave();
+      }
+    },
+    { enableOnFormTags: false },
+    [selectedNode, commitState, commitMessage, gitStatus]
   );
 
   // Helper to get node position with drag offset or optimistic position applied

@@ -17,22 +17,31 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useFlow, useUpdateFlow, useGitStatus } from "@/store/flows";
-import { configApi } from "@/api/config";
-import { toast } from "sonner";
 
 interface FlowEditorToolbarProps {
   position: "left" | "right";
   flowName?: string;
+  commitState?: "idle" | "loading" | "editing";
+  commitMessage?: string;
+  onCommitMessageChange?: (message: string) => void;
+  onSave?: () => void;
+  onCancelCommit?: () => void;
 }
 
-export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, flowName }) => {
+export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
+  position,
+  flowName,
+  commitState = "idle",
+  commitMessage = "",
+  onCommitMessageChange,
+  onSave,
+  onCancelCommit,
+}) => {
   const { flowId } = useParams();
   const { data: workflow } = useFlow(flowId || "");
   const updateFlowMutation = useUpdateFlow();
   const { data: gitStatus } = useGitStatus();
 
-  const [commitState, setCommitState] = useState<"idle" | "loading" | "editing">("idle");
-  const [commitMessage, setCommitMessage] = useState("");
   const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const hasChanges = gitStatus?.hasChanges ?? false;
@@ -53,35 +62,12 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, 
     });
   };
 
-  const handleSaveClick = async () => {
-    if (commitState === "editing") {
-      // Approve commit
-      try {
-        await configApi.approveCommit(commitMessage);
-        toast.success("Changes committed successfully");
-        setCommitState("idle");
-        setCommitMessage("");
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to commit");
-      }
-    } else {
-      // Prepare commit
-      setCommitState("loading");
-      try {
-        const result = await configApi.prepareCommit();
-        setCommitMessage(result.message);
-        setCommitState("editing");
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to prepare commit");
-        setCommitState("idle");
-      }
-    }
+  const handleSaveClick = () => {
+    onSave?.();
   };
 
-  const handleCancelCommit = async () => {
-    await configApi.cancelCommit();
-    setCommitState("idle");
-    setCommitMessage("");
+  const handleCancelCommit = () => {
+    onCancelCommit?.();
     setShowCancelDialog(false);
   };
 
@@ -110,7 +96,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({ position, 
       {commitState === "editing" && (
         <Input
           value={commitMessage}
-          onChange={(e) => setCommitMessage(e.target.value)}
+          onChange={(e) => onCommitMessageChange?.(e.target.value)}
           onKeyDown={handleEscape}
           placeholder="Commit message..."
           className="w-96 mr-2"
