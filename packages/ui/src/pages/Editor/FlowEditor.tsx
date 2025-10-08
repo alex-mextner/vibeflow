@@ -1575,10 +1575,10 @@ export const FlowEditor: React.FC = () => {
               };
 
               const handleNodeMouseDown = (e: React.MouseEvent) => {
-                // Don't start drag if clicking on port
+                // Don't start drag if clicking on port or resize handle
                 const target = e.target as HTMLElement;
-                if (target.closest('.connection-port')) {
-                  return; // Let port handler deal with it
+                if (target.closest('.connection-port') || target.closest('.resize-handle')) {
+                  return; // Let port/resize handler deal with it
                 }
 
                 e.stopPropagation(); // Prevent canvas panning
@@ -1747,6 +1747,9 @@ export const FlowEditor: React.FC = () => {
                       color={node.parameters?.color}
                       width={node.parameters?.width}
                       height={node.parameters?.height}
+                      nodeId={nodeId}
+                      workflowId={flowId}
+                      zoom={zoom}
                     />
                   ) : isSubNode ? (
                     <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />

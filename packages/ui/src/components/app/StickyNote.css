@@ -7,11 +7,16 @@
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   overflow: hidden;
   z-index: 1;
+  position: relative;
 }
 
 .sticky-note:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px var(--shadow-color);
+}
+
+.sticky-note:hover .resize-handle {
+  opacity: 1;
 }
 
 .sticky-note-content {
@@ -47,3 +52,46 @@
 .sticky-note-content a:hover {
   text-decoration: underline;
 }
+
+/* Resize handles */
+.resize-handle {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 10;
+}
+
+.resize-handle:hover {
+  opacity: 1 !important;
+}
+
+/* Corner handles */
+.resize-handle-nw,
+.resize-handle-ne,
+.resize-handle-se,
+.resize-handle-sw {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+}
+
+/* Edge handles */
+.resize-handle-n,
+.resize-handle-s,
+.resize-handle-e,
+.resize-handle-w {
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Positioning */
+.resize-handle-nw { top: -6px; left: -6px; }
+.resize-handle-n { top: -3px; left: 50%; transform: translateX(-50%); width: 40px; height: 6px; border-radius: 3px; }
+.resize-handle-ne { top: -6px; right: -6px; }
+.resize-handle-e { top: 50%; right: -3px; transform: translateY(-50%); width: 6px; height: 40px; border-radius: 3px; }
+.resize-handle-se { bottom: -6px; right: -6px; }
+.resize-handle-s { bottom: -3px; left: 50%; transform: translateX(-50%); width: 40px; height: 6px; border-radius: 3px; }
+.resize-handle-sw { bottom: -6px; left: -6px; }
+.resize-handle-w { top: 50%; left: -3px; transform: translateY(-50%); width: 6px; height: 40px; border-radius: 3px; }

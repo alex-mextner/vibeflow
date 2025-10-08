@@ -46,11 +46,6 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
 
   const hasChanges = gitStatus?.hasChanges ?? false;
 
-  // Debug logging
-  console.log('[FlowEditorToolbar] gitStatus:', gitStatus);
-  console.log('[FlowEditorToolbar] hasChanges:', hasChanges);
-  console.log('[FlowEditorToolbar] commitState:', commitState);
-
   const handleToggleActive = (checked: boolean) => {
     if (!flowId || !workflow) return;
     updateFlowMutation.mutate({
@@ -112,11 +107,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
         />
       )}
       {(hasChanges || commitState !== "idle") && (
-        <Button
-          className="rounded-full"
-          onClick={handleSaveClick}
-          disabled={commitState === "loading"}
-        >
+        <Button className="rounded-full" onClick={handleSaveClick} disabled={commitState === "loading"}>
           {commitState === "loading" ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
@@ -135,12 +126,8 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setShowCancelDialog(false)}>
-              Продолжить редактирование
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancelCommit}>
-              Отменить сохранение
-            </AlertDialogAction>
+            <AlertDialogCancel onClick={() => setShowCancelDialog(false)}>Продолжить редактирование</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCancelCommit}>Отменить сохранение</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
