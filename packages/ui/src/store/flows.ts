@@ -89,6 +89,40 @@ export const useGitStatus = (workflowId?: string) => {
   });
 };
 
+// Available nodes from Core
+export const useAvailableNodes = () => {
+  return useQuery({
+    queryKey: ["available-nodes"],
+    queryFn: () => configApi.getAvailableNodes(),
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+  });
+};
+
+// Add node to workflow
+export const useAddNode = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      workflowId,
+      nodeData,
+    }: {
+      workflowId: string;
+      nodeData: {
+        name: string;
+        type: string;
+        position: [number, number];
+        parameters?: Record<string, any>;
+        typeVersion?: number;
+      };
+    }) => configApi.addNode(workflowId, nodeData),
+    onSuccess: (_, variables) => {
+      // Invalidate workflow query to trigger refetch
+      queryClient.invalidateQueries({ queryKey: ["workflow", variables.workflowId] });
+    },
+  });
+};
+
 // Helper functions for computed values (for backwards compatibility)
 export const getActiveFlows = (flows: Flow[]) => flows.filter((f) => f.active);
 export const getInactiveFlows = (flows: Flow[]) => flows.filter((f) => !f.active);

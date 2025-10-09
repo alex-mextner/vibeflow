@@ -20,7 +20,7 @@ import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
 import { useDragConnection } from "@/hooks/useDragConnection";
 import { cn } from "@/lib/utils";
-import { useFlow, useGitStatus } from "@/store/flows";
+import { useFlow, useGitStatus, useAddNode } from "@/store/flows";
 import { configApi } from "@/api/config";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
@@ -30,14 +30,18 @@ import { StickyNote } from "../../components/app/StickyNote";
 import { SubConnectionLine } from "../../components/app/SubConnectionLine";
 import { SubNode } from "../../components/app/SubNode";
 import { AgentIterationPanel } from "../../components/AgentIterationPanel";
+import { NodesPalette } from "../../components/app/NodesPalette";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
 import "./FlowEditor.css";
 
-type AIAssistantPanelProps = {};
+type AIAssistantPanelProps = {
+  onOpenNodesPalette?: () => void;
+};
 
-const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
+const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({ onOpenNodesPalette }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -111,7 +115,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = () => {
             <div className="sf-symbol mic-icon">􀊱</div>
           </div>
         </div>
-        <Button className="h-10 w-10 rounded-full">
+        <Button className="h-10 w-10 rounded-full" onClick={() => onOpenNodesPalette?.()}>
           <div className="sf-symbol">􀅼</div>
         </Button>
       </div>
@@ -138,26 +142,24 @@ export const FlowEditor: React.FC = () => {
 
   // Auto-open AgentIterationPanel when workflow execution starts or on snapshot
   useEffect(() => {
-    if (lastMessage?.type === 'workflow.execution.started') {
+    if (lastMessage?.type === "workflow.execution.started") {
       const execId = lastMessage.executionId;
-      console.log('[AgentPanel] Workflow execution started:', execId);
+      console.log("[AgentPanel] Workflow execution started:", execId);
 
       // Check if workflow has AI Agent nodes
-      const hasAgentNodes = workflow?.nodes?.some(
-        (node: any) => node.type === '@n8n/n8n-nodes-langchain.agent'
-      );
+      const hasAgentNodes = workflow?.nodes?.some((node: any) => node.type === "@n8n/n8n-nodes-langchain.agent");
 
       if (hasAgentNodes && execId) {
         // Always update to the latest executionId (for re-runs)
-        console.log('[AgentPanel] Opening panel for execution:', execId);
+        console.log("[AgentPanel] Opening panel for execution:", execId);
         setCurrentExecutionId(execId);
         setShowAgentPanel(true);
       }
-    } else if (lastMessage?.type === 'execution.state.snapshot' && lastMessage.executionId) {
+    } else if (lastMessage?.type === "execution.state.snapshot" && lastMessage.executionId) {
       // On page reload, we get snapshot with existing execution
       // Only set executionId if we don't have one yet
       if (!currentExecutionId) {
-        console.log('[AgentPanel] Restoring execution from snapshot:', lastMessage.executionId);
+        console.log("[AgentPanel] Restoring execution from snapshot:", lastMessage.executionId);
         setCurrentExecutionId(lastMessage.executionId);
       }
     }
@@ -196,6 +198,10 @@ export const FlowEditor: React.FC = () => {
   // Commit state (shared with toolbar)
   const [commitState, setCommitState] = useState<"idle" | "loading" | "editing">("idle");
   const [commitMessage, setCommitMessage] = useState("");
+
+  // Nodes palette state
+  const [nodesPaletteOpen, setNodesPaletteOpen] = useState(false);
+  const addNodeMutation = useAddNode();
 
   // Save handler (shared with toolbar and hotkey)
   const handleSave = useCallback(async () => {
@@ -264,8 +270,116 @@ export const FlowEditor: React.FC = () => {
   // Cursor mode: "pan" (default) or "select"
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
 
+  // Generate unique node name
+  const generateUniqueNodeName = useCallback((nodeType: string, existingNodes: any[]) => {
+    // Extract base name from node type
+    const parts = nodeType.split(".");
+    let baseName = parts[parts.length - 1];
+
+    // Convert to Title Case
+    baseName = baseName
+      .replace(/([A-Z])/g, " $1")
+      .replace(/^./, (str) => str.toUpperCase())
+      .trim();
+
+    // Check if name is unique
+    const existingNames = new Set(existingNodes.map((n) => n.name));
+    if (!existingNames.has(baseName)) {
+      return baseName;
+    }
+
+    // Find next available number
+    let counter = 1;
+    while (existingNames.has(`${baseName} ${counter}`)) {
+      counter++;
+    }
+
+    return `${baseName} ${counter}`;
+  }, []);
+
+  // Add node at specific position
+  const addNodeAtPosition = useCallback(
+    async (nodeType: string, x: number, y: number) => {
+      if (!flowId || !workflow) return;
+
+      // Generate unique name
+      const name = generateUniqueNodeName(nodeType, workflow.nodes);
+
+      // Default parameters based on node type
+      const defaultParameters: Record<string, any> = {};
+
+      if (nodeType === "n8n-nodes-base.code") {
+        defaultParameters.mode = "runOnceForAllItems";
+        defaultParameters.language = "javaScript";
+        defaultParameters.jsCode = "return $input.all();";
+      }
+
+      try {
+        await addNodeMutation.mutateAsync({
+          workflowId: flowId,
+          nodeData: {
+            name,
+            type: nodeType,
+            position: [Math.round(x), Math.round(y)],
+            parameters: defaultParameters,
+            typeVersion: 1,
+          },
+        });
+
+        toast.success(`Node "${name}" added`);
+        setNodesPaletteOpen(false);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to add node");
+      }
+    },
+    [flowId, workflow, generateUniqueNodeName, addNodeMutation]
+  );
+
+  // Handle node selection from palette (click)
+  const handleSelectNode = useCallback(
+    async (nodeType: string) => {
+      if (!flowId || !workflow) return;
+
+      // Calculate center of viewport
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      if (!canvasRect) return;
+
+      const centerX = (canvasRect.width / 2 - pan.x) / zoom;
+      const centerY = (canvasRect.height / 2 - pan.y) / zoom;
+
+      await addNodeAtPosition(nodeType, centerX, centerY);
+    },
+    [flowId, workflow, pan, zoom, canvasRef, addNodeAtPosition]
+  );
+
+  // Handle drag & drop from palette
+  const handleCanvasDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+
+      const nodeType = e.dataTransfer.getData("application/vibeflow-node");
+      if (!nodeType) return;
+
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      if (!canvasRect) return;
+
+      // Convert mouse position to canvas coordinates
+      const x = (e.clientX - canvasRect.left - pan.x) / zoom;
+      const y = (e.clientY - canvasRect.top - pan.y) / zoom;
+
+      addNodeAtPosition(nodeType, x, y);
+    },
+    [pan, zoom, canvasRef, addNodeAtPosition]
+  );
+
+  const handleCanvasDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }, []);
+
   // Connection dragging state
-  const { dragState, startDrag, updateDragPosition, setHoveredPort, setApproachingPort, endDrag, cancelDrag } = useDragConnection();
+  const { dragState, startDrag, updateDragPosition, setHoveredPort, setApproachingPort, endDrag, cancelDrag } =
+    useDragConnection();
 
   // Node dragging state
   const [nodeDragState, setNodeDragState] = useState<{
@@ -304,7 +418,7 @@ export const FlowEditor: React.FC = () => {
 
     // If all nodes updated to expected positions, clear optimistic positions
     if (allUpdated) {
-      console.log('✅ All node positions confirmed via WebSocket, clearing optimistic cache');
+      console.log("✅ All node positions confirmed via WebSocket, clearing optimistic cache");
       setOptimisticPositions(new Map());
     }
   }, [workflow?.nodes, optimisticPositions]);
@@ -338,7 +452,7 @@ export const FlowEditor: React.FC = () => {
           });
           // Check AI connections
           Object.entries(conns).forEach(([connType, connGroups]) => {
-            if (!connType.startsWith('ai_')) return;
+            if (!connType.startsWith("ai_")) return;
             if (!Array.isArray(connGroups)) return;
             connGroups.forEach((outputGroup: any) => {
               if (!Array.isArray(outputGroup)) return;
@@ -352,7 +466,7 @@ export const FlowEditor: React.FC = () => {
 
       // Find trigger node (webhook or node without incoming connections)
       const triggerNodes = workflow.nodes.filter((node) => {
-        const isWebhook = node.type.includes('webhook');
+        const isWebhook = node.type.includes("webhook");
         const noInputs = !hasIncomingConnection.has(node.name);
         return isWebhook || noInputs;
       });
@@ -363,7 +477,7 @@ export const FlowEditor: React.FC = () => {
         targetNode = triggerNodes[0];
       } else if (triggerNodes.length > 1) {
         // Multiple trigger nodes - prefer webhook
-        targetNode = triggerNodes.find((node) => node.type.includes('webhook')) || triggerNodes[0];
+        targetNode = triggerNodes.find((node) => node.type.includes("webhook")) || triggerNodes[0];
       } else {
         // No trigger nodes found - fallback to first node
         targetNode = workflow.nodes[0];
@@ -397,13 +511,21 @@ export const FlowEditor: React.FC = () => {
         onCommitMessageChange={setCommitMessage}
         onSave={handleSave}
         onCancelCommit={handleCancelCommit}
-      />
+      />,
     );
     return () => {
       setAppBarLeftContent(null);
       setAppBarRightContent(null);
     };
-  }, [setAppBarLeftContent, setAppBarRightContent, workflow?.name, commitState, commitMessage, handleSave, handleCancelCommit]);
+  }, [
+    setAppBarLeftContent,
+    setAppBarRightContent,
+    workflow?.name,
+    commitState,
+    commitMessage,
+    handleSave,
+    handleCancelCommit,
+  ]);
 
   // Selection box state
   const [selectionBox, setSelectionBox] = useState<{
@@ -430,7 +552,7 @@ export const FlowEditor: React.FC = () => {
     const target = e.target as HTMLElement;
 
     // Check if clicked on a node
-    const isNode = target.closest('.basic-node, .ai-agent-node, .sub-node');
+    const isNode = target.closest(".basic-node, .ai-agent-node, .sub-node");
     if (isNode) {
       return; // Let the node handle the click
     }
@@ -528,23 +650,17 @@ export const FlowEditor: React.FC = () => {
         if (node.id === dragState.sourceNodeId) return;
 
         // Check compatible port based on drag source type
-        if (dragState.sourcePortType === 'output') {
+        if (dragState.sourcePortType === "output") {
           // Dragging from output - check input port (left edge)
-          const distance = Math.sqrt(
-            (canvasX - nodeX) ** 2 +
-            (canvasY - (nodeY + nodeHeight / 2)) ** 2
-          );
+          const distance = Math.sqrt((canvasX - nodeX) ** 2 + (canvasY - (nodeY + nodeHeight / 2)) ** 2);
 
           if (distance < minDistance) {
             minDistance = distance;
             nearestNode = { id: node.id, distance };
           }
-        } else if (dragState.sourcePortType === 'input') {
+        } else if (dragState.sourcePortType === "input") {
           // Dragging from input - check output port (right edge)
-          const distance = Math.sqrt(
-            (canvasX - (nodeX + nodeWidth)) ** 2 +
-            (canvasY - (nodeY + nodeHeight / 2)) ** 2
-          );
+          const distance = Math.sqrt((canvasX - (nodeX + nodeWidth)) ** 2 + (canvasY - (nodeY + nodeHeight / 2)) ** 2);
 
           if (distance < minDistance) {
             minDistance = distance;
@@ -554,7 +670,7 @@ export const FlowEditor: React.FC = () => {
       });
 
       if (nearestNode) {
-        setApproachingPort(nearestNode.id, 'main');
+        setApproachingPort(nearestNode.id, "main");
       } else {
         setApproachingPort(null, null);
       }
@@ -604,8 +720,14 @@ export const FlowEditor: React.FC = () => {
           bottom: (y + nodeHeight) * zoom + pan.y,
         };
 
-        const overlapsPartially = !(nodeBoxCanvas.right < boxCanvas.left || nodeBoxCanvas.left > boxCanvas.right || nodeBoxCanvas.bottom < boxCanvas.top || nodeBoxCanvas.top > boxCanvas.bottom);
-        const overlapsCompletely = nodeBoxCanvas.left >= boxCanvas.left &&
+        const overlapsPartially = !(
+          nodeBoxCanvas.right < boxCanvas.left ||
+          nodeBoxCanvas.left > boxCanvas.right ||
+          nodeBoxCanvas.bottom < boxCanvas.top ||
+          nodeBoxCanvas.top > boxCanvas.bottom
+        );
+        const overlapsCompletely =
+          nodeBoxCanvas.left >= boxCanvas.left &&
           nodeBoxCanvas.right <= boxCanvas.right &&
           nodeBoxCanvas.top >= boxCanvas.top &&
           nodeBoxCanvas.bottom <= boxCanvas.bottom;
@@ -637,7 +759,16 @@ export const FlowEditor: React.FC = () => {
         );
 
         // Helper: sample cubic Bezier curve and check if any point intersects box
-        const bezierIntersectsBox = (x1: number, y1: number, x2: number, y2: number, cx1: number, cy1: number, cx2: number, cy2: number) => {
+        const bezierIntersectsBox = (
+          x1: number,
+          y1: number,
+          x2: number,
+          y2: number,
+          cx1: number,
+          cy1: number,
+          cx2: number,
+          cy2: number,
+        ) => {
           const lineThickness = 15; // Hit area thickness (same as SVG stroke-width)
           const samples = 50; // More samples for better accuracy
 
@@ -749,20 +880,17 @@ export const FlowEditor: React.FC = () => {
             const newX = startPos.x + offset.x;
             const newY = startPos.y + offset.y;
 
-            const response = await fetch(
-              `http://localhost:7575/configs/${flowId}/nodes/${nodeId}`,
-              {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  position: [newX, newY],
-                }),
-              }
-            );
+            const response = await fetch(`http://localhost:7575/configs/${flowId}/nodes/${nodeId}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                position: [newX, newY],
+              }),
+            });
 
             if (!response.ok) {
               const errorText = await response.text();
-              console.error('Position update failed:', errorText);
+              console.error("Position update failed:", errorText);
               throw new Error(`Failed to update node position: ${errorText}`);
             }
 
@@ -772,8 +900,8 @@ export const FlowEditor: React.FC = () => {
         await Promise.all(updatePromises);
         // useEffect will clear optimisticPositions when WebSocket update arrives
       } catch (error) {
-        console.error('Failed to update node positions:', error);
-        toast.error('Failed to update node positions');
+        console.error("Failed to update node positions:", error);
+        toast.error("Failed to update node positions");
         // Clear optimistic positions on error
         setOptimisticPositions(new Map());
       }
@@ -806,23 +934,17 @@ export const FlowEditor: React.FC = () => {
         if (node.id === dragState.sourceNodeId) return;
 
         // Check compatible port based on drag source type
-        if (dragState.sourcePortType === 'output') {
+        if (dragState.sourcePortType === "output") {
           // Dragging from output - check input port (left edge)
-          const distance = Math.sqrt(
-            (dropX - nodeX) ** 2 +
-            (dropY - (nodeY + nodeHeight / 2)) ** 2
-          );
+          const distance = Math.sqrt((dropX - nodeX) ** 2 + (dropY - (nodeY + nodeHeight / 2)) ** 2);
 
           if (distance < minDistance) {
             minDistance = distance;
             nearestNode = { id: node.id, name: node.name, distance };
           }
-        } else if (dragState.sourcePortType === 'input') {
+        } else if (dragState.sourcePortType === "input") {
           // Dragging from input - check output port (right edge)
-          const distance = Math.sqrt(
-            (dropX - (nodeX + nodeWidth)) ** 2 +
-            (dropY - (nodeY + nodeHeight / 2)) ** 2
-          );
+          const distance = Math.sqrt((dropX - (nodeX + nodeWidth)) ** 2 + (dropY - (nodeY + nodeHeight / 2)) ** 2);
 
           if (distance < minDistance) {
             minDistance = distance;
@@ -846,7 +968,7 @@ export const FlowEditor: React.FC = () => {
           let fromNodeId: string;
           let toNodeId: string;
 
-          if (dragState.sourcePortType === 'output') {
+          if (dragState.sourcePortType === "output") {
             // Dragging from output to input (normal direction)
             fromNodeId = sourceNode.id;
             toNodeId = nearestNode.id;
@@ -856,35 +978,32 @@ export const FlowEditor: React.FC = () => {
             toNodeId = sourceNode.id;
           }
 
-          console.log('Creating connection:', {
+          console.log("Creating connection:", {
             fromNodeId,
             toNodeId,
             dragDirection: dragState.sourcePortType,
           });
 
-          const response = await fetch(
-            `http://localhost:7575/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                outputIndex: 0,
-                inputIndex: 0,
-              }),
-            }
-          );
+          const response = await fetch(`http://localhost:7575/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              outputIndex: 0,
+              inputIndex: 0,
+            }),
+          });
 
           if (!response.ok) {
             const errorData = await response.json();
-            const errorMessage = errorData.error || 'Unknown error';
-            console.error('Connection creation failed:', errorMessage);
+            const errorMessage = errorData.error || "Unknown error";
+            console.error("Connection creation failed:", errorMessage);
             throw new Error(errorMessage);
           }
 
-          toast.success('Connection created');
+          toast.success("Connection created");
         } catch (error) {
-          console.error('Failed to create connection:', error);
-          const errorMessage = error instanceof Error ? error.message : 'Failed to create connection';
+          console.error("Failed to create connection:", error);
+          const errorMessage = error instanceof Error ? error.message : "Failed to create connection";
           toast.error(errorMessage);
         }
       }
@@ -983,7 +1102,7 @@ export const FlowEditor: React.FC = () => {
       for (const svg of Array.from(svgElements)) {
         const svgElement = svg as SVGSVGElement;
         const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
-        const container = svg.closest('[data-connection-container], [data-ai-connection]') as HTMLElement;
+        const container = svg.closest("[data-connection-container], [data-ai-connection]") as HTMLElement;
 
         if (hitPath && svgElement.createSVGPoint && container) {
           const point = svgElement.createSVGPoint();
@@ -998,7 +1117,7 @@ export const FlowEditor: React.FC = () => {
           }
 
           if (hitPath.isPointInStroke?.(point)) {
-            return container.getAttribute('data-connection-id');
+            return container.getAttribute("data-connection-id");
           }
         }
       }
@@ -1151,7 +1270,7 @@ export const FlowEditor: React.FC = () => {
             }
 
             return response.json();
-          })
+          }),
         );
       }
 
@@ -1186,7 +1305,7 @@ export const FlowEditor: React.FC = () => {
             }
 
             return response.json();
-          })
+          }),
         );
       }
 
@@ -1222,6 +1341,16 @@ export const FlowEditor: React.FC = () => {
   useHotkeys("0", () => setCursorMode("pan"));
   useHotkeys("1", () => setCursorMode("select"));
 
+  // Open nodes palette: A (Add node)
+  useHotkeys(
+    "a",
+    (e) => {
+      e.preventDefault();
+      setNodesPaletteOpen(true);
+    },
+    { enableOnFormTags: false }
+  );
+
   // Delete hotkeys: Backspace, Delete, Ctrl+D
   useHotkeys(
     "backspace,delete,mod+d",
@@ -1231,7 +1360,7 @@ export const FlowEditor: React.FC = () => {
         setShowDeleteDialog(true);
       }
     },
-    { enableOnFormTags: false }
+    { enableOnFormTags: false },
   );
 
   // Confirm delete in dialog: Cmd+Backspace
@@ -1244,7 +1373,7 @@ export const FlowEditor: React.FC = () => {
       }
     },
     { enableOnFormTags: true }, // Enable in dialog
-    [showDeleteDialog] // Re-bind when dialog state changes
+    [showDeleteDialog], // Re-bind when dialog state changes
   );
 
   // Save hotkey: Cmd+S (only when NodeEditor is closed)
@@ -1257,7 +1386,7 @@ export const FlowEditor: React.FC = () => {
       }
     },
     { enableOnFormTags: false },
-    [selectedNode, commitState, commitMessage, gitStatus]
+    [selectedNode, commitState, commitMessage, gitStatus],
   );
 
   // Helper to get node position with drag offset or optimistic position applied
@@ -1435,12 +1564,7 @@ export const FlowEditor: React.FC = () => {
             height={20 * zoom}
             patternUnits="userSpaceOnUse"
           >
-            <circle
-              cx={zoom}
-              cy={zoom}
-              r={zoom}
-              className="canvas-dot"
-            />
+            <circle cx={zoom} cy={zoom} r={zoom} className="canvas-dot" />
           </pattern>
           <rect x="0" y="0" width="100%" height="100%" fill={`url(#pattern-${flowId})`} />
         </svg>
@@ -1457,6 +1581,8 @@ export const FlowEditor: React.FC = () => {
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
+          onDrop={handleCanvasDrop}
+          onDragOver={handleCanvasDragOver}
           style={{
             cursor: nodeDragState?.isDragging
               ? "move"
@@ -1465,8 +1591,8 @@ export const FlowEditor: React.FC = () => {
                   ? "grabbing"
                   : "grab"
                 : selectionBox
-                ? "crosshair"
-                : "default",
+                  ? "crosshair"
+                  : "default",
             position: "absolute",
             top: 0,
             left: 0,
@@ -1509,20 +1635,20 @@ export const FlowEditor: React.FC = () => {
               if (nodeConnections) {
                 // Check main output connections (main is array of arrays)
                 if (nodeConnections.main && Array.isArray(nodeConnections.main)) {
-                  const hasMainOutput = nodeConnections.main.some((outputGroup) =>
-                    Array.isArray(outputGroup) && outputGroup.length > 0
+                  const hasMainOutput = nodeConnections.main.some(
+                    (outputGroup) => Array.isArray(outputGroup) && outputGroup.length > 0,
                   );
                   if (hasMainOutput) {
-                    connectedPorts.add('main-output');
+                    connectedPorts.add("main-output");
                   }
                 }
                 // Check AI connections
                 Object.keys(nodeConnections).forEach((key) => {
-                  if (key.startsWith('ai_')) {
+                  if (key.startsWith("ai_")) {
                     const connGroup = nodeConnections[key];
                     if (Array.isArray(connGroup)) {
-                      const hasConnection = connGroup.some((outputGroup: any) =>
-                        Array.isArray(outputGroup) && outputGroup.length > 0
+                      const hasConnection = connGroup.some(
+                        (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
                       );
                       if (hasConnection) {
                         connectedPorts.add(key);
@@ -1539,13 +1665,13 @@ export const FlowEditor: React.FC = () => {
                   conns.main?.forEach((outputGroup) => {
                     outputGroup.forEach((conn) => {
                       if (conn.node === node.name) {
-                        connectedPorts.add('main-input');
+                        connectedPorts.add("main-input");
                       }
                     });
                   });
                   // Check AI connections
                   Object.entries(conns).forEach(([connType, connGroups]) => {
-                    if (!connType.startsWith('ai_')) return;
+                    if (!connType.startsWith("ai_")) return;
                     if (!Array.isArray(connGroups)) return;
                     connGroups.forEach((outputGroup: any) => {
                       if (!Array.isArray(outputGroup)) return;
@@ -1577,7 +1703,7 @@ export const FlowEditor: React.FC = () => {
               const handleNodeMouseDown = (e: React.MouseEvent) => {
                 // Don't start drag if clicking on port or resize handle
                 const target = e.target as HTMLElement;
-                if (target.closest('.connection-port') || target.closest('.resize-handle')) {
+                if (target.closest(".connection-port") || target.closest(".resize-handle")) {
                   return; // Let port/resize handler deal with it
                 }
 
@@ -1680,7 +1806,12 @@ export const FlowEditor: React.FC = () => {
                 }
               };
 
-              const handlePortMouseDown = (nodeId: string, portId: string, portType: 'input' | 'output', e: React.MouseEvent) => {
+              const handlePortMouseDown = (
+                nodeId: string,
+                portId: string,
+                portType: "input" | "output",
+                e: React.MouseEvent,
+              ) => {
                 e.stopPropagation();
                 e.preventDefault();
 
@@ -1698,13 +1829,13 @@ export const FlowEditor: React.FC = () => {
                 startDrag(nodeId, portId, portType, { x: portX, y: portY });
               };
 
-              const handlePortMouseEnter = (nodeId: string, portId: string, portType: 'input' | 'output') => {
+              const handlePortMouseEnter = (nodeId: string, portId: string, portType: "input" | "output") => {
                 if (!dragState.isDragging) return;
 
                 // Check port compatibility: output can connect to input, input can connect to output
                 const isCompatible =
-                  (dragState.sourcePortType === 'output' && portType === 'input') ||
-                  (dragState.sourcePortType === 'input' && portType === 'output');
+                  (dragState.sourcePortType === "output" && portType === "input") ||
+                  (dragState.sourcePortType === "input" && portType === "output");
 
                 if (isCompatible && nodeId !== dragState.sourceNodeId) {
                   setHoveredPort(nodeId, portId);
@@ -1830,7 +1961,7 @@ export const FlowEditor: React.FC = () => {
         </div>
       </div>
 
-      <AIAssistantPanel />
+      <AIAssistantPanel onOpenNodesPalette={() => setNodesPaletteOpen(true)} />
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} cursorMode={cursorMode} onCursorModeChange={setCursorMode} />
 
       {/* Agent Iteration Panel Toggle - show when closed and executionId exists */}
@@ -1850,9 +1981,9 @@ export const FlowEditor: React.FC = () => {
         <div
           className="fixed bottom-4 right-4 z-50"
           style={{
-            width: '420px',
-            height: '600px',
-            maxHeight: 'calc(100vh - 120px)',
+            width: "420px",
+            height: "600px",
+            maxHeight: "calc(100vh - 120px)",
           }}
         >
           <div className="relative h-full shadow-2xl rounded-lg overflow-hidden">
@@ -1879,8 +2010,8 @@ export const FlowEditor: React.FC = () => {
               {selectedNodes.size > 0 && selectedConnections.size > 0
                 ? "Удалить выбранные элементы?"
                 : selectedNodes.size > 0
-                ? "Удалить выбранные ноды?"
-                : "Удалить выбранные связи?"}
+                  ? "Удалить выбранные ноды?"
+                  : "Удалить выбранные связи?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {selectedNodes.size > 0 && selectedConnections.size > 0 ? (
@@ -1888,28 +2019,20 @@ export const FlowEditor: React.FC = () => {
                   Вы собираетесь удалить {selectedNodes.size}{" "}
                   {selectedNodes.size === 1 ? "ноду" : selectedNodes.size < 5 ? "ноды" : "нод"} и{" "}
                   {selectedConnections.size}{" "}
-                  {selectedConnections.size === 1
-                    ? "связь"
-                    : selectedConnections.size < 5
-                    ? "связи"
-                    : "связей"}
-                  . Это действие нельзя отменить.
+                  {selectedConnections.size === 1 ? "связь" : selectedConnections.size < 5 ? "связи" : "связей"}. Это
+                  действие нельзя отменить.
                 </>
               ) : selectedNodes.size > 0 ? (
                 <>
                   Вы собираетесь удалить {selectedNodes.size}{" "}
-                  {selectedNodes.size === 1 ? "ноду" : selectedNodes.size < 5 ? "ноды" : "нод"}. Это
-                  действие нельзя отменить.
+                  {selectedNodes.size === 1 ? "ноду" : selectedNodes.size < 5 ? "ноды" : "нод"}. Это действие нельзя
+                  отменить.
                 </>
               ) : (
                 <>
                   Вы собираетесь удалить {selectedConnections.size}{" "}
-                  {selectedConnections.size === 1
-                    ? "связь"
-                    : selectedConnections.size < 5
-                    ? "связи"
-                    : "связей"}
-                  . Это действие нельзя отменить.
+                  {selectedConnections.size === 1 ? "связь" : selectedConnections.size < 5 ? "связи" : "связей"}. Это
+                  действие нельзя отменить.
                 </>
               )}
             </AlertDialogDescription>
@@ -1933,6 +2056,20 @@ export const FlowEditor: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Nodes Palette Sheet */}
+      <Sheet open={nodesPaletteOpen} onOpenChange={setNodesPaletteOpen} modal={false}>
+        <SheetContent side="right" className="w-[400px] p-0">
+          <SheetHeader className="p-4 border-b">
+            <SheetTitle>Add Node</SheetTitle>
+            <SheetDescription>
+              Select a node type to add to your workflow. Press{" "}
+              <kbd className="px-2 py-1 text-xs bg-muted rounded">A</kbd> to open this panel.
+            </SheetDescription>
+          </SheetHeader>
+          <NodesPalette onSelectNode={handleSelectNode} />
+        </SheetContent>
+      </Sheet>
     </>
   );
 };

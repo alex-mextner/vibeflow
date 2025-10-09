@@ -116,4 +116,33 @@ export const configApi = {
     }
     return response.json();
   },
+
+  async addNode(
+    workflowId: string,
+    nodeData: {
+      name: string;
+      type: string;
+      position: [number, number];
+      parameters?: Record<string, any>;
+      typeVersion?: number;
+    }
+  ): Promise<any> {
+    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${workflowId}/nodes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nodeData),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to add node: ${response.statusText}`);
+    }
+    return response.json();
+  },
+
+  async getAvailableNodes(): Promise<{ nodes: string[] }> {
+    const response = await fetch('http://localhost:7576/nodes');
+    if (!response.ok) {
+      throw new Error(`Failed to fetch available nodes: ${response.statusText}`);
+    }
+    return response.json();
+  },
 };
