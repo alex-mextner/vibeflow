@@ -19,6 +19,9 @@ interface AIConnectionLineProps {
   isHovered?: boolean; // Наведён ли курсор
   connectionId?: string; // ID связи для выделения
   zIndex?: number; // z-index для контроля наложения
+  onClick?: (connectionId: string, event: React.MouseEvent) => void; // Клик по связи
+  onMouseEnter?: (connectionId: string) => void; // Наведение на связь
+  onMouseLeave?: () => void; // Уход с связи
 }
 
 export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
@@ -34,7 +37,28 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   isHovered = false,
   connectionId,
   zIndex = 1,
+  onClick,
+  onMouseEnter,
+  onMouseLeave,
 }) => {
+  const handleClick = (e: React.MouseEvent) => {
+    if (connectionId && onClick) {
+      e.stopPropagation();
+      onClick(connectionId, e);
+    }
+  };
+
+  const handleMouseEnter = () => {
+    if (connectionId && onMouseEnter) {
+      onMouseEnter(connectionId);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (onMouseLeave) {
+      onMouseLeave();
+    }
+  };
   // Защита от невалидных координат
   const validX1 = Number.isFinite(x1) ? x1 : 0;
   const validY1 = Number.isFinite(y1) ? y1 : 0;
@@ -99,6 +123,9 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
       }}
       data-ai-connection="true"
       data-connection-id={connectionId}
+      onClick={handleClick}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
       <svg
         width={width}
@@ -117,14 +144,15 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
           strokeWidth={Math.max(actualStrokeWidth + 10, 15)}
           fill="none"
           strokeLinecap="round"
+          data-hit-area="true"
           style={{ pointerEvents: "stroke", cursor: "pointer" }}
         />
-        {/* Видимая пунктирная линия */}
+        {/* Видимая линия (пунктирная или сплошная при выделении) */}
         <path
           d={path}
           stroke={actualStroke}
           strokeWidth={actualStrokeWidth}
-          strokeDasharray="4 4"
+          strokeDasharray={isSelected ? "0" : "4 4"}
           fill="none"
           strokeLinecap="round"
           style={{

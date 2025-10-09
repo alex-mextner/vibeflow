@@ -52,3 +52,93 @@
   margin-top: 0;
   margin-bottom: 16px;
 }
+
+/* Connection ports for subnodes */
+.sub-node .connection-port {
+  position: absolute;
+  background: #666;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 50;
+}
+
+.sub-node .connection-port:hover {
+  background: #fff;
+  z-index: 100;
+}
+
+@media (prefers-color-scheme: light) {
+  .sub-node .connection-port:hover {
+    background: #000;
+  }
+}
+
+/* Port transparency modifier */
+.sub-node .connection-port.transparent {
+  opacity: 0.5;
+}
+
+/* Active ports - compatible ports that can receive connection (green) */
+.sub-node .connection-port.active {
+  opacity: 1 !important;
+  background: #22c55e !important; /* Green */
+  transition: all 0.15s ease;
+}
+
+@media (prefers-color-scheme: light) {
+  .sub-node .connection-port.active {
+    background: #16a34a !important; /* Darker green for light theme */
+  }
+}
+
+/* Approaching/Hovered ports - nearest port or hovered port (black/white square) */
+.sub-node .connection-port.approaching,
+.sub-node .connection-port.hovered {
+  opacity: 1 !important;
+  background: #fff !important;
+  z-index: 100;
+  transition: all 0.15s ease;
+}
+
+@media (prefers-color-scheme: light) {
+  .sub-node .connection-port.approaching,
+  .sub-node .connection-port.hovered {
+    background: #000 !important;
+  }
+}
+
+/* Port at top (for tool/model subnodes) */
+.sub-node .connection-port-top {
+  width: 12px;
+  height: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -2px;
+}
+
+.sub-node .connection-port-top:hover,
+.sub-node .connection-port-top.approaching,
+.sub-node .connection-port-top.hovered {
+  width: 12px;
+  height: 12px;
+  top: -8px;
+  border-radius: 2px;
+}
+
+/* Port at bottom (for parser subnodes) */
+.sub-node .connection-port-bottom {
+  width: 12px;
+  height: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -2px;
+}
+
+.sub-node .connection-port-bottom:hover,
+.sub-node .connection-port-bottom.approaching,
+.sub-node .connection-port-bottom.hovered {
+  width: 12px;
+  height: 12px;
+  bottom: -8px;
+  border-radius: 2px;
+}

@@ -3651,17 +3651,7 @@
 				]
 			]
 		},
-		"OpenRouter Chat Model15": {
-			"ai_languageModel": [
-				[
-					{
-						"node": "Structured Output Parser6",
-						"type": "ai_languageModel",
-						"index": 0
-					}
-				]
-			]
-		},
+		"OpenRouter Chat Model15": {},
 		"OpenRouter Chat Model16": {
 			"ai_languageModel": [
 				[

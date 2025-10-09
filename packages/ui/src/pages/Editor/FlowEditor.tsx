@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useExecutionWebSocket } from "@/hooks/useExecutionWebSocket";
 import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
-import { useDragConnection } from "@/hooks/useDragConnection";
+import { useDragConnection, type PortType } from "@/hooks/useDragConnection";
 import { cn } from "@/lib/utils";
 import { useFlow, useGitStatus, useAddNode } from "@/store/flows";
 import { configApi } from "@/api/config";
@@ -40,10 +40,12 @@ import { useDrawingTool } from "../../hooks/useDrawingTool";
 
 import "./FlowEditor.css";
 
-const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
+const SUBNODE_HEIGHT = 40;
 
 // Pure function outside component - no re-creation on every render
-function getNodeVariant(nodeType: string): "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default" {
+function getNodeVariant(
+  nodeType: string,
+): "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default" {
   if (nodeType === "n8n-nodes-base.code") return "Code";
   if (nodeType === "n8n-nodes-base.httpRequest") return "HTTP";
   if (nodeType === "n8n-nodes-base.if") return "If";
@@ -52,6 +54,46 @@ function getNodeVariant(nodeType: string): "Webhook" | "Code" | "HTTP" | "If" | 
   if (nodeType === "n8n-nodes-base.telegram") return "Telegram";
   if (nodeType.includes("webhook")) return "Webhook";
   return "Default";
+}
+
+// Pure function to determine subnode type from node type
+// Tool nodes: contain "Tool" (e.g., .braveSearchTool, .toolCode)
+// Model nodes: contain "Chat" or "Model" (e.g., .lmChatOpenRouter)
+// Parser nodes: contain "Parser" (e.g., .outputParserStructured)
+function getSubNodeType(nodeType: string, parameters?: any): "tool" | "model" | "parser" | undefined {
+  // Check if node is langchain node (but not agent)
+  if (nodeType.startsWith("@n8n/n8n-nodes-langchain.") && nodeType !== "@n8n/n8n-nodes-langchain.agent") {
+    // Determine subnode type based on type string
+    if (nodeType.includes("Parser")) {
+      return "parser";
+    } else if (nodeType.includes("Chat") || nodeType.includes("Model")) {
+      return "model";
+    } else {
+      return "tool";
+    }
+  }
+
+  // Check if node has toolName parameter (additional subnode indicator)
+  if (parameters?.toolName) {
+    // Determine subnode type based on type string
+    if (nodeType.includes("Parser")) {
+      return "parser";
+    } else if (nodeType.includes("Chat") || nodeType.includes("Model")) {
+      return "model";
+    } else {
+      return "tool";
+    }
+  }
+
+  // Fallback to type-based detection
+  if (nodeType.includes("Tool")) {
+    return "tool";
+  } else if (nodeType.includes("Chat") || nodeType.includes("Model")) {
+    return "model";
+  } else if (nodeType.includes("Parser")) {
+    return "parser";
+  }
+  return undefined;
 }
 
 type AIAssistantPanelProps = {
@@ -200,8 +242,8 @@ export const FlowEditor: React.FC = () => {
     };
 
     updateDimensions();
-    window.addEventListener('resize', updateDimensions);
-    return () => window.removeEventListener('resize', updateDimensions);
+    window.addEventListener("resize", updateDimensions);
+    return () => window.removeEventListener("resize", updateDimensions);
   }, []);
 
   // Selected nodes (for visual selection/multi-select)
@@ -340,7 +382,7 @@ export const FlowEditor: React.FC = () => {
     async (newDrawings: { strokes: DrawingStroke[]; texts: DrawingText[] }) => {
       if (!flowId || !workflow) return;
 
-      console.log('[FlowEditor] saveDrawings scheduled (debounced 500ms)');
+      console.log("[FlowEditor] saveDrawings scheduled (debounced 500ms)");
 
       // Clear previous timeout
       if (saveDrawingsTimeoutRef.current) {
@@ -349,20 +391,20 @@ export const FlowEditor: React.FC = () => {
 
       // Set new timeout - save 500ms after last change
       saveDrawingsTimeoutRef.current = setTimeout(async () => {
-        console.log('[FlowEditor] saveDrawings executing HTTP PATCH');
+        console.log("[FlowEditor] saveDrawings executing HTTP PATCH");
         try {
           await configApi.updateWorkflow(flowId, {
             ...workflow,
             drawings: newDrawings,
           });
-          console.log('[FlowEditor] saveDrawings completed');
+          console.log("[FlowEditor] saveDrawings completed");
         } catch (error) {
           console.error("Failed to save drawings:", error);
           toast.error("Failed to save drawings");
         }
       }, 500);
     },
-    [flowId, workflow]
+    [flowId, workflow],
   );
 
   // Drawing handlers
@@ -375,7 +417,7 @@ export const FlowEditor: React.FC = () => {
       setDrawings(newDrawings);
       saveDrawings(newDrawings);
     },
-    [drawings, saveDrawings]
+    [drawings, saveDrawings],
   );
 
   const handleTextAdd = useCallback(
@@ -387,7 +429,7 @@ export const FlowEditor: React.FC = () => {
       setDrawings(newDrawings);
       saveDrawings(newDrawings);
     },
-    [drawings, saveDrawings]
+    [drawings, saveDrawings],
   );
 
   const handleItemErase = useCallback(
@@ -399,12 +441,12 @@ export const FlowEditor: React.FC = () => {
       setDrawings(newDrawings);
       saveDrawings(newDrawings);
     },
-    [drawings, saveDrawings]
+    [drawings, saveDrawings],
   );
 
   const handleItemsErase = useCallback(
     (itemIds: string[]) => {
-      console.log('[FlowEditor] handleItemsErase called with', itemIds.length, 'items');
+      console.log("[FlowEditor] handleItemsErase called with", itemIds.length, "items");
       const idsSet = new Set(itemIds);
       const newDrawings = {
         strokes: drawings.strokes.filter((s) => !idsSet.has(s.id)),
@@ -413,7 +455,7 @@ export const FlowEditor: React.FC = () => {
       setDrawings(newDrawings);
       saveDrawings(newDrawings);
     },
-    [drawings, saveDrawings]
+    [drawings, saveDrawings],
   );
 
   // Generate unique node name
@@ -835,14 +877,18 @@ export const FlowEditor: React.FC = () => {
       updateDragPosition({ x: canvasX, y: canvasY });
 
       // Find nearest compatible port for "approaching" visualization
-      let nearestNode: { id: string; distance: number } | null = null;
+      let nearestNode: { id: string; portId: string; distance: number } | null = null;
       let minDistance = 80; // Maximum snap distance
 
       workflow.nodes.forEach((node) => {
         const nodeX = node.position?.[0] ?? 0;
         const nodeY = node.position?.[1] ?? 0;
-        const nodeHeight = 100;
-        const nodeWidth = node.type === "@n8n/n8n-nodes-langchain.agent" ? 200 : 100;
+        const isAIAgent = node.type === "@n8n/n8n-nodes-langchain.agent";
+        const targetSubNodeType = getSubNodeType(node.type, node.parameters);
+
+        // Determine node dimensions based on type
+        const nodeHeight = targetSubNodeType ? SUBNODE_HEIGHT : 100; // Subnodes are 40px tall
+        const nodeWidth = isAIAgent ? 200 : targetSubNodeType ? 64 : 100; // Subnodes are 64px wide
 
         // Skip self-connection
         if (node.id === dragState.sourceNodeId) return;
@@ -854,7 +900,7 @@ export const FlowEditor: React.FC = () => {
 
           if (distance < minDistance) {
             minDistance = distance;
-            nearestNode = { id: node.id, distance };
+            nearestNode = { id: node.id, portId: "main", distance };
           }
         } else if (dragState.sourcePortType === "input") {
           // Dragging from input - check output port (right edge)
@@ -862,13 +908,69 @@ export const FlowEditor: React.FC = () => {
 
           if (distance < minDistance) {
             minDistance = distance;
-            nearestNode = { id: node.id, distance };
+            nearestNode = { id: node.id, portId: "main", distance };
+          }
+        } else if (dragState.sourcePortType === "top") {
+          // Dragging from subnode top port OR AI Agent top port
+          if (isAIAgent) {
+            // Target is AI Agent - check bottom ports (left to right)
+            const bottomPortIds = ["ai_languageModel", "ai_memory", "ai_tool"];
+            bottomPortIds.forEach((portId, idx) => {
+              const portX = nodeX + (nodeWidth * (idx + 1)) / (bottomPortIds.length + 1);
+              const portY = nodeY + nodeHeight;
+              const distance = Math.sqrt((canvasX - portX) ** 2 + (canvasY - portY) ** 2);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                nearestNode = { id: node.id, portId, distance };
+              }
+            });
+          } else if (targetSubNodeType) {
+            // Target is subnode - check if it has bottom port (parser type)
+            if (targetSubNodeType === "parser") {
+              const portX = nodeX + nodeWidth / 2;
+              const portY = nodeY + nodeHeight;
+              const distance = Math.sqrt((canvasX - portX) ** 2 + (canvasY - portY) ** 2);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                nearestNode = { id: node.id, portId: "output", distance };
+              }
+            }
+          }
+        } else if (dragState.sourcePortType === "bottom") {
+          // Dragging from subnode bottom port OR AI Agent bottom port
+          if (isAIAgent) {
+            // Target is AI Agent - check top ports (left to right)
+            const topPortIds = ["ai_prompt", "ai_outputParser"];
+            topPortIds.forEach((portId, idx) => {
+              const portX = nodeX + (nodeWidth * (idx + 1)) / (topPortIds.length + 1);
+              const portY = nodeY;
+              const distance = Math.sqrt((canvasX - portX) ** 2 + (canvasY - portY) ** 2);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                nearestNode = { id: node.id, portId, distance };
+              }
+            });
+          } else if (targetSubNodeType) {
+            // Target is subnode - check if it has top port (tool/model type)
+            if (targetSubNodeType === "tool" || targetSubNodeType === "model") {
+              const portX = nodeX + nodeWidth / 2;
+              const portY = nodeY;
+              const distance = Math.sqrt((canvasX - portX) ** 2 + (canvasY - portY) ** 2);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                nearestNode = { id: node.id, portId: "output", distance };
+              }
+            }
           }
         }
       });
 
       if (nearestNode) {
-        setApproachingPort(nearestNode.id, "main");
+        setApproachingPort(nearestNode.id, nearestNode.portId);
       } else {
         setApproachingPort(null, null);
       }
@@ -1151,8 +1253,139 @@ export const FlowEditor: React.FC = () => {
         }
       });
 
+      // Check if this is AI connection (dragging from/to AI ports using top/bottom port types)
+      const isAIConnection =
+        dragState.sourcePortType === "top" ||
+        dragState.sourcePortType === "bottom" ||
+        (dragState.hoveredPortId && dragState.hoveredPortId.startsWith("ai_")) ||
+        (dragState.approachingPortId && dragState.approachingPortId.startsWith("ai_")) ||
+        (dragState.sourcePortId && dragState.sourcePortId.startsWith("ai_"));
+
+      // Use hovered port if available, otherwise use approaching port
+      const targetNodeId = dragState.hoveredNodeId || dragState.approachingNodeId;
+      const targetPortId = dragState.hoveredPortId || dragState.approachingPortId;
+
+      if (isAIConnection && targetNodeId && dragState.sourceNodeId && targetPortId) {
+        // AI connection: subnode -> AI Agent or AI Agent -> subnode
+        const sourceNode = workflow.nodes.find((n) => n.id === dragState.sourceNodeId);
+        const targetNode = workflow.nodes.find((n) => n.id === targetNodeId);
+
+        if (!sourceNode || !targetNode) {
+          endDrag();
+          return;
+        }
+
+        try {
+          let fromNodeName: string;
+          let toNodeName: string;
+          let connectionType: string;
+
+          // Determine source port ID (for AI Agent sources)
+          const sourcePortId = dragState.sourcePortId;
+
+          // Determine subnode types
+          const sourceSubNodeType = getSubNodeType(sourceNode.type, sourceNode.parameters);
+          const targetSubNodeType = getSubNodeType(targetNode.type, targetNode.parameters);
+
+          // Check direction: Subnode -> AI Agent OR AI Agent -> Subnode OR Subnode -> Subnode
+          if (
+            (dragState.sourcePortType === "top" || dragState.sourcePortType === "bottom") &&
+            targetPortId.startsWith("ai_")
+          ) {
+            // Case 1: Subnode -> AI Agent (drag direction matches n8n format)
+            fromNodeName = sourceNode.name;
+            toNodeName = targetNode.name;
+            connectionType = targetPortId; // ai_tool, ai_languageModel, etc.
+          } else if (sourcePortId && sourcePortId.startsWith("ai_") && targetPortId === "output") {
+            // Case 2: AI Agent -> Subnode (reverse drag direction)
+            // In n8n format, AI connections always go FROM subnode TO AI Agent
+            fromNodeName = targetNode.name; // Subnode is the source in config
+            toNodeName = sourceNode.name; // AI Agent is the target in config
+            connectionType = sourcePortId; // ai_tool, ai_languageModel, etc.
+          } else if (sourceSubNodeType && targetSubNodeType && targetPortId === "output") {
+            // Case 3: Subnode -> Subnode (e.g., Parser -> Model)
+            // Parser (bottom port) -> Model (top port) creates ai_languageModel connection FROM Model TO Parser
+            if (sourceSubNodeType === "parser" && (targetSubNodeType === "model" || targetSubNodeType === "tool")) {
+              fromNodeName = targetNode.name; // Model/Tool is the source in config
+              toNodeName = sourceNode.name; // Parser is the target in config
+              connectionType = targetSubNodeType === "model" ? "ai_languageModel" : "ai_tool";
+            } else {
+              endDrag();
+              toast.error("Invalid subnode connection");
+              return;
+            }
+          } else {
+            endDrag();
+            toast.error("Invalid AI connection direction");
+            return;
+          }
+
+          // Calculate index for languageModel (0 or 1, max 2)
+          const existingConnections = workflow.connections[fromNodeName]?.[connectionType];
+          let index = 0;
+
+          if (connectionType === "ai_languageModel") {
+            // Count existing languageModel connections to target
+            const existingCount = existingConnections
+              ? existingConnections.flat().filter((conn: any) => conn.node === toNodeName).length
+              : 0;
+
+            if (existingCount >= 2) {
+              toast.error("Maximum 2 language models allowed");
+              endDrag();
+              return;
+            }
+            index = existingCount;
+          } else if (connectionType === "ai_outputParser") {
+            // Only 1 parser allowed
+            const existingCount = existingConnections
+              ? existingConnections.flat().filter((conn: any) => conn.node === toNodeName).length
+              : 0;
+
+            if (existingCount >= 1) {
+              toast.error("Maximum 1 output parser allowed");
+              endDrag();
+              return;
+            }
+          }
+
+          console.log("Creating AI connection:", {
+            fromNodeName,
+            toNodeName,
+            connectionType,
+            index,
+          });
+
+          // Update workflow connections
+          const updatedWorkflow = { ...workflow };
+          if (!updatedWorkflow.connections[fromNodeName]) {
+            updatedWorkflow.connections[fromNodeName] = {};
+          }
+          if (!updatedWorkflow.connections[fromNodeName][connectionType]) {
+            updatedWorkflow.connections[fromNodeName][connectionType] = [[]];
+          }
+
+          // Add connection
+          updatedWorkflow.connections[fromNodeName][connectionType][0].push({
+            node: toNodeName,
+            type: connectionType,
+            index,
+          });
+
+          await configApi.updateWorkflow(flowId!, updatedWorkflow);
+          toast.success("AI connection created");
+        } catch (error) {
+          console.error("Failed to create AI connection:", error);
+          const errorMessage = error instanceof Error ? error.message : "Failed to create AI connection";
+          toast.error(errorMessage);
+        }
+
+        endDrag();
+        return;
+      }
+
       if (nearestNode && dragState.sourceNodeId) {
-        // Create connection via config API
+        // Create main connection via config API
         const sourceNode = workflow.nodes.find((n) => n.id === dragState.sourceNodeId);
         const targetNode = workflow.nodes.find((n) => n.id === nearestNode.id);
 
@@ -1315,12 +1548,15 @@ export const FlowEditor: React.FC = () => {
   }, [handleWheelLogic]);
 
   // Wheel handler for DrawingLayer overlay
-  const handleDrawingWheel = useCallback((e: WheelEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    handleWheelLogic(e, rect);
-  }, [handleWheelLogic]);
+  const handleDrawingWheel = useCallback(
+    (e: WheelEvent) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      handleWheelLogic(e, rect);
+    },
+    [handleWheelLogic],
+  );
 
   // Connection line hover and click detection with proper coordinate transformation
   useEffect(() => {
@@ -1522,8 +1758,34 @@ export const FlowEditor: React.FC = () => {
 
             // Check if it's AI connection (starts with "ai_")
             if (typeOrIndex && typeOrIndex.startsWith("ai_")) {
-              console.warn(`Deleting AI connections not yet supported: ${connectionId}`);
-              return Promise.resolve({ success: false, message: "AI connections deletion not implemented" });
+              // Parse connectionId: "fromNodeId|fromNodeName->toNodeId|toNodeName:ai_type"
+              const [, fromNodeName] = fromPart.split("|");
+              const [, toNodeName] = toPart.split("|");
+              const aiConnectionType = typeOrIndex;
+
+              // Update workflow connections by removing the AI connection
+              const updatedWorkflow = { ...workflow };
+              const sourceConnections = updatedWorkflow.connections[fromNodeName];
+
+              if (sourceConnections && sourceConnections[aiConnectionType]) {
+                // Filter out the connection to target node
+                sourceConnections[aiConnectionType] = sourceConnections[aiConnectionType].map((outputGroup: any[]) =>
+                  outputGroup.filter((conn: any) => conn.node !== toNodeName),
+                );
+
+                // Remove empty arrays
+                sourceConnections[aiConnectionType] = sourceConnections[aiConnectionType].filter(
+                  (outputGroup: any[]) => outputGroup.length > 0,
+                );
+
+                // Remove connection type if no connections left
+                if (sourceConnections[aiConnectionType].length === 0) {
+                  delete sourceConnections[aiConnectionType];
+                }
+              }
+
+              await configApi.updateWorkflow(flowId!, updatedWorkflow);
+              return Promise.resolve({ success: true, message: "AI connection deleted" });
             }
 
             // Main connection - delete via API using node IDs
@@ -1580,21 +1842,36 @@ export const FlowEditor: React.FC = () => {
   });
 
   // Drawing tool hotkeys
-  useHotkeys("p", () => {
-    setActiveTool(activeTool === "pen" ? null : "pen");
-  }, { enableOnFormTags: false }, [activeTool]);
+  useHotkeys(
+    "p",
+    () => {
+      setActiveTool(activeTool === "pen" ? null : "pen");
+    },
+    { enableOnFormTags: false },
+    [activeTool],
+  );
 
-  useHotkeys("e", () => {
-    setActiveTool(activeTool === "eraser" ? null : "eraser");
-  }, { enableOnFormTags: false }, [activeTool]);
+  useHotkeys(
+    "e",
+    () => {
+      setActiveTool(activeTool === "eraser" ? null : "eraser");
+    },
+    { enableOnFormTags: false },
+    [activeTool],
+  );
 
   // Color picker hotkey (C) - doesn't need to do anything, handled by toolbar button
   // useHotkeys("c", () => {}, { enableOnFormTags: false });
 
   // Sticky note hotkey
-  useHotkeys("s", () => {
-    handleCreateSticky();
-  }, { enableOnFormTags: false }, [handleCreateSticky]);
+  useHotkeys(
+    "s",
+    () => {
+      handleCreateSticky();
+    },
+    { enableOnFormTags: false },
+    [handleCreateSticky],
+  );
 
   // Open nodes palette: A (Add node)
   useHotkeys(
@@ -1691,7 +1968,7 @@ export const FlowEditor: React.FC = () => {
             sourcePorts.add("main-output");
           }
         }
-        // Check AI output connections
+        // Check AI output connections (subnodes have output port)
         Object.keys(conns).forEach((key) => {
           if (key.startsWith("ai_")) {
             const connGroup = conns[key];
@@ -1700,7 +1977,8 @@ export const FlowEditor: React.FC = () => {
                 (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
               );
               if (hasConnection) {
-                sourcePorts.add(key);
+                // For subnodes, mark output port as connected
+                sourcePorts.add("output");
               }
             }
           }
@@ -1818,27 +2096,45 @@ export const FlowEditor: React.FC = () => {
 
             // Sub-nodes are 64px wide, 40px tall
             const subNodeWidth = 64;
-            const subNodeHeight = 40;
+            const subNodeHeight = SUBNODE_HEIGHT;
             const aiNodeWidth = 200;
             const aiNodeHeight = 100;
 
-            // Определяем позиции выхода/входа в зависимости от типа соединения
-            let exitX = toNode.x + aiNodeWidth / 2; // По умолчанию центр
-            let exitY = toNode.y + aiNodeHeight; // По умолчанию снизу
-            let entryY = fromNode.y; // По умолчанию сверху саб-ноды
-            let exitFromTop = false; // Выход снизу AI ноды
-            let entryFromTop = true; // Вход сверху саб-ноды
+            // Check if toNode is AI Agent or subnode
+            const toNodeIsAI = toNode.isAI;
+            const toNodeWidth = toNodeIsAI ? aiNodeWidth : subNodeWidth;
+            const toNodeHeight = toNodeIsAI ? aiNodeHeight : subNodeHeight;
 
-            if (connType === "ai_languageModel") {
-              exitX = toNode.x + aiNodeWidth / 3 / 2; // Середина первой трети
-            } else if (connType === "ai_tool") {
-              exitX = toNode.x + aiNodeWidth - aiNodeWidth / 3 / 2; // Середина третьей трети
-            } else if (connType === "ai_outputParser") {
-              exitX = toNode.x + aiNodeWidth * 0.75; // ¾ от ширины AI ноды
-              exitY = toNode.y; // Выход сверху AI ноды
-              entryY = fromNode.y + subNodeHeight; // Вход снизу саб-ноды
-              exitFromTop = true; // Выход сверху AI ноды
-              entryFromTop = false; // Вход снизу саб-ноды
+            // Определяем позиции выхода/входа в зависимости от типа соединения
+            let exitX = toNode.x + toNodeWidth / 2; // По умолчанию центр
+            let exitY = toNode.y + toNodeHeight; // По умолчанию снизу
+            let entryY = fromNode.y; // По умолчанию сверху саб-ноды (source)
+            let exitFromTop = false; // Выход снизу target ноды
+            let entryFromTop = true; // Вход сверху source ноды
+
+            if (toNodeIsAI) {
+              // Target is AI Agent - use AI port positions
+              if (connType === "ai_languageModel") {
+                exitX = toNode.x + aiNodeWidth / 3 / 2; // Середина первой трети
+              } else if (connType === "ai_tool") {
+                exitX = toNode.x + aiNodeWidth - aiNodeWidth / 3 / 2; // Середина третьей трети
+              } else if (connType === "ai_outputParser") {
+                exitX = toNode.x + aiNodeWidth * 0.75; // ¾ от ширины AI ноды
+                exitY = toNode.y; // Выход сверху AI ноды
+                entryY = fromNode.y + subNodeHeight; // Вход снизу саб-ноды
+                exitFromTop = true; // Выход сверху AI ноды
+                entryFromTop = false; // Вход снизу саб-ноды
+              }
+            } else {
+              // Target is subnode (e.g., Parser) - use subnode port positions
+              if (connType === "ai_languageModel" || connType === "ai_tool") {
+                // Model/Tool -> Parser: line exits from bottom of Parser -20, enters top of Model +20
+                exitX = toNode.x + subNodeWidth / 2;
+                exitY = toNode.y + SUBNODE_HEIGHT; // Entry 20px below top of target subnode (Model/Tool)
+                entryY = fromNode.y + subNodeHeight - SUBNODE_HEIGHT; // Exit 20px above bottom of source subnode (Parser)
+                exitFromTop = false; // Entry from top
+                entryFromTop = true; // Exit from bottom
+              }
             }
 
             // Format: fromNodeId|fromNodeName->toNodeId|toNodeName:connType
@@ -1951,7 +2247,6 @@ export const FlowEditor: React.FC = () => {
             touchAction: "none",
           }}
         >
-
           <div
             className="flow-container"
             style={{
@@ -1986,8 +2281,9 @@ export const FlowEditor: React.FC = () => {
               // This allows React.memo on BasicNode/AIAgentNode to work properly
               const connectedPorts = connectedPortsMap.get(node.name) || new Set<string>();
 
-              const nodeConnections = workflow?.connections?.[node.name];
-              const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
+              // Determine if node is subnode based on node type patterns and parameters.toolName
+              const subNodeType = getSubNodeType(node.type, node.parameters);
+              const isSubNode = !!subNodeType;
 
               const status = getNodeStatus(nodeId);
 
@@ -2100,12 +2396,7 @@ export const FlowEditor: React.FC = () => {
                 }
               };
 
-              const handlePortMouseDown = (
-                nodeId: string,
-                portId: string,
-                portType: "input" | "output",
-                e: React.MouseEvent,
-              ) => {
+              const handlePortMouseDown = (nodeId: string, portId: string, portType: PortType, e: React.MouseEvent) => {
                 e.stopPropagation();
                 e.preventDefault();
 
@@ -2123,13 +2414,17 @@ export const FlowEditor: React.FC = () => {
                 startDrag(nodeId, portId, portType, { x: portX, y: portY });
               };
 
-              const handlePortMouseEnter = (nodeId: string, portId: string, portType: "input" | "output") => {
+              const handlePortMouseEnter = (nodeId: string, portId: string, portType: PortType) => {
                 if (!dragState.isDragging) return;
 
-                // Check port compatibility: output can connect to input, input can connect to output
+                // Check port compatibility:
+                // - Main ports: output can connect to input, input can connect to output
+                // - AI ports: bottom can connect to top, top can connect to bottom
                 const isCompatible =
                   (dragState.sourcePortType === "output" && portType === "input") ||
-                  (dragState.sourcePortType === "input" && portType === "output");
+                  (dragState.sourcePortType === "input" && portType === "output") ||
+                  (dragState.sourcePortType === "bottom" && portType === "top") ||
+                  (dragState.sourcePortType === "top" && portType === "bottom");
 
                 if (isCompatible && nodeId !== dragState.sourceNodeId) {
                   setHoveredPort(nodeId, portId);
@@ -2177,7 +2472,22 @@ export const FlowEditor: React.FC = () => {
                       zoom={zoom}
                     />
                   ) : isSubNode ? (
-                    <SubNode label={node.name} status={status} inverted={!!node.parameters?.jsonSchemaExample} />
+                    <SubNode
+                      label={node.name}
+                      status={status}
+                      inverted={!!node.parameters?.jsonSchemaExample}
+                      nodeId={nodeId}
+                      subNodeType={subNodeType}
+                      onPortMouseDown={handlePortMouseDown}
+                      onPortMouseEnter={handlePortMouseEnter}
+                      onPortMouseLeave={handlePortMouseLeave}
+                      connectedPorts={connectedPorts}
+                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
+                      isDragging={dragState.isDragging}
+                      dragSourcePortType={dragState.sourcePortType}
+                      dragSourceNodeId={dragState.sourceNodeId}
+                    />
                   ) : isAI ? (
                     <AIAgentNode
                       label={node.name}
@@ -2221,19 +2531,55 @@ export const FlowEditor: React.FC = () => {
             {renderedConnections}
 
             {/* Temporary dragging connection */}
-            {dragState.isDragging && dragState.startPosition && dragState.currentPosition && (
-              <ConnectionLine
-                x1={dragState.startPosition.x}
-                y1={dragState.startPosition.y}
-                x2={dragState.currentPosition.x}
-                y2={dragState.currentPosition.y}
-                isSelected={false}
-                isHovered={false}
-                connectionId="temp-drag"
-                zIndex={150}
-                stroke="#60a5fa"
-              />
-            )}
+            {dragState.isDragging &&
+              dragState.startPosition &&
+              dragState.currentPosition &&
+              (() => {
+                // Check if dragging from/to AI ports (top/bottom port types)
+                const isAIDrag =
+                  dragState.sourcePortType === "top" ||
+                  dragState.sourcePortType === "bottom" ||
+                  dragState.hoveredPortId?.startsWith("ai_");
+
+                if (isAIDrag) {
+                  // Render SubConnectionLine for AI connections
+                  // exitTop: true if dragging from bottom port (subnode top/parser bottom), false if from top port (AI Agent top)
+                  // entryTop: true if hovering over top port (AI Agent top/subnode top), false if over bottom port
+                  const exitTop = dragState.sourcePortType === "top";
+                  const entryTop = dragState.sourcePortType === "bottom";
+
+                  return (
+                    <SubConnectionLine
+                      x1={dragState.startPosition.x}
+                      y1={dragState.startPosition.y}
+                      x2={dragState.currentPosition.x}
+                      y2={dragState.currentPosition.y}
+                      exitTop={exitTop}
+                      entryTop={entryTop}
+                      isSelected={false}
+                      isHovered={false}
+                      connectionId="temp-drag"
+                      zIndex={150}
+                      stroke="#60a5fa"
+                    />
+                  );
+                }
+
+                // Render regular ConnectionLine for main connections
+                return (
+                  <ConnectionLine
+                    x1={dragState.startPosition.x}
+                    y1={dragState.startPosition.y}
+                    x2={dragState.currentPosition.x}
+                    y2={dragState.currentPosition.y}
+                    isSelected={false}
+                    isHovered={false}
+                    connectionId="temp-drag"
+                    zIndex={150}
+                    stroke="#60a5fa"
+                  />
+                );
+              })()}
           </div>
 
           {/* Selection box */}

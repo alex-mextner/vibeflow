@@ -4,6 +4,7 @@ import "./BasicNode.css";
 import "./NodeStatus.css";
 
 export type NodeExecutionStatus = "idle" | "executing" | "success" | "error" | "paused";
+type PortType = 'input' | 'output' | 'top' | 'bottom';
 
 interface BasicNodeProps {
   variant?: "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default";
@@ -12,15 +13,15 @@ interface BasicNodeProps {
   showPlayButton?: boolean;
   onPlayClick?: (e: React.MouseEvent) => void;
   nodeId?: string;
-  onPortMouseDown?: (nodeId: string, portId: string, portType: 'input' | 'output', event: React.MouseEvent) => void;
-  onPortMouseEnter?: (nodeId: string, portId: string, portType: 'input' | 'output') => void;
+  onPortMouseDown?: (nodeId: string, portId: string, portType: PortType, event: React.MouseEvent) => void;
+  onPortMouseEnter?: (nodeId: string, portId: string, portType: PortType) => void;
   onPortMouseLeave?: () => void;
   connectedPorts?: Set<string>; // Set of connected port IDs
   hideInputPort?: boolean; // Hide left input port (for webhooks)
   hoveredPortId?: string | null; // ID of port being hovered during drag
   approachingPortId?: string | null; // ID of port being approached during drag
   isDragging?: boolean; // Whether a connection is being dragged
-  dragSourcePortType?: 'input' | 'output' | null; // Type of port being dragged from
+  dragSourcePortType?: PortType | null; // Type of port being dragged from
   dragSourceNodeId?: string | null; // ID of node being dragged from
 }
 

@@ -1,10 +1,12 @@
 import { useState, useCallback, useRef } from 'react';
 
+export type PortType = 'input' | 'output' | 'top' | 'bottom';
+
 export interface DragConnectionState {
   isDragging: boolean;
   sourceNodeId: string | null;
   sourcePortId: string | null;
-  sourcePortType: 'input' | 'output' | null;
+  sourcePortType: PortType | null;
   currentPosition: { x: number; y: number } | null;
   startPosition: { x: number; y: number } | null;
   hoveredNodeId: string | null;
@@ -15,7 +17,7 @@ export interface DragConnectionState {
 
 export interface Port {
   id: string;
-  type: 'input' | 'output';
+  type: PortType;
   position: { x: number; y: number };
   nodeId: string;
 }
@@ -39,7 +41,7 @@ export function useDragConnection() {
   const startDrag = useCallback((
     nodeId: string,
     portId: string,
-    portType: 'input' | 'output',
+    portType: PortType,
     position: { x: number; y: number }
   ) => {
     dragStartRef.current = position;
