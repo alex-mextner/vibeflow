@@ -341,6 +341,20 @@ export const FlowEditor: React.FC = () => {
   // Pan/zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+
+  // Track if currently transforming (pan/zoom) for CSS optimization
+  const [isTransforming, setIsTransforming] = useState(false);
+  const transformTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup transform timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (transformTimeoutRef.current) {
+        clearTimeout(transformTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hasInitializedPan, setHasInitializedPan] = useState(false);
@@ -1502,6 +1516,19 @@ export const FlowEditor: React.FC = () => {
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
 
+      // Enable CSS optimizations during transform
+      setIsTransforming(true);
+
+      // Clear existing timeout
+      if (transformTimeoutRef.current) {
+        clearTimeout(transformTimeoutRef.current);
+      }
+
+      // Disable optimizations 150ms after last wheel event
+      transformTimeoutRef.current = setTimeout(() => {
+        setIsTransforming(false);
+      }, 150);
+
       // ctrlKey = pinch on macOS trackpad
       if (e.ctrlKey) {
         // Pinch zoom - use refs to get current values
@@ -1659,6 +1686,9 @@ export const FlowEditor: React.FC = () => {
     e.preventDefault(); // Prevent browser touch actions
     e.stopPropagation(); // Don't bubble to parents
 
+    // Enable CSS optimizations during transform
+    setIsTransforming(true);
+
     if (e.touches.length === 1 && touchStart) {
       // Single finger — pan
       const touch = e.touches[0];
@@ -1705,6 +1735,15 @@ export const FlowEditor: React.FC = () => {
       // All fingers lifted
       setTouchStart(null);
       setInitialPinchDistance(null);
+
+      // Disable CSS optimizations after touch ends
+      // Delayed to allow smooth finish
+      if (transformTimeoutRef.current) {
+        clearTimeout(transformTimeoutRef.current);
+      }
+      transformTimeoutRef.current = setTimeout(() => {
+        setIsTransforming(false);
+      }, 150);
       setIsDragging(false);
     } else if (e.touches.length === 1) {
       // One finger remains — switch to pan
@@ -2257,8 +2296,9 @@ export const FlowEditor: React.FC = () => {
               transformOrigin: "0 0",
               transition: isDragging ? "none" : undefined,
               pointerEvents: isDragging ? "none" : "auto",
-              // Keep willChange active for smoother pan/zoom
-              willChange: "transform",
+              // Enable willChange only during active transform to avoid blur
+              // When idle, browser re-renders at native resolution
+              willChange: isTransforming ? "transform" : "auto",
               // Isolate layout/style but allow overflow (no paint containment)
               contain: "layout style",
             }}
