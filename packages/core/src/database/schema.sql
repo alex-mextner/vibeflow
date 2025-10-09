@@ -2,19 +2,6 @@
 -- This file is for documentation purposes only
 -- The actual schema is created by DatabaseService.migrate()
 
--- Workflows metadata
-CREATE TABLE IF NOT EXISTS workflows (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  active INTEGER NOT NULL DEFAULT 0, -- 0 = false, 1 = true
-  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-  updated_at INTEGER NOT NULL DEFAULT (unixepoch())
-);
-
-CREATE INDEX IF NOT EXISTS idx_workflows_updated_at ON workflows(updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_workflows_created_at ON workflows(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_workflows_active ON workflows(active);
-
 -- Main execution records
 CREATE TABLE IF NOT EXISTS executions (
   id TEXT PRIMARY KEY,

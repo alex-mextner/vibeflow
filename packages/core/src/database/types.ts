@@ -54,19 +54,3 @@ export interface NodeStateRecord {
   error_stack?: string;
   created_at: number;
 }
-
-export interface WorkflowRecord {
-  id: string;
-  name: string;
-  active: number; // SQLite uses 0/1 for boolean
-  created_at: number; // Unix timestamp in seconds
-  updated_at: number; // Unix timestamp in seconds
-}
-
-export interface WorkflowMetadata {
-  id: string;
-  name: string;
-  active: boolean;
-  created_at: number; // Milliseconds
-  updated_at: number; // Milliseconds
-}

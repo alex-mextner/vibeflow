@@ -1,15 +1,15 @@
 import { ConfigManager } from "./config-manager";
 import { GitService } from "./git-service";
-import { DatabaseService } from "../core/src/database/database-service";
+import { ConfigDatabase } from "./database";
 import type { ServerWebSocket } from "bun";
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
-const DB_PATH = process.env.DB_PATH || "../core/data/vibeflow.db";
+const DB_PATH = process.env.DB_PATH || "./config-metadata.db";
 
 // Initialize database service
-const dbService = new DatabaseService(DB_PATH);
-console.log(`💾 Database initialized: ${DB_PATH}`);
+const dbService = new ConfigDatabase(DB_PATH);
+console.log(`💾 Config database initialized: ${DB_PATH}`);
 
 // Find git repository root
 const findGitRoot = async (startPath: string): Promise<string> => {

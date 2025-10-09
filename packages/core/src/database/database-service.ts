@@ -10,8 +10,6 @@ import type {
   ChunkRecord,
   NodeStateRecord,
   StructuredChunk,
-  WorkflowRecord,
-  WorkflowMetadata,
 } from './types.ts';
 
 export class DatabaseService {
@@ -42,67 +40,6 @@ export class DatabaseService {
    * Create tables and indexes
    */
   migrate(): void {
-    // Check if workflows table exists and has correct schema
-    const tableInfo = this.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='workflows'").all();
-    
-    if (tableInfo.length === 0) {
-      // Create workflows metadata table if it doesn't exist
-      this.db.run(`
-        CREATE TABLE workflows (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          active INTEGER NOT NULL DEFAULT 0,
-          created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-          updated_at INTEGER NOT NULL DEFAULT (unixepoch())
-        )
-      `);
-
-      this.db.run(
-        'CREATE INDEX idx_workflows_updated_at ON workflows(updated_at DESC)'
-      );
-      this.db.run(
-        'CREATE INDEX idx_workflows_created_at ON workflows(created_at DESC)'
-      );
-      this.db.run(
-        'CREATE INDEX idx_workflows_active ON workflows(active)'
-      );
-      
-      console.log('✅ Created workflows table');
-    } else {
-      // Check if table has all required columns
-      const columns = this.db.query("PRAGMA table_info(workflows)").all() as Array<{ name: string }>;
-      const columnNames = columns.map(c => c.name);
-      
-      if (!columnNames.includes('created_at') || !columnNames.includes('updated_at')) {
-        console.log('⚠️  Workflows table exists but schema is incomplete. Recreating...');
-        
-        // Drop old table and recreate with correct schema
-        this.db.run('DROP TABLE IF EXISTS workflows');
-        
-        this.db.run(`
-          CREATE TABLE workflows (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            active INTEGER NOT NULL DEFAULT 0,
-            created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-            updated_at INTEGER NOT NULL DEFAULT (unixepoch())
-          )
-        `);
-
-        this.db.run(
-          'CREATE INDEX idx_workflows_updated_at ON workflows(updated_at DESC)'
-        );
-        this.db.run(
-          'CREATE INDEX idx_workflows_created_at ON workflows(created_at DESC)'
-        );
-        this.db.run(
-          'CREATE INDEX idx_workflows_active ON workflows(active)'
-        );
-        
-        console.log('✅ Recreated workflows table with correct schema');
-      }
-    }
-
     // Executions table
     this.db.run(`
       CREATE TABLE IF NOT EXISTS executions (
@@ -409,78 +346,6 @@ export class DatabaseService {
     `);
 
     stmt.run(...values);
-  }
-
-  // ============= WORKFLOWS =============
-
-  /**
-   * Upsert workflow metadata (create or update)
-   */
-  upsertWorkflow(id: string, name: string, active: boolean): void {
-    const stmt = this.db.prepare(`
-      INSERT INTO workflows (id, name, active, created_at, updated_at)
-      VALUES (?, ?, ?, unixepoch(), unixepoch())
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        active = excluded.active,
-        updated_at = unixepoch()
-    `);
-
-    stmt.run(id, name, active ? 1 : 0);
-  }
-
-  /**
-   * Get workflow metadata by ID
-   */
-  getWorkflow(id: string): WorkflowMetadata | null {
-    const stmt = this.db.prepare('SELECT * FROM workflows WHERE id = ?');
-    const result = stmt.get(id) as WorkflowRecord | undefined;
-    
-    if (!result) return null;
-    
-    return {
-      id: result.id,
-      name: result.name,
-      active: result.active === 1,
-      created_at: result.created_at * 1000, // Convert to milliseconds
-      updated_at: result.updated_at * 1000, // Convert to milliseconds
-    };
-  }
-
-  /**
-   * Get all workflows with metadata
-   */
-  getAllWorkflows(): WorkflowMetadata[] {
-    const stmt = this.db.prepare('SELECT * FROM workflows ORDER BY updated_at DESC');
-    const results = stmt.all() as WorkflowRecord[];
-    
-    return results.map(result => ({
-      id: result.id,
-      name: result.name,
-      active: result.active === 1,
-      created_at: result.created_at * 1000, // Convert to milliseconds
-      updated_at: result.updated_at * 1000, // Convert to milliseconds
-    }));
-  }
-
-  /**
-   * Update workflow updated_at timestamp
-   */
-  touchWorkflow(id: string): void {
-    const stmt = this.db.prepare(`
-      UPDATE workflows
-      SET updated_at = unixepoch()
-      WHERE id = ?
-    `);
-    stmt.run(id);
-  }
-
-  /**
-   * Delete workflow metadata
-   */
-  deleteWorkflow(id: string): void {
-    const stmt = this.db.prepare('DELETE FROM workflows WHERE id = ?');
-    stmt.run(id);
   }
 
   /**

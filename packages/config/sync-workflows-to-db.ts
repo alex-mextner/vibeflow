@@ -4,12 +4,12 @@
  */
 
 import { ConfigManager } from "./config-manager";
-import { DatabaseService } from "../core/src/database/database-service";
+import { ConfigDatabase } from "./database";
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
-const DB_PATH = process.env.DB_PATH || "../core/data/vibeflow.db";
+const DB_PATH = process.env.DB_PATH || "./config-metadata.db";
 
 async function syncWorkflows() {
   console.log('🔄 Starting workflow synchronization...');
@@ -17,7 +17,7 @@ async function syncWorkflows() {
   const manager = new ConfigManager(CONFIGS_DIR);
   await manager.loadAll();
   
-  const dbService = new DatabaseService(DB_PATH);
+  const dbService = new ConfigDatabase(DB_PATH);
   const workflows = manager.list();
   
   console.log(`📄 Found ${workflows.length} workflows to sync`);
