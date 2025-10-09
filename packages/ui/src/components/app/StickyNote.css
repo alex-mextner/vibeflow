@@ -4,15 +4,9 @@
   box-shadow: 0 2px 8px var(--shadow-color);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   cursor: move;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
   overflow: hidden;
   z-index: 1;
   position: relative;
-}
-
-.sticky-note:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px var(--shadow-color);
 }
 
 .sticky-note:hover .resize-handle {
@@ -65,7 +59,24 @@
   opacity: 1 !important;
 }
 
-/* Corner handles */
+/* Edge handles - full length invisible zones */
+.resize-handle-n,
+.resize-handle-s {
+  width: 100%;
+  height: 8px;
+  background: transparent;
+  z-index: 1;
+}
+
+.resize-handle-e,
+.resize-handle-w {
+  height: 100%;
+  width: 8px;
+  background: transparent;
+  z-index: 1;
+}
+
+/* Corner handles - higher z-index to be above edges */
 .resize-handle-nw,
 .resize-handle-ne,
 .resize-handle-se,
@@ -75,23 +86,26 @@
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.3);
   border: 2px solid rgba(255, 255, 255, 0.8);
+  z-index: 2;
 }
 
-/* Edge handles */
-.resize-handle-n,
-.resize-handle-s,
-.resize-handle-e,
-.resize-handle-w {
-  background: rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+/* Visible indicator on hover */
+.resize-handle-n:hover,
+.resize-handle-s:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.resize-handle-e:hover,
+.resize-handle-w:hover {
+  background: rgba(0, 0, 0, 0.1);
 }
 
 /* Positioning */
 .resize-handle-nw { top: -6px; left: -6px; }
-.resize-handle-n { top: -3px; left: 50%; transform: translateX(-50%); width: 40px; height: 6px; border-radius: 3px; }
+.resize-handle-n { top: -4px; left: 0; }
 .resize-handle-ne { top: -6px; right: -6px; }
-.resize-handle-e { top: 50%; right: -3px; transform: translateY(-50%); width: 6px; height: 40px; border-radius: 3px; }
+.resize-handle-e { top: 0; right: -4px; }
 .resize-handle-se { bottom: -6px; right: -6px; }
-.resize-handle-s { bottom: -3px; left: 50%; transform: translateX(-50%); width: 40px; height: 6px; border-radius: 3px; }
+.resize-handle-s { bottom: -4px; left: 0; }
 .resize-handle-sw { bottom: -6px; left: -6px; }
-.resize-handle-w { top: 50%; left: -3px; transform: translateY(-50%); width: 6px; height: 40px; border-radius: 3px; }
+.resize-handle-w { top: 0; left: -4px; }

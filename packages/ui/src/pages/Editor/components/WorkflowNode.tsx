@@ -2,7 +2,6 @@ import React, { memo, useMemo, useCallback, useRef } from "react";
 import type { INode } from "@repo/config";
 import { BasicNode } from "@/components/app/BasicNode";
 import { AIAgentNode } from "@/components/app/AIAgentNode";
-import { StickyNote } from "@/components/app/StickyNote";
 import type { NodeExecutionStatus } from "@/components/app/BasicNode";
 
 interface WorkflowNodeProps {
@@ -167,27 +166,9 @@ const WorkflowNodeComponent: React.FC<WorkflowNodeProps> = ({
     [nodeId, node, nodeData, onDoubleClick]
   );
 
-  // Sticky notes don't need ports/selection
+  // Sticky notes are now rendered directly in FlowEditor, not here
   if (isStickyNote) {
-    return (
-      <div
-        key={nodeId}
-        style={{
-          position: "absolute",
-          left: `${x + dragOffsetX}px`,
-          top: `${y + dragOffsetY}px`,
-          zIndex: 0,
-        }}
-        onMouseDown={handleMouseDown}
-      >
-        <StickyNote
-          content={node.parameters?.content as string || ""}
-          width={node.parameters?.width as number}
-          height={node.parameters?.height as number}
-          color={node.parameters?.color as string}
-        />
-      </div>
-    );
+    return null;
   }
 
   // AI Agent node

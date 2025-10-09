@@ -866,9 +866,8 @@ export const FlowEditor: React.FC = () => {
       const dx = (e.clientX - nodeDragState.dragStart.x) / zoom;
       const dy = (e.clientY - nodeDragState.dragStart.y) / zoom;
 
-      // Snap to 10px grid
-      const snappedDx = Math.round(dx / 10) * 10;
-      const snappedDy = Math.round(dy / 10) * 10;
+      // Don't snap during drag - smooth movement
+      // Snap will happen on server when mouseup
 
       // Update node positions in workflow state (temporary, will be persisted on mouseup)
       if (!workflow) return;
@@ -878,7 +877,7 @@ export const FlowEditor: React.FC = () => {
       setNodeDragState({
         ...nodeDragState,
         isDragging: true,
-        currentOffset: { x: snappedDx, y: snappedDy },
+        currentOffset: { x: dx, y: dy },
       });
     } else if (dragState.isDragging) {
       // Update dragging connection position
@@ -1169,12 +1168,15 @@ export const FlowEditor: React.FC = () => {
         return;
       }
 
-      // Immediately set optimistic positions (prevents any jump)
+      // Set optimistic positions with SNAPPED values
+      // This prevents jump back to original position while waiting for WebSocket
       const newOptimistic = new Map<string, [number, number]>();
       nodeDragState.startPositions.forEach((startPos, nodeId) => {
-        const newX = startPos.x + offset.x;
-        const newY = startPos.y + offset.y;
-        newOptimistic.set(nodeId, [newX, newY]);
+        const rawX = startPos.x + offset.x;
+        const rawY = startPos.y + offset.y;
+        const snappedX = Math.round(rawX / 20) * 20;
+        const snappedY = Math.round(rawY / 20) * 20;
+        newOptimistic.set(nodeId, [snappedX, snappedY]);
       });
       setOptimisticPositions(newOptimistic);
 
@@ -1186,19 +1188,23 @@ export const FlowEditor: React.FC = () => {
         const updatePromises = Array.from(nodeDragState.startPositions.entries())
           .filter(([_nodeId, startPos]) => {
             // Skip PATCH if position hasn't changed
-            const newX = startPos.x + offset.x;
-            const newY = startPos.y + offset.y;
-            return newX !== startPos.x || newY !== startPos.y;
+            const rawX = startPos.x + offset.x;
+            const rawY = startPos.y + offset.y;
+            const snappedX = Math.round(rawX / 20) * 20;
+            const snappedY = Math.round(rawY / 20) * 20;
+            return snappedX !== startPos.x || snappedY !== startPos.y;
           })
           .map(async ([nodeId, startPos]) => {
-            const newX = startPos.x + offset.x;
-            const newY = startPos.y + offset.y;
+            const rawX = startPos.x + offset.x;
+            const rawY = startPos.y + offset.y;
+            const snappedX = Math.round(rawX / 20) * 20;
+            const snappedY = Math.round(rawY / 20) * 20;
 
             const response = await fetch(`http://localhost:7575/configs/${flowId}/nodes/${nodeId}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                position: [newX, newY],
+                position: [snappedX, snappedY],
               }),
             });
 
@@ -2507,6 +2513,8 @@ export const FlowEditor: React.FC = () => {
                       color={node.parameters?.color}
                       width={node.parameters?.width}
                       height={node.parameters?.height}
+                      x={x}
+                      y={y}
                       nodeId={nodeId}
                       workflowId={flowId}
                       zoom={zoom}

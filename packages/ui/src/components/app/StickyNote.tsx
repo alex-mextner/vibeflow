@@ -7,10 +7,12 @@ interface StickyNoteProps {
   color?: number;
   width?: number;
   height?: number;
+  x?: number;
+  y?: number;
   nodeId?: string;
   workflowId?: string;
   zoom?: number;
-  onResize?: (width: number, height: number) => void;
+  onResize?: (width: number, height: number, deltaX: number, deltaY: number) => void;
 }
 
 const STICKY_COLORS_LIGHT = [
@@ -45,6 +47,8 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   color = 0,
   width = 240,
   height = 160,
+  x = 0,
+  y = 0,
   nodeId,
   workflowId,
   zoom = 1,
@@ -60,6 +64,10 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   const startPosRef = useRef({ x: 0, y: 0 });
   const startSizeRef = useRef({ width: 0, height: 0 });
   const currentSizeRef = useRef({ width: width, height: height });
+  const currentOffsetRef = useRef({ x: 0, y: 0 });
+
+  // Temporary element ref for direct DOM manipulation during resize
+  const noteRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -72,7 +80,32 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   useEffect(() => {
     setCurrentWidth(width);
     setCurrentHeight(height);
-  }, [width, height]);
+    // Also update DOM to match props (in case of server update)
+    if (noteRef.current && !isResizing) {
+      noteRef.current.style.width = `${width}px`;
+      noteRef.current.style.height = `${height}px`;
+    }
+  }, [width, height, isResizing]);
+
+  // Reset transform when wrapper position updates from server
+  useEffect(() => {
+    const offsetX = currentOffsetRef.current.x;
+    const offsetY = currentOffsetRef.current.y;
+
+    if (noteRef.current?.style.transform && (offsetX !== 0 || offsetY !== 0)) {
+      console.log(
+        "📍 Wrapper position updated from server, clearing transform. x:",
+        x,
+        "y:",
+        y,
+        "offset:",
+        offsetX,
+        offsetY,
+      );
+      noteRef.current.style.transform = "";
+      currentOffsetRef.current = { x: 0, y: 0 };
+    }
+  }, [x, y]);
 
   const handleResizeStart = (e: React.MouseEvent, handle: ResizeHandle) => {
     console.log("🎯 Resize start:", handle, "current size:", currentWidth, "x", currentHeight);
@@ -85,6 +118,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
     resizeHandleRef.current = handle;
     startPosRef.current = { x: e.clientX, y: e.clientY };
     startSizeRef.current = { width: currentWidth, height: currentHeight };
+    currentOffsetRef.current = { x: 0, y: 0 };
 
     document.addEventListener("mousemove", handleResizeMove);
     document.addEventListener("mouseup", handleResizeEnd);
@@ -92,7 +126,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
 
   const handleResizeMove = (e: MouseEvent) => {
     const handle = resizeHandleRef.current;
-    if (!handle) {
+    if (!handle || !noteRef.current) {
       console.log("⚠️ No resize handle in move");
       return;
     }
@@ -103,43 +137,86 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
 
     let newWidth = startSizeRef.current.width;
     let newHeight = startSizeRef.current.height;
+    let offsetX = 0;
+    let offsetY = 0;
 
-    // Calculate new dimensions based on handle direction
+    // Calculate new dimensions and offset based on handle direction
     if (handle.includes("e")) {
       newWidth = Math.max(MIN_WIDTH, startSizeRef.current.width + dx);
     }
     if (handle.includes("w")) {
-      newWidth = Math.max(MIN_WIDTH, startSizeRef.current.width - dx);
+      const targetWidth = startSizeRef.current.width - dx;
+      if (targetWidth >= MIN_WIDTH) {
+        newWidth = targetWidth;
+        offsetX = dx;
+      } else {
+        newWidth = MIN_WIDTH;
+        offsetX = startSizeRef.current.width - MIN_WIDTH;
+      }
     }
     if (handle.includes("s")) {
       newHeight = Math.max(MIN_HEIGHT, startSizeRef.current.height + dy);
     }
     if (handle.includes("n")) {
-      newHeight = Math.max(MIN_HEIGHT, startSizeRef.current.height - dy);
+      const targetHeight = startSizeRef.current.height - dy;
+      if (targetHeight >= MIN_HEIGHT) {
+        newHeight = targetHeight;
+        offsetY = dy;
+      } else {
+        newHeight = MIN_HEIGHT;
+        offsetY = startSizeRef.current.height - MIN_HEIGHT;
+      }
     }
 
-    console.log("📏 Resizing:", { handle, dx, dy, newWidth, newHeight, zoom });
+    console.log("📏 Resizing:", { handle, dx, dy, newWidth, newHeight, offsetX, offsetY, zoom });
 
     // Store in ref for immediate access in handleResizeEnd
     currentSizeRef.current = { width: newWidth, height: newHeight };
+    currentOffsetRef.current = { x: offsetX, y: offsetY };
 
-    setCurrentWidth(newWidth);
-    setCurrentHeight(newHeight);
+    // Direct DOM manipulation for smooth visual update
+    noteRef.current.style.width = `${newWidth}px`;
+    noteRef.current.style.height = `${newHeight}px`;
+    noteRef.current.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
   };
 
   const handleResizeEnd = async () => {
-    // Use ref to get the actual final size (state might be stale)
+    // Use ref to get the actual final size and offset (state might be stale)
     const finalWidth = currentSizeRef.current.width;
     const finalHeight = currentSizeRef.current.height;
+    const offsetX = currentOffsetRef.current.x;
+    const offsetY = currentOffsetRef.current.y;
 
-    // Snap to grid (nearest 10px)
-    const snappedWidth = Math.round(finalWidth / 10) * 10;
-    const snappedHeight = Math.round(finalHeight / 10) * 10;
+    // Snap to grid (nearest 20px)
+    const snappedWidth = Math.round(finalWidth / 20) * 20;
+    const snappedHeight = Math.round(finalHeight / 20) * 20;
 
-    console.log("✅ Resize end:", finalWidth, "x", finalHeight, "→", snappedWidth, "x", snappedHeight);
+    // Snap final position (not offset!)
+    const finalX = (x || 0) + offsetX;
+    const finalY = (y || 0) + offsetY;
+    const snappedX = Math.round(finalX / 20) * 20;
+    const snappedY = Math.round(finalY / 20) * 20;
+    const snappedOffsetX = snappedX - (x || 0);
+    const snappedOffsetY = snappedY - (y || 0);
 
-    setCurrentWidth(snappedWidth);
-    setCurrentHeight(snappedHeight);
+    console.log(
+      "✅ Resize end:",
+      finalWidth,
+      "x",
+      finalHeight,
+      "→",
+      snappedWidth,
+      "x",
+      snappedHeight,
+      "pos:",
+      finalX,
+      finalY,
+      "→",
+      snappedX,
+      snappedY,
+    );
+
+    // DON'T update state here - let the props update from server trigger the snap
     setIsResizing(false);
     resizeHandleRef.current = null;
 
@@ -147,28 +224,57 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
     document.removeEventListener("mouseup", handleResizeEnd);
 
     // Persist to API if nodeId and workflowId are provided
-    if (nodeId && workflowId && (snappedWidth !== width || snappedHeight !== height)) {
+    const sizeChanged = snappedWidth !== width || snappedHeight !== height;
+    const posChanged = snappedOffsetX !== 0 || snappedOffsetY !== 0;
+
+    if (nodeId && workflowId && (sizeChanged || posChanged)) {
       try {
+        const updates: any = {};
+        if (sizeChanged) {
+          updates.parameters = {
+            width: snappedWidth,
+            height: snappedHeight,
+          };
+        }
+        if (posChanged) {
+          updates.position = [snappedX, snappedY];
+        }
+
         const response = await fetch(`http://localhost:7575/configs/${workflowId}/nodes/${nodeId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            parameters: {
-              width: snappedWidth,
-              height: snappedHeight,
-            },
-          }),
+          body: JSON.stringify(updates),
         });
 
         if (!response.ok) {
-          console.error("Failed to update sticky note size");
+          console.error("Failed to update sticky note");
+          // Reset transform and size on error
+          if (noteRef.current) {
+            noteRef.current.style.transform = "";
+            noteRef.current.style.width = `${width}px`;
+            noteRef.current.style.height = `${height}px`;
+          }
+          currentOffsetRef.current = { x: 0, y: 0 };
         }
+        // On success, WebSocket will update props and useEffect will apply snapped values
       } catch (error) {
-        console.error("Error updating sticky note size:", error);
+        console.error("Error updating sticky note:", error);
+        // Reset transform and size on error
+        if (noteRef.current) {
+          noteRef.current.style.transform = "";
+          noteRef.current.style.width = `${width}px`;
+          noteRef.current.style.height = `${height}px`;
+        }
+        currentOffsetRef.current = { x: 0, y: 0 };
+      }
+    } else if (snappedOffsetX === 0 && snappedOffsetY === 0) {
+      // No position change, props won't update, so reset transform immediately
+      if (noteRef.current) {
+        noteRef.current.style.transform = "";
       }
     }
 
-    onResize?.(snappedWidth, snappedHeight);
+    onResize?.(snappedWidth, snappedHeight, snappedOffsetX, snappedOffsetY);
   };
 
   const colors = isDarkMode ? STICKY_COLORS_DARK : STICKY_COLORS_LIGHT;
@@ -190,6 +296,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
 
   return (
     <div
+      ref={noteRef}
       className="sticky-note"
       style={{
         backgroundColor: bgColor,
@@ -202,8 +309,8 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
         <Markdown>{content}</Markdown>
       </div>
 
-      {/* Resize handles */}
-      {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as ResizeHandle[]).map((handle) => (
+      {/* Resize handles - edges first, then corners (for correct z-index layering) */}
+      {(["n", "e", "s", "w", "nw", "ne", "se", "sw"] as ResizeHandle[]).map((handle) => (
         <div
           key={handle}
           className={`resize-handle resize-handle-${handle}`}
