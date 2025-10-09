@@ -1876,6 +1876,8 @@ export const FlowEditor: React.FC = () => {
     }
   });
 
+  // History is now managed via UI panel, not keyboard shortcuts
+
   // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
   useHotkeys("0", () => {
     setCursorMode("pan");

@@ -96,8 +96,12 @@ const clients = new Map<ServerWebSocket, Set<string>>();
 // Cache previous workflow states to detect drawing-only changes
 const previousWorkflows = new Map<string, any>();
 
-// Debounce git status checks per workflow (avoid spamming git)
-const gitStatusTimeouts = new Map<string, NodeJS.Timeout>();
+// Skip history saving for undo/redo operations (file watcher will trigger but shouldn't save)
+// Map: workflowId -> timestamp when to resume saving
+const skipHistorySaveUntil = new Map<string, number>();
+
+// Track which workflows already have watchers set up (to avoid duplicate callbacks)
+const activeWatchers = new Set<string>();
 
 const server = Bun.serve({
   port: PORT,
@@ -419,6 +423,357 @@ const server = Bun.serve({
       return jsonResponse({ success: true });
     }
 
+    // ============================================================
+    // WORKFLOW HISTORY ENDPOINTS (UNDO/REDO)
+    // ============================================================
+
+    // GET /history/:workflowId - get workflow history list
+    const historyListMatch = url.pathname.match(/^\/history\/([^/]+)$/);
+    if (historyListMatch && method === "GET") {
+      const workflowId = historyListMatch[1];
+      if (!workflowId) {
+        return jsonResponse({ error: 'Invalid workflow ID' }, 400);
+      }
+
+      try {
+        // Get all history entries from database
+        const stmt = dbService['db'].prepare(`
+          SELECT id, hash, created_at, source, commit_message
+          FROM workflow_history
+          WHERE workflow_id = ?
+          ORDER BY created_at ASC
+        `);
+        const entries = stmt.all(workflowId) as Array<{
+          id: number;
+          hash: string;
+          created_at: number;
+          source: string;
+          commit_message: string | null;
+        }>;
+
+        // Get git commits for this workflow file
+        const { relative, resolve } = await import('node:path');
+        const absoluteWorkflowPath = resolve(CONFIGS_DIR, `${workflowId}.json`);
+        const relativeWorkflowPath = relative(gitRoot, absoluteWorkflowPath);
+
+        const gitCommits: Array<{
+          hash: string;
+          timestamp: number;
+          message: string;
+          author: string;
+        }> = [];
+
+        try {
+          console.log(`[History/List] Fetching git commits for ${relativeWorkflowPath} from ${gitRoot}`);
+          const proc = Bun.spawn(
+            ['git', 'log', '--format=%H|%at|%s|%an', '--follow', relativeWorkflowPath],
+            { cwd: gitRoot, stdout: 'pipe', stderr: 'pipe' }
+          );
+          const output = await new Response(proc.stdout).text();
+          const errorOutput = await new Response(proc.stderr).text();
+
+          if (errorOutput) {
+            console.warn('[History/List] Git stderr:', errorOutput);
+          }
+
+          const lines = output.trim().split('\n').filter(Boolean);
+          console.log(`[History/List] Found ${lines.length} git commits`);
+
+          for (const line of lines) {
+            const [hash, timestamp, message, author] = line.split('|');
+            if (hash && timestamp) {
+              gitCommits.push({
+                hash,
+                timestamp: parseInt(timestamp),
+                message: message || 'commit',
+                author: author || 'unknown',
+              });
+            }
+          }
+        } catch (gitError) {
+          console.warn('[History/List] Could not fetch git commits:', gitError);
+        }
+
+        // Get current history position
+        const currentHistoryId = dbService.getCurrentHistoryPosition(workflowId);
+
+        // Transform database entries to frontend format
+        const dbHistory = entries.map((entry) => {
+          // Get workflow content for this entry
+          const contentStmt = dbService['db'].prepare(`
+            SELECT content_json FROM workflow_history WHERE id = ?
+          `);
+          const contentRow = contentStmt.get(entry.id) as { content_json: string } | undefined;
+          const workflow = contentRow ? JSON.parse(contentRow.content_json) : { nodes: [], connections: {} };
+
+          return {
+            id: entry.id.toString(),
+            timestamp: entry.created_at * 1000, // Convert to milliseconds
+            description: entry.commit_message || (entry.source === 'local' ? 'editor change' : `${entry.source} change`),
+            source: entry.source,
+            snapshot: {
+              nodes: workflow.nodes || [],
+              connections: workflow.connections || {},
+            },
+          };
+        });
+
+        // Transform git commits to frontend format
+        const gitHistory = gitCommits.map((commit) => ({
+          id: `git-${commit.hash}`,
+          timestamp: commit.timestamp * 1000,
+          description: commit.message,
+          source: 'git',
+          author: commit.author,
+          snapshot: null, // Git commits don't have snapshots (can't restore)
+        }));
+
+        // Merge and sort by timestamp
+        const allHistory = [...dbHistory, ...gitHistory].sort((a, b) => a.timestamp - b.timestamp);
+
+        // Calculate canUndo/canRedo (only for DB entries)
+        const currentIndex = currentHistoryId
+          ? entries.findIndex((e) => e.id === currentHistoryId)
+          : entries.length - 1;
+
+        return jsonResponse({
+          history: allHistory,
+          currentHistoryId: currentHistoryId?.toString() || entries[entries.length - 1]?.id.toString(),
+          canUndo: currentIndex > 0,
+          canRedo: currentIndex < entries.length - 1,
+        });
+      } catch (error) {
+        console.error('[History/List] Error:', error);
+        return jsonResponse({ error: 'Failed to fetch history' }, 500);
+      }
+    }
+
+    // GET /history/:workflowId/undo - undo to previous version
+    const undoMatch = url.pathname.match(/^\/history\/([^/]+)\/undo$/);
+    if (undoMatch && method === "GET") {
+      const workflowId = undoMatch[1];
+      if (!workflowId) {
+        return jsonResponse({ error: 'Invalid workflow ID' }, 400);
+      }
+
+      try {
+        // Get current history position (cursor-based navigation)
+        let currentHistoryId = dbService.getCurrentHistoryPosition(workflowId);
+
+        // If no cursor set, find current version by hash (fallback)
+        if (!currentHistoryId) {
+          const currentWorkflow = manager.getWorkflow(workflowId);
+          if (!currentWorkflow) {
+            return jsonResponse({ error: 'Workflow not found' }, 404);
+          }
+
+          const currentHash = dbService.calculateHash(currentWorkflow);
+
+          const stmt = dbService['db'].prepare(`
+            SELECT id FROM workflow_history
+            WHERE workflow_id = ? AND hash = ?
+            ORDER BY created_at DESC
+            LIMIT 1
+          `);
+          const currentVersion = stmt.get(workflowId, currentHash) as { id: number } | undefined;
+
+          if (!currentVersion) {
+            return jsonResponse({ error: 'Current version not found in history' }, 404);
+          }
+
+          currentHistoryId = currentVersion.id;
+          // Set cursor for future operations
+          dbService.setCurrentHistoryPosition(workflowId, currentHistoryId);
+        }
+
+        // Get previous version
+        const prevStmt = dbService['db'].prepare(`
+          SELECT id, hash, content_json, created_at, source, commit_message
+          FROM workflow_history
+          WHERE workflow_id = ? AND id < ?
+          ORDER BY id DESC
+          LIMIT 1
+        `);
+        const prevVersion = prevStmt.get(workflowId, currentHistoryId) as any;
+
+        if (!prevVersion) {
+          return jsonResponse({ error: 'No previous version available', canUndo: false }, 404);
+        }
+
+        const workflow = JSON.parse(prevVersion.content_json);
+
+        // Write workflow to file
+        await manager.write(workflowId, workflow);
+
+        // Skip history saving for 500ms (undo shouldn't create new history entry)
+        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+
+        // Update cursor to point to previous version
+        dbService.setCurrentHistoryPosition(workflowId, prevVersion.id);
+
+        console.log(`[History/Undo] ⬅️  Restored version ${prevVersion.id} for ${workflowId}`);
+
+        // Check if there are more versions before this one (for canUndo)
+        const checkUndoStmt = dbService['db'].prepare(`
+          SELECT COUNT(*) as count FROM workflow_history
+          WHERE workflow_id = ? AND id < ?
+        `);
+        const undoCount = checkUndoStmt.get(workflowId, prevVersion.id) as { count: number };
+
+        // Check if there are versions after this one (for canRedo)
+        const checkRedoStmt = dbService['db'].prepare(`
+          SELECT COUNT(*) as count FROM workflow_history
+          WHERE workflow_id = ? AND id > ?
+        `);
+        const redoCount = checkRedoStmt.get(workflowId, prevVersion.id) as { count: number };
+
+        // File watcher will broadcast to all clients
+        return jsonResponse({
+          success: true,
+          versionId: prevVersion.id,
+          canUndo: undoCount.count > 0,
+          canRedo: redoCount.count > 0
+        });
+      } catch (error) {
+        console.error('[History/Undo] Error:', error);
+        return jsonResponse({ error: 'Failed to undo' }, 500);
+      }
+    }
+
+    // GET /history/:workflowId/redo - redo to next version
+    const redoMatch = url.pathname.match(/^\/history\/([^/]+)\/redo$/);
+    if (redoMatch && method === "GET") {
+      const workflowId = redoMatch[1];
+      if (!workflowId) {
+        return jsonResponse({ error: 'Invalid workflow ID' }, 400);
+      }
+
+      try {
+        // Get current history position (cursor-based navigation)
+        let currentHistoryId = dbService.getCurrentHistoryPosition(workflowId);
+
+        // If no cursor set, find current version by hash (fallback)
+        if (!currentHistoryId) {
+          const currentWorkflow = manager.getWorkflow(workflowId);
+          if (!currentWorkflow) {
+            return jsonResponse({ error: 'Workflow not found' }, 404);
+          }
+
+          const currentHash = dbService.calculateHash(currentWorkflow);
+
+          const stmt = dbService['db'].prepare(`
+            SELECT id FROM workflow_history
+            WHERE workflow_id = ? AND hash = ?
+            ORDER BY created_at DESC
+            LIMIT 1
+          `);
+          const currentVersion = stmt.get(workflowId, currentHash) as { id: number } | undefined;
+
+          if (!currentVersion) {
+            return jsonResponse({ error: 'Current version not found in history' }, 404);
+          }
+
+          currentHistoryId = currentVersion.id;
+          dbService.setCurrentHistoryPosition(workflowId, currentHistoryId);
+        }
+
+        // Get next version
+        const nextStmt = dbService['db'].prepare(`
+          SELECT id, hash, content_json, created_at, source, commit_message
+          FROM workflow_history
+          WHERE workflow_id = ? AND id > ?
+          ORDER BY id ASC
+          LIMIT 1
+        `);
+        const nextVersion = nextStmt.get(workflowId, currentHistoryId) as any;
+
+        if (!nextVersion) {
+          return jsonResponse({ error: 'No next version available', canRedo: false }, 404);
+        }
+
+        const workflow = JSON.parse(nextVersion.content_json);
+
+        // Write workflow to file
+        await manager.write(workflowId, workflow);
+
+        // Skip history saving for 500ms (redo shouldn't create new history entry)
+        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+
+        // Update cursor to point to next version
+        dbService.setCurrentHistoryPosition(workflowId, nextVersion.id);
+
+        console.log(`[History/Redo] ➡️  Restored version ${nextVersion.id} for ${workflowId}`);
+
+        // Check if there are versions before this one (for canUndo)
+        const checkUndoStmt = dbService['db'].prepare(`
+          SELECT COUNT(*) as count FROM workflow_history
+          WHERE workflow_id = ? AND id < ?
+        `);
+        const undoCount = checkUndoStmt.get(workflowId, nextVersion.id) as { count: number };
+
+        // Check if there are more versions after this one (for canRedo)
+        const checkRedoStmt = dbService['db'].prepare(`
+          SELECT COUNT(*) as count FROM workflow_history
+          WHERE workflow_id = ? AND id > ?
+        `);
+        const redoCount = checkRedoStmt.get(workflowId, nextVersion.id) as { count: number };
+
+        // File watcher will broadcast to all clients
+        return jsonResponse({
+          success: true,
+          versionId: nextVersion.id,
+          canUndo: undoCount.count > 0,
+          canRedo: redoCount.count > 0
+        });
+      } catch (error) {
+        console.error('[History/Redo] Error:', error);
+        return jsonResponse({ error: 'Failed to redo' }, 500);
+      }
+    }
+
+    // POST /history/:workflowId/restore/:entryId - restore specific history version
+    const restoreMatch = url.pathname.match(/^\/history\/([^/]+)\/restore\/([^/]+)$/);
+    if (restoreMatch && method === "POST") {
+      const workflowId = restoreMatch[1];
+      const entryId = restoreMatch[2];
+
+      if (!workflowId || !entryId) {
+        return jsonResponse({ error: 'Invalid workflow or entry ID' }, 400);
+      }
+
+      try {
+        // Get the history entry
+        const stmt = dbService['db'].prepare(`
+          SELECT id, content_json FROM workflow_history
+          WHERE id = ? AND workflow_id = ?
+        `);
+        const entry = stmt.get(Number(entryId), workflowId) as { id: number; content_json: string } | undefined;
+
+        if (!entry) {
+          return jsonResponse({ error: 'History entry not found' }, 404);
+        }
+
+        // Restore this version
+        const workflow = JSON.parse(entry.content_json);
+
+        // Skip history saving for 500ms (restore shouldn't create new history entry)
+        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+
+        // Write workflow using manager (this will trigger file watcher and broadcast)
+        await manager.write(workflowId, workflow);
+
+        // Update history position
+        dbService.setCurrentHistoryPosition(workflowId, entry.id);
+
+        console.log(`[History/Restore] Restored version ${entry.id} for ${workflowId}`);
+
+        return jsonResponse({ success: true, versionId: entry.id });
+      } catch (error) {
+        console.error('[History/Restore] Error:', error);
+        return jsonResponse({ error: 'Failed to restore history entry' }, 500);
+      }
+    }
+
     // GET /nodes/:nodeType/defaults - get default parameters for a node type
     const nodeDefaultsMatch = url.pathname.match(/^\/nodes\/([^/]+)\/defaults$/);
     if (nodeDefaultsMatch && method === "GET") {
@@ -479,12 +834,38 @@ const server = Bun.serve({
             previousWorkflows.set(data.workflowId, manager.getWorkflow(data.workflowId));
           }
 
-          // Set up watcher for this workflow if not already watching
-          manager.watch(data.workflowId, async () => {
+          // Set up watcher for this workflow ONLY ONCE (not per client)
+          if (!activeWatchers.has(data.workflowId)) {
+            activeWatchers.add(data.workflowId);
+
+            manager.watch(data.workflowId, async () => {
+            console.log(`[Watcher] Callback triggered for ${data.workflowId}`);
+
             const workflow = manager.getWorkflow(data.workflowId);
             const previousWorkflow = previousWorkflows.get(data.workflowId);
 
-            // Check if only drawings changed
+            // 1. SAVE TO HISTORY (unless skip flag is set)
+            const skipUntil = skipHistorySaveUntil.get(data.workflowId);
+            const shouldSkipHistory = skipUntil && Date.now() < skipUntil;
+
+            if (!shouldSkipHistory) {
+              console.log(`[Watcher] Saving to history...`);
+              const versionId = dbService.addHistoryVersion(data.workflowId, workflow, "local");
+              console.log(`[Watcher] addHistoryVersion returned: ${versionId}`);
+
+              if (versionId !== null) {
+                // Update cursor to point to new version
+                dbService.setCurrentHistoryPosition(data.workflowId, versionId);
+                console.log(`[Watcher] Cursor updated to version ${versionId}`);
+              }
+            } else {
+              console.log(`[Watcher] Skipped history save (undo/redo flag)`);
+            }
+
+            // 2. UPDATE CACHE
+            previousWorkflows.set(data.workflowId, workflow);
+
+            // 3. CHECK IF ONLY DRAWINGS CHANGED
             const isDrawingsOnlyChange = (() => {
               if (!previousWorkflow || !workflow) return false;
 
@@ -500,41 +881,30 @@ const server = Bun.serve({
               return prevJson === currJson && drawingsChanged;
             })();
 
-            // Update cache
-            previousWorkflows.set(data.workflowId, workflow);
-
-            // Skip WS broadcast if only drawings changed
+            // 4. WEBSOCKET BROADCAST
             if (isDrawingsOnlyChange) {
-              // Still update git status (debounced) even for drawing-only changes
-              const existingTimeout = gitStatusTimeouts.get(data.workflowId);
-              if (existingTimeout) clearTimeout(existingTimeout);
+              // Only send git status for drawing-only changes
+              const filepath = `packages/config/configs/${data.workflowId}.json`;
+              const hasChanges = await gitService.hasFileChanges(filepath);
 
-              const timeout = setTimeout(async () => {
-                const filepath = `packages/config/configs/${data.workflowId}.json`;
-                const hasChanges = await gitService.hasFileChanges(filepath);
-
-                clients.forEach((subs, client) => {
-                  if (subs.has(data.workflowId)) {
-                    client.send(JSON.stringify({
-                      type: "git-status",
-                      data: {
-                        workflowId: data.workflowId,
-                        hasChanges
-                      }
-                    }));
-                  }
-                });
-              }, 1000); // Check git status 1s after last drawing change
-
-              gitStatusTimeouts.set(data.workflowId, timeout);
+              clients.forEach((subs, client) => {
+                if (subs.has(data.workflowId)) {
+                  client.send(JSON.stringify({
+                    type: "git-status",
+                    data: {
+                      workflowId: data.workflowId,
+                      hasChanges
+                    }
+                  }));
+                }
+              });
               return;
             }
 
-            // Check if this specific file has git changes
+            // Send full config update
             const filepath = `packages/config/configs/${data.workflowId}.json`;
             const hasChanges = await gitService.hasFileChanges(filepath);
 
-            // Notify all clients subscribed to this workflow
             clients.forEach((subs, client) => {
               if (subs.has(data.workflowId)) {
                 client.send(JSON.stringify({
@@ -543,7 +913,6 @@ const server = Bun.serve({
                   data: workflow
                 }));
 
-                // Also send git status for this specific file
                 client.send(JSON.stringify({
                   type: "git-status",
                   data: {
@@ -553,7 +922,8 @@ const server = Bun.serve({
                 }));
               }
             });
-          });
+            });
+          }
 
           // Send current workflow state
           const workflow = manager.getWorkflow(data.workflowId);

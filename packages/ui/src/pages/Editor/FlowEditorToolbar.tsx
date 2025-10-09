@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useFlow, useUpdateFlow, useGitStatus } from "@/store/flows";
+import { WorkflowHistoryButton } from "./components/WorkflowHistoryButton";
 
 interface FlowEditorToolbarProps {
   position: "left" | "right";
@@ -116,6 +117,8 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
           <span>{commitState === "editing" ? "Commit" : "Save"}</span>
         </Button>
       )}
+
+      <WorkflowHistoryButton workflowId={flowId || ""} />
 
       <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <AlertDialogContent>

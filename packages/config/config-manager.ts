@@ -2,14 +2,14 @@ import type { N8nWorkflow, ValidationError, ValidationResult } from './types';
 import { readdir } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { generateUniqueId } from './id-generator';
+import { throttle } from 'lodash';
 
 export class ConfigManager {
 	private workflows: Map<string, N8nWorkflow> = new Map();
 	private configDir: string;
 	private watchers: Map<string, Set<() => void>> = new Map();
-	private fileWatchers: Map<string, any> = new Map();
 	private dirWatcher: any = null;
-	private fileWatcherTimeouts: Map<string, NodeJS.Timeout> = new Map();
+	private throttledReloads: Map<string, ReturnType<typeof throttle>> = new Map();
 
 	constructor(configDir: string) {
 		this.configDir = configDir;
@@ -41,30 +41,45 @@ export class ConfigManager {
 			if (!filename || !filename.endsWith('.json')) return;
 
 			const filePath = join(this.configDir, filename);
+			const workflowId = filename.replace('.json', '');
 
 			if (eventType === 'change') {
-				// File was modified, reload it
-				try {
-					const workflow = await this.readFile(filePath);
-					this.workflows.set(workflow.id, workflow);
-					console.log(`🔄 Workflow reloaded: ${workflow.id}`);
-					this.notifyWatchers(workflow.id);
-				} catch (err) {
-					console.error(`Failed to reload ${filename}:`, err);
+				// File was modified - use TRAILING THROTTLE (process last event every 500ms)
+				// Create throttled reload function for this workflow (if not exists)
+				if (!this.throttledReloads.has(workflowId)) {
+					const throttledFn = throttle(
+						async () => {
+							try {
+								const workflow = await this.readFile(filePath);
+								this.workflows.set(workflow.id, workflow);
+								// Notify watchers (will trigger history save in index.ts)
+								this.notifyWatchers(workflow.id);
+							} catch (err) {
+								console.error(`[ConfigManager] Failed to reload ${filename}:`, err);
+							}
+						},
+						500,
+						{ leading: false, trailing: true } // Only process LAST event every 500ms
+					);
+					this.throttledReloads.set(workflowId, throttledFn);
 				}
+
+				// Call throttled function
+				const throttledFn = this.throttledReloads.get(workflowId)!;
+				throttledFn();
+
 			} else if (eventType === 'rename') {
 				// Check if file exists (added) or not (deleted)
 				try {
 					const workflow = await this.readFile(filePath);
 					this.workflows.set(workflow.id, workflow);
-					console.log(`📄 New workflow loaded: ${workflow.id}`);
 					this.notifyWatchers(workflow.id);
 				} catch (err) {
 					// File was deleted, remove from map
-					const id = filename.replace('.json', '');
-					if (this.workflows.delete(id)) {
-						console.log(`🗑️  Workflow removed: ${id}`);
-						this.notifyWatchers(id);
+					if (this.workflows.delete(workflowId)) {
+						this.notifyWatchers(workflowId);
+						// Clean up throttled function
+						this.throttledReloads.delete(workflowId);
 					}
 				}
 			}
@@ -293,46 +308,8 @@ export class ConfigManager {
 		}
 		this.watchers.get(id)!.add(callback);
 
-		// Watch file for changes (only set up once per id)
-		if (!this.fileWatchers.has(id)) {
-			const filePath = join(this.configDir, `${id}.json`);
-
-			// Check if file exists before creating watcher
-			const file = Bun.file(filePath);
-			const exists = await file.exists();
-
-			if (!exists) {
-				console.warn(`⚠️  Cannot watch ${id}: file does not exist`);
-				return;
-			}
-
-			const fs = await import('node:fs');
-			const watcher = fs.watch(filePath, async (eventType) => {
-				if (eventType === 'change') {
-					// Debounce file watcher to prevent multiple callbacks from a single file change
-					// fs.watch fires multiple events (open, write, write, close) for single save
-					const existingTimeout = this.fileWatcherTimeouts.get(id);
-					if (existingTimeout) {
-						clearTimeout(existingTimeout);
-					}
-
-					const timeout = setTimeout(async () => {
-						try {
-							const workflow = await this.readFile(filePath);
-							this.workflows.set(id, workflow);
-							this.notifyWatchers(id);
-						} catch (err) {
-							console.error(`Failed to reload ${id}:`, err);
-						} finally {
-							this.fileWatcherTimeouts.delete(id);
-						}
-					}, 100);
-
-					this.fileWatcherTimeouts.set(id, timeout);
-				}
-			});
-			this.fileWatchers.set(id, watcher);
-		}
+		// Directory watcher handles all file changes, no need for per-file watchers
+		// Just register the callback - watchDirectory() will call notifyWatchers()
 	}
 
 	unwatch(id: string, callback: () => void): void {
@@ -529,18 +506,11 @@ export class ConfigManager {
 		// Remove from memory
 		this.workflows.delete(id);
 
-		// Clear any pending timeouts
-		const timeout = this.fileWatcherTimeouts.get(id);
-		if (timeout) {
-			clearTimeout(timeout);
-			this.fileWatcherTimeouts.delete(id);
-		}
-
-		// Stop watching file
-		const watcher = this.fileWatchers.get(id);
-		if (watcher) {
-			watcher.close();
-			this.fileWatchers.delete(id);
+		// Clean up throttled function
+		const throttledFn = this.throttledReloads.get(id);
+		if (throttledFn) {
+			throttledFn.cancel(); // Cancel any pending throttled calls
+			this.throttledReloads.delete(id);
 		}
 
 		// Remove watchers
