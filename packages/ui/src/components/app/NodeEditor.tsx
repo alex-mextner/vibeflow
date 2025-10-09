@@ -279,6 +279,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const [errorDialogOpen, setErrorDialogOpen] = useState(false);
 	const [errorMessage, setErrorMessage] = useState("");
 	const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
+	const [jsonCollapsed, setJsonCollapsed] = useState(true); // Collapse JSON panel by default for non-code nodes
 
 	// Detect system theme
 	const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -566,55 +567,58 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 									</PanelGroup>
 								) : (
 									/* Other Nodes - Parameters JSON + Settings Form */
-									<PanelGroup direction="vertical">
-										{/* Top - Monaco JSON Editor */}
-										<Panel defaultSize={60} minSize={30}>
-											<div className="h-full flex flex-col">
-												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
-													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-														PARAMETERS (JSON)
-													</h3>
-												</div>
-												<div className="flex-1">
-													<Editor
-														height="100%"
-														defaultLanguage="json"
-														value={JSON.stringify(parameters, null, 2)}
-														onChange={handleMonacoChange}
-														theme={isDark ? "vs-dark" : "vs"}
-														onMount={handleEditorDidMount}
-														options={{
-															minimap: { enabled: false },
-															fontSize: 13,
-															lineNumbers: "on",
-															roundedSelection: true,
-															scrollBeyondLastLine: false,
-															automaticLayout: true,
-															tabSize: 2,
-															quickSuggestions: true,
-															suggestOnTriggerCharacters: true,
-														}}
-													/>
-												</div>
-											</div>
-										</Panel>
+									<div className="h-full flex flex-col">
+										{/* JSON Panel - Collapsible Header */}
+										<div className={`border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+											<button
+												type="button"
+												onClick={() => setJsonCollapsed(!jsonCollapsed)}
+												className={`w-full px-4 py-2 flex items-center gap-2 hover:${isDark ? 'bg-[#2a2a2a]' : 'bg-gray-200'} transition-colors`}
+											>
+												{jsonCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+													SETTINGS (JSON)
+												</h3>
+											</button>
+										</div>
 
-										<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
-
-										{/* Bottom - Settings Form */}
-										<Panel defaultSize={40} minSize={20}>
-											<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a2a2a]' : 'bg-gray-50'}`}>
-												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
-													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-														SETTINGS
-													</h3>
-												</div>
-												<div className="flex-1 overflow-auto p-4 space-y-3">
-													<ParameterForm parameters={parameters} defaults={defaults} properties={properties} onChange={handleFormChange} isDark={isDark} />
-												</div>
+										{/* JSON Editor - Shown when expanded */}
+										{!jsonCollapsed && (
+											<div className="flex-shrink-0" style={{ height: '40%' }}>
+												<Editor
+													height="100%"
+													defaultLanguage="json"
+													value={JSON.stringify(parameters, null, 2)}
+													onChange={handleMonacoChange}
+													theme={isDark ? "vs-dark" : "vs"}
+													onMount={handleEditorDidMount}
+													options={{
+														minimap: { enabled: false },
+														fontSize: 13,
+														lineNumbers: "on",
+														roundedSelection: true,
+														scrollBeyondLastLine: false,
+														automaticLayout: true,
+														tabSize: 2,
+														quickSuggestions: true,
+														suggestOnTriggerCharacters: true,
+													}}
+												/>
 											</div>
-										</Panel>
-									</PanelGroup>
+										)}
+
+										{/* Settings Form - Always visible */}
+										<div className={`flex-1 flex flex-col ${isDark ? 'bg-[#2a2a2a]' : 'bg-gray-50'} ${!jsonCollapsed ? `border-t ${isDark ? 'border-[#3e3e3e]' : 'border-gray-200'}` : ''}`}>
+											<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+													SETTINGS
+												</h3>
+											</div>
+											<div className="flex-1 overflow-auto p-4 space-y-3">
+												<ParameterForm parameters={parameters} defaults={defaults} properties={properties} onChange={handleFormChange} isDark={isDark} />
+											</div>
+										</div>
+									</div>
 								)}
 							</Panel>
 
