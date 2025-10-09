@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
+import { createNodePatch } from "@/utils/patchWorkflow";
+import type { useLocalHistory } from "@/hooks/useLocalHistory";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -264,11 +266,12 @@ interface NodeEditorProps {
 	} | null;
 	workflowId: string;
 	onClose: () => void;
+	localHistory?: ReturnType<typeof useLocalHistory>;
 }
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 
-export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose }) => {
+export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
 	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
 	const [defaults, setDefaults] = useState<Record<string, any>>({});
@@ -433,14 +436,34 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			const newParams = JSON.parse(JSON.stringify(prev)); // Deep clone
 			let current = newParams;
 
-			// Navigate to the parent of the target key
+			// Navigate to the parent of the target key and get old value
+			let oldCurrent = prev;
 			for (let i = 0; i < keys.length - 1; i++) {
 				if (!current[keys[i]]) current[keys[i]] = {};
 				current = current[keys[i]];
+				if (oldCurrent && typeof oldCurrent === 'object') {
+					oldCurrent = oldCurrent[keys[i]];
+				}
 			}
 
-			// Set the value
+			// Get old value for patch
+			const oldValue = oldCurrent && typeof oldCurrent === 'object' ? oldCurrent[keys[keys.length - 1]] : undefined;
+
+			// Set the new value
 			current[keys[keys.length - 1]] = value;
+
+			// Record patch to history
+			if (localHistory && node) {
+				const patch = createNodePatch(
+					node.id,
+					`parameters.${path}`,
+					oldValue,
+					value
+				);
+				console.log('[NodeEditor] Creating parameter patch:', patch);
+				localHistory.addPatch(patch);
+			}
+
 			return newParams;
 		});
 	};

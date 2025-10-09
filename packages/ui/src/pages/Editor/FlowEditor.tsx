@@ -6,6 +6,8 @@ import { useLocalStorage } from "react-use";
 import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import { useLocalHistory } from "@/hooks/useLocalHistory";
+import { revertPatch, applyPatch, createNodePatch, createRootPatch } from "@/utils/patchWorkflow";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -227,6 +229,18 @@ export const FlowEditor: React.FC = () => {
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
   const mainCanvasRef = useRef<HTMLDivElement>(null);
+
+  // Local history for undo/redo
+  const localHistory = useLocalHistory();
+
+  // Clear history when switching workflows
+  useEffect(() => {
+    if (flowId) {
+      console.log('[FlowEditor] Clearing history for flowId:', flowId);
+      localHistory.clear();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flowId]); // Only depend on flowId, not localHistory
 
   // Track canvas dimensions for DrawingLayer
   const [canvasDimensions, setCanvasDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -1200,6 +1214,16 @@ export const FlowEditor: React.FC = () => {
             const snappedX = Math.round(rawX / 20) * 20;
             const snappedY = Math.round(rawY / 20) * 20;
 
+            // Record patch to history
+            const patch = createNodePatch(
+              nodeId,
+              "position",
+              [startPos.x, startPos.y],
+              [snappedX, snappedY]
+            );
+            console.log('[FlowEditor] Creating position patch:', patch);
+            localHistory.addPatch(patch);
+
             const response = await fetch(`http://localhost:7575/configs/${flowId}/nodes/${nodeId}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
@@ -1876,7 +1900,142 @@ export const FlowEditor: React.FC = () => {
     }
   });
 
-  // History is now managed via UI panel, not keyboard shortcuts
+  // Undo/Redo keyboard shortcuts
+  useHotkeys(
+    "mod+z",
+    async (e) => {
+      console.log('[Undo] Cmd+Z pressed', {
+        canUndo: localHistory.canUndo,
+        hasWorkflow: !!workflow,
+        flowId,
+      });
+
+      e.preventDefault();
+
+      if (!workflow || !flowId) {
+        console.log('[Undo] No workflow or flowId');
+        return;
+      }
+
+      if (!localHistory.canUndo) {
+        console.log('[Undo] Cannot undo - no history');
+        toast.info("Nothing to undo");
+        return;
+      }
+
+      const patch = localHistory.undo();
+      console.log('[Undo] Got patch:', patch);
+
+      if (!patch) {
+        console.log('[Undo] No patch returned');
+        return;
+      }
+
+      try {
+        console.log('[Undo] Applying revertPatch...');
+        const updatedWorkflow = revertPatch(workflow, patch);
+        console.log('[Undo] Updated workflow:', updatedWorkflow);
+
+        console.log('[Undo] Sending to server...');
+        await configApi.updateWorkflow(flowId, updatedWorkflow);
+        console.log('[Undo] Success!');
+
+        // Create descriptive message
+        let message = "Change reverted";
+        if (patch.type === 'patchNode') {
+          // Find node name by ID
+          const node = workflow.nodes.find((n) => n.id === patch.nodeId);
+          const nodeName = node?.name || patch.nodeId;
+
+          if (patch.field === 'position') {
+            message = `"${nodeName}" position reverted`;
+          } else if (patch.field.startsWith('parameters.')) {
+            const param = patch.field.replace('parameters.', '');
+            message = `"${nodeName}" parameter "${param}" reverted`;
+          } else {
+            message = `"${nodeName}" ${patch.field} reverted`;
+          }
+        } else if (patch.type === 'patchRoot') {
+          message = `Workflow ${patch.field} reverted`;
+        }
+
+        toast.success(message);
+      } catch (error) {
+        console.error("Failed to undo:", error);
+        toast.error("Failed to undo");
+      }
+    },
+    { enableOnFormTags: false },
+    [localHistory, workflow, flowId],
+  );
+
+  useHotkeys(
+    "mod+shift+z",
+    async (e) => {
+      console.log('[Redo] Cmd+Shift+Z pressed', {
+        canRedo: localHistory.canRedo,
+        hasWorkflow: !!workflow,
+        flowId,
+      });
+
+      e.preventDefault();
+
+      if (!workflow || !flowId) {
+        console.log('[Redo] No workflow or flowId');
+        return;
+      }
+
+      if (!localHistory.canRedo) {
+        console.log('[Redo] Cannot redo - no history');
+        toast.info("Nothing to redo");
+        return;
+      }
+
+      const patch = localHistory.redo();
+      console.log('[Redo] Got patch:', patch);
+
+      if (!patch) {
+        console.log('[Redo] No patch returned');
+        return;
+      }
+
+      try {
+        console.log('[Redo] Applying applyPatch...');
+        const updatedWorkflow = applyPatch(workflow, patch);
+        console.log('[Redo] Updated workflow:', updatedWorkflow);
+
+        console.log('[Redo] Sending to server...');
+        await configApi.updateWorkflow(flowId, updatedWorkflow);
+        console.log('[Redo] Success!');
+
+        // Create descriptive message
+        let message = "Change restored";
+        if (patch.type === 'patchNode') {
+          // Find node name by ID
+          const node = workflow.nodes.find((n) => n.id === patch.nodeId);
+          const nodeName = node?.name || patch.nodeId;
+
+          if (patch.field === 'position') {
+            message = `"${nodeName}" position restored`;
+          } else if (patch.field.startsWith('parameters.')) {
+            const param = patch.field.replace('parameters.', '');
+            message = `"${nodeName}" parameter "${param}" restored`;
+          } else {
+            message = `"${nodeName}" ${patch.field} restored`;
+          }
+        } else if (patch.type === 'patchRoot') {
+          message = `Workflow ${patch.field} restored`;
+        }
+
+        toast.success(message);
+      } catch (error) {
+        console.error("Failed to redo:", error);
+        toast.error("Failed to redo");
+      }
+    },
+    { enableOnFormTags: false },
+    [localHistory, workflow, flowId],
+  );
 
   // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
   useHotkeys("0", () => {
@@ -2695,7 +2854,7 @@ export const FlowEditor: React.FC = () => {
       )}
 
       {/* Node Editor */}
-      <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} />
+      <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} localHistory={localHistory} />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
