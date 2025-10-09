@@ -61,9 +61,30 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 		const property = properties.find(p => p.name === key);
 		const hasOptions = property?.type === 'options' && property?.options && property.options.length > 0;
 
+		// Use displayName if available, otherwise use key
+		const displayLabel = property?.displayName || key;
+
 		// Object or Array - render as collapsible section
 		if (value && typeof value === "object" && !Array.isArray(value)) {
 			const isCollapsed = collapsed[path];
+
+			// For collection type, extract nested properties from options
+			const nestedProperties = property?.type === 'collection' && property?.options
+				? property.options.map((opt: any) => ({
+					name: opt.value || opt.name,
+					displayName: opt.name,
+					type: opt.type,
+					default: opt.default,
+					options: opt.options,
+					description: opt.description
+				}))
+				: [];
+
+			// Build defaults object from nested properties
+			const nestedDefaults = nestedProperties.length > 0
+				? Object.fromEntries(nestedProperties.map((p: any) => [p.name, p.default]))
+				: (typeof defaultValue === 'object' && !Array.isArray(defaultValue) ? defaultValue : {});
+
 			return (
 				<div key={path} className="space-y-2">
 					<button
@@ -72,14 +93,14 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 						className={`flex items-center gap-1 text-xs font-medium ${isDark ? 'text-gray-200 hover:text-white' : 'text-gray-700 hover:text-blue-600'}`}
 					>
 						{isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-						{key}
+						{displayLabel}
 					</button>
 					{!isCollapsed && (
 						<div className={`ml-4 pl-3 border-l-2 ${isDark ? 'border-[#3e3e3e]' : 'border-gray-300'} space-y-3`}>
 							<ParameterForm
 								parameters={value}
-								defaults={typeof defaultValue === 'object' && !Array.isArray(defaultValue) ? defaultValue : {}}
-								properties={properties}
+								defaults={nestedDefaults}
+								properties={nestedProperties.length > 0 ? nestedProperties : properties}
 								onChange={onChange}
 								prefix={path}
 								isDark={isDark}
@@ -94,7 +115,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 		if (Array.isArray(value)) {
 			return (
 				<div key={path} className="space-y-1">
-					<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{key}</label>
+					<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{displayLabel}</label>
 					<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
 						{JSON.stringify(value, null, 2)}
 					</div>
@@ -105,32 +126,42 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 		// Primitive values
 		return (
 			<div key={path} className="space-y-1">
-				<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'} flex items-center gap-2`}>
-					{key}
-					{isModified && (
-						<span className={`text-xs ${isDark ? 'text-blue-400' : 'text-blue-600'}`} title={`Default: ${JSON.stringify(defaultValue)}`}>
-							(modified)
-						</span>
-					)}
-					{defaultValue !== undefined && !isModified && (
-						<span className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-							(default)
-						</span>
-					)}
-				</label>
 				{typeof value === "boolean" ? (
-					<label className="flex items-center gap-2">
+					<label className={`flex items-center gap-2 cursor-pointer text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>
 						<input
 							type="checkbox"
 							checked={value}
 							onChange={(e) => onChange(path, e.target.checked)}
-							className="rounded"
+							className="rounded cursor-pointer"
 						/>
-						<span className={`text-xs ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-							{value ? "Enabled" : "Disabled"}
-						</span>
+						{displayLabel}
+						{isModified && (
+							<span className={`text-xs ${isDark ? 'text-blue-400' : 'text-blue-600'}`} title={`Default: ${JSON.stringify(defaultValue)}`}>
+								(modified)
+							</span>
+						)}
+						{defaultValue !== undefined && !isModified && (
+							<span className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+								(default)
+							</span>
+						)}
 					</label>
-				) : typeof value === "number" ? (
+				) : (
+					<>
+						<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'} flex items-center gap-2`}>
+							{displayLabel}
+							{isModified && (
+								<span className={`text-xs ${isDark ? 'text-blue-400' : 'text-blue-600'}`} title={`Default: ${JSON.stringify(defaultValue)}`}>
+									(modified)
+								</span>
+							)}
+							{defaultValue !== undefined && !isModified && (
+								<span className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+									(default)
+								</span>
+							)}
+						</label>
+						{typeof value === "number" ? (
 					<input
 						type="number"
 						value={value}
@@ -181,20 +212,23 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 							/>
 						);
 					})()
-				) : (
-					<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
-						{JSON.stringify(value)}
-					</div>
+						) : (
+							<div className={`text-xs ${isDark ? 'text-gray-300 bg-[#1E1E1E]' : 'text-gray-500 bg-gray-100'} font-mono p-2 rounded`}>
+								{JSON.stringify(value)}
+							</div>
+						)}
+					</>
 				)}
 			</div>
 		);
 	};
 
 	// Merge parameters with defaults to show all available fields
-	// Only merge at top level (prefix is empty), and only add primitive defaults
-	const allFields = prefix
-		? parameters // For nested objects, don't merge - use only actual parameters
-		: { ...defaults, ...parameters }; // At top level, merge defaults with parameters
+	// Merge at top level and for collection fields (they have explicit defaults from options)
+	const shouldMerge = !prefix || Object.keys(defaults).length > 0;
+	const allFields = shouldMerge
+		? { ...defaults, ...parameters } // Merge defaults with parameters
+		: parameters; // For nested objects without defaults, use only actual parameters
 
 	return (
 		<>
