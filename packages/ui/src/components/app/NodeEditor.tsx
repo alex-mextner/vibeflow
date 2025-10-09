@@ -398,12 +398,12 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		[discardDialogOpen]
 	);
 
-	const handleBackdropClick = async (e: React.MouseEvent) => {
+	const handleBackdropClick = (e: React.MouseEvent) => {
 		// Only close if clicking the backdrop itself
 		if (e.target === e.currentTarget) {
 			if (isDirty) {
-				// Auto-save on backdrop click if dirty
-				await handleSave();
+				// Show confirmation dialog if there are unsaved changes
+				setDiscardDialogOpen(true);
 			} else {
 				onClose();
 			}
@@ -708,7 +708,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 			{/* Error Dialog */}
 			<AlertDialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
-				<AlertDialogContent>
+				<AlertDialogContent className="z-[150]">
 					<AlertDialogHeader>
 						<AlertDialogTitle>Ошибка</AlertDialogTitle>
 						<AlertDialogDescription>{errorMessage}</AlertDialogDescription>
@@ -721,7 +721,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 			{/* Discard Changes Dialog */}
 			<AlertDialog open={discardDialogOpen} onOpenChange={setDiscardDialogOpen}>
-				<AlertDialogContent>
+				<AlertDialogContent className="z-[150]">
 					<AlertDialogHeader>
 						<AlertDialogTitle>Несохраненные изменения</AlertDialogTitle>
 						<AlertDialogDescription>
