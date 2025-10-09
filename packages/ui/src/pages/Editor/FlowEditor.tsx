@@ -34,6 +34,9 @@ import { NodesPalette } from "../../components/app/NodesPalette";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
+import { DrawingLayer } from "../../components/drawing/DrawingLayer";
+import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
+import { useDrawingTool } from "../../hooks/useDrawingTool";
 
 import "./FlowEditor.css";
 
@@ -169,6 +172,25 @@ export const FlowEditor: React.FC = () => {
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);
+  const mainCanvasRef = useRef<HTMLDivElement>(null);
+
+  // Track canvas dimensions for DrawingLayer
+  const [canvasDimensions, setCanvasDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  useEffect(() => {
+    const updateDimensions = () => {
+      if (mainCanvasRef.current) {
+        setCanvasDimensions({
+          width: mainCanvasRef.current.clientWidth,
+          height: mainCanvasRef.current.clientHeight,
+        });
+      }
+    };
+
+    updateDimensions();
+    window.addEventListener('resize', updateDimensions);
+    return () => window.removeEventListener('resize', updateDimensions);
+  }, []);
 
   // Selected nodes (for visual selection/multi-select)
   const [selectedNodes, setSelectedNodes] = useState<Set<string>>(new Set());
@@ -272,6 +294,101 @@ export const FlowEditor: React.FC = () => {
   // Cursor mode: "pan" (default) or "select"
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
 
+  // Drawing tool state
+  const { activeTool, setActiveTool } = useDrawingTool();
+
+  // When drawing tool is activated, deselect cursor mode
+  useEffect(() => {
+    if (activeTool) {
+      // Don't change cursorMode state, just visually it shouldn't be selected
+      // This is handled in BottomToolbar by checking activeTool
+    }
+  }, [activeTool]);
+
+  // Drawings state (loaded from workflow, synced on changes)
+  const [drawings, setDrawings] = useState<{ strokes: DrawingStroke[]; texts: DrawingText[] }>({
+    strokes: [],
+    texts: [],
+  });
+
+  // Load drawings from workflow when it changes
+  useEffect(() => {
+    if (workflow?.drawings) {
+      setDrawings({
+        strokes: workflow.drawings.strokes || [],
+        texts: workflow.drawings.texts || [],
+      });
+    }
+  }, [workflow?.drawings]);
+
+  // Save drawings to workflow (debounced)
+  const saveDrawings = useCallback(
+    async (newDrawings: { strokes: DrawingStroke[]; texts: DrawingText[] }) => {
+      if (!flowId || !workflow) return;
+
+      try {
+        await configApi.updateWorkflow(flowId, {
+          ...workflow,
+          drawings: newDrawings,
+        });
+      } catch (error) {
+        console.error("Failed to save drawings:", error);
+        toast.error("Failed to save drawings");
+      }
+    },
+    [flowId, workflow]
+  );
+
+  // Drawing handlers
+  const handleStrokeAdd = useCallback(
+    (stroke: DrawingStroke) => {
+      const newDrawings = {
+        ...drawings,
+        strokes: [...drawings.strokes, stroke],
+      };
+      setDrawings(newDrawings);
+      saveDrawings(newDrawings);
+    },
+    [drawings, saveDrawings]
+  );
+
+  const handleTextAdd = useCallback(
+    (text: DrawingText) => {
+      const newDrawings = {
+        ...drawings,
+        texts: [...drawings.texts, text],
+      };
+      setDrawings(newDrawings);
+      saveDrawings(newDrawings);
+    },
+    [drawings, saveDrawings]
+  );
+
+  const handleItemErase = useCallback(
+    (itemId: string) => {
+      const newDrawings = {
+        strokes: drawings.strokes.filter((s) => s.id !== itemId),
+        texts: drawings.texts.filter((t) => t.id !== itemId),
+      };
+      setDrawings(newDrawings);
+      saveDrawings(newDrawings);
+    },
+    [drawings, saveDrawings]
+  );
+
+  const handleItemsErase = useCallback(
+    (itemIds: string[]) => {
+      const idsSet = new Set(itemIds);
+      const newDrawings = {
+        strokes: drawings.strokes.filter((s) => !idsSet.has(s.id)),
+        texts: drawings.texts.filter((t) => !idsSet.has(t.id)),
+      };
+      setDrawings(newDrawings);
+      saveDrawings(newDrawings);
+    },
+    [drawings, saveDrawings]
+  );
+
   // Generate unique node name
   const generateUniqueNodeName = useCallback((nodeType: string, existingNodes: any[]) => {
     // Extract base name from node type
@@ -298,6 +415,48 @@ export const FlowEditor: React.FC = () => {
 
     return `${baseName} ${counter}`;
   }, []);
+
+  // Create sticky note at viewport center
+  const handleCreateSticky = useCallback(async () => {
+    if (!flowId || !workflow) return;
+
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    if (!canvasRect) return;
+
+    // Calculate center of viewport in canvas coordinates
+    const centerX = (canvasRect.width / 2 - pan.x) / zoom;
+    const centerY = (canvasRect.height / 2 - pan.y) / zoom;
+
+    // Generate unique name
+    const name = generateUniqueNodeName("n8n-nodes-base.stickyNote", workflow.nodes);
+
+    // Get color from drawing tool state (import COLOR_TO_STICKY_INDEX)
+    const { drawingColor } = useDrawingTool.getState();
+    const { COLOR_TO_STICKY_INDEX } = await import("@/hooks/useDrawingTool");
+    const stickyColor = COLOR_TO_STICKY_INDEX[drawingColor] ?? 0;
+
+    try {
+      await addNodeMutation.mutateAsync({
+        workflowId: flowId,
+        nodeData: {
+          name,
+          type: "n8n-nodes-base.stickyNote",
+          position: [Math.round(centerX), Math.round(centerY)],
+          parameters: {
+            content: "# Sticker\nDouble click",
+            color: stickyColor,
+            width: 240,
+            height: 160,
+          },
+          typeVersion: 1,
+        },
+      });
+
+      toast.success(`Sticky note "${name}" created`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create sticky note");
+    }
+  }, [flowId, workflow, pan, zoom, canvasRef, generateUniqueNodeName, addNodeMutation]);
 
   // Add node at specific position
   const addNodeAtPosition = useCallback(
@@ -550,6 +709,11 @@ export const FlowEditor: React.FC = () => {
 
   // Mouse handlers for panning/selection
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Don't interfere if drawing tool is active
+    if (activeTool) {
+      return;
+    }
+
     // Don't start dragging if we're already dragging nodes
     if (nodeDragState?.isDragging) {
       return;
@@ -1050,52 +1214,65 @@ export const FlowEditor: React.FC = () => {
     setIsDragging(false);
   };
 
+  // Shared wheel handler logic
+  const handleWheelLogic = useCallback((e: WheelEvent, rect: DOMRect) => {
+    e.preventDefault(); // This works because passive: false
+    e.stopPropagation();
+
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    // ctrlKey = pinch on macOS trackpad
+    if (e.ctrlKey) {
+      // Pinch zoom - use refs to get current values
+      const currentPan = panRef.current;
+      const currentZoom = zoomRef.current;
+
+      // Calculate point under cursor in canvas coordinates
+      const canvasX = (mouseX - currentPan.x) / currentZoom;
+      const canvasY = (mouseY - currentPan.y) / currentZoom;
+
+      const delta = e.deltaY > 0 ? 0.94 : 1.06;
+      const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
+
+      // Update pan to keep the point under cursor fixed
+      const newPan = {
+        x: mouseX - canvasX * newZoom,
+        y: mouseY - canvasY * newZoom,
+      };
+
+      setZoom(newZoom);
+      setPan(newPan);
+    } else {
+      // Pan (swipe up/down/left/right)
+      setPan((prevPan) => ({
+        x: prevPan.x - e.deltaX,
+        y: prevPan.y - e.deltaY,
+      }));
+    }
+  }, []);
+
   // Native wheel handler with { passive: false } to allow preventDefault
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const handleWheel = (e: WheelEvent) => {
-      e.preventDefault(); // This works because passive: false
-      e.stopPropagation();
-
       const rect = canvas.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
-
-      // ctrlKey = pinch on macOS trackpad
-      if (e.ctrlKey) {
-        // Pinch zoom - use refs to get current values
-        const currentPan = panRef.current;
-        const currentZoom = zoomRef.current;
-
-        // Calculate point under cursor in canvas coordinates
-        const canvasX = (mouseX - currentPan.x) / currentZoom;
-        const canvasY = (mouseY - currentPan.y) / currentZoom;
-
-        const delta = e.deltaY > 0 ? 0.94 : 1.06;
-        const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
-
-        // Update pan to keep the point under cursor fixed
-        const newPan = {
-          x: mouseX - canvasX * newZoom,
-          y: mouseY - canvasY * newZoom,
-        };
-
-        setZoom(newZoom);
-        setPan(newPan);
-      } else {
-        // Pan (swipe up/down/left/right)
-        setPan((prevPan) => ({
-          x: prevPan.x - e.deltaX,
-          y: prevPan.y - e.deltaY,
-        }));
-      }
+      handleWheelLogic(e, rect);
     };
 
     canvas.addEventListener("wheel", handleWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", handleWheel);
-  }, []);
+  }, [handleWheelLogic]);
+
+  // Wheel handler for DrawingLayer overlay
+  const handleDrawingWheel = useCallback((e: WheelEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    handleWheelLogic(e, rect);
+  }, [handleWheelLogic]);
 
   // Connection line hover and click detection with proper coordinate transformation
   useEffect(() => {
@@ -1344,9 +1521,32 @@ export const FlowEditor: React.FC = () => {
     }
   });
 
-  // Cursor mode hotkeys
-  useHotkeys("0", () => setCursorMode("pan"));
-  useHotkeys("1", () => setCursorMode("select"));
+  // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
+  useHotkeys("0", () => {
+    setCursorMode("pan");
+    setActiveTool(null);
+  });
+  useHotkeys("1", () => {
+    setCursorMode("select");
+    setActiveTool(null);
+  });
+
+  // Drawing tool hotkeys
+  useHotkeys("p", () => {
+    setActiveTool(activeTool === "pen" ? null : "pen");
+  }, { enableOnFormTags: false }, [activeTool]);
+
+  useHotkeys("e", () => {
+    setActiveTool(activeTool === "eraser" ? null : "eraser");
+  }, { enableOnFormTags: false }, [activeTool]);
+
+  // Color picker hotkey (C) - doesn't need to do anything, handled by toolbar button
+  // useHotkeys("c", () => {}, { enableOnFormTags: false });
+
+  // Sticky note hotkey
+  useHotkeys("s", () => {
+    handleCreateSticky();
+  }, { enableOnFormTags: false }, [handleCreateSticky]);
 
   // Open nodes palette: A (Add node)
   useHotkeys(
@@ -1553,6 +1753,7 @@ export const FlowEditor: React.FC = () => {
   return (
     <>
       <div
+        ref={mainCanvasRef}
         className={cn("main-canvas", sidebarCollapsed && "sidebar-collapsed")}
         style={{
           overflow: "hidden",
@@ -1575,6 +1776,22 @@ export const FlowEditor: React.FC = () => {
           </pattern>
           <rect x="0" y="0" width="100%" height="100%" fill={`url(#pattern-${flowId})`} />
         </svg>
+
+        {/* Drawing layer - separate layer above background, below nodes */}
+        <DrawingLayer
+          strokes={drawings.strokes}
+          texts={drawings.texts}
+          pan={pan}
+          zoom={zoom}
+          onStrokeAdd={handleStrokeAdd}
+          onTextAdd={handleTextAdd}
+          onItemErase={handleItemErase}
+          onItemsErase={handleItemsErase}
+          width={canvasDimensions.width}
+          height={canvasDimensions.height}
+          mainCanvasRef={canvasRef}
+          onWheel={handleDrawingWheel}
+        />
 
         {/* Interactive canvas layer */}
         <div
@@ -1608,6 +1825,7 @@ export const FlowEditor: React.FC = () => {
             touchAction: "none",
           }}
         >
+
           <div
             className="flow-container"
             style={{
@@ -1969,7 +2187,12 @@ export const FlowEditor: React.FC = () => {
       </div>
 
       <AIAssistantPanel onOpenNodesPalette={() => setNodesPaletteOpen(true)} />
-      <BottomToolbar sidebarCollapsed={sidebarCollapsed} cursorMode={cursorMode} onCursorModeChange={setCursorMode} />
+      <BottomToolbar
+        sidebarCollapsed={sidebarCollapsed}
+        cursorMode={cursorMode}
+        onCursorModeChange={setCursorMode}
+        onCreateSticky={handleCreateSticky}
+      />
 
       {/* Agent Iteration Panel Toggle - show when closed and executionId exists */}
       {!showAgentPanel && currentExecutionId && (

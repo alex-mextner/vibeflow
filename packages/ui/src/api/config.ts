@@ -1,5 +1,7 @@
 const CONFIG_SERVER_URL = import.meta.env.VITE_CONFIG_API || 'http://localhost:7575';
 
+import type { DrawingsData } from '../types/drawings';
+
 export interface N8nWorkflow {
   id: string;
   name: string;
@@ -11,6 +13,7 @@ export interface N8nWorkflow {
   meta?: any;
   pinData?: any;
   tags?: string[];
+  drawings?: DrawingsData;
 }
 
 export const configApi = {
