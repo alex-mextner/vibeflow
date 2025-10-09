@@ -5,7 +5,7 @@ import type { ServerWebSocket } from "bun";
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
-const DB_PATH = process.env.DB_PATH || "./config-metadata.db";
+const DB_PATH = process.env.DB_PATH || "./data/database.db";
 
 // Initialize database service
 const dbService = new ConfigDatabase(DB_PATH);
