@@ -1,9 +1,15 @@
 import { ConfigManager } from "./config-manager";
 import { GitService } from "./git-service";
+import { DatabaseService } from "../core/src/database/database-service";
 import type { ServerWebSocket } from "bun";
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
+const DB_PATH = process.env.DB_PATH || "../core/data/vibeflow.db";
+
+// Initialize database service
+const dbService = new DatabaseService(DB_PATH);
+console.log(`💾 Database initialized: ${DB_PATH}`);
 
 // Find git repository root
 const findGitRoot = async (startPath: string): Promise<string> => {
@@ -76,13 +82,31 @@ const server = Bun.serve({
         return jsonResponse({ error: "Name is required" }, 400);
       }
       const result = await manager.create(body.name);
+      
+      // Sync metadata to database
+      dbService.upsertWorkflow(result.id, body.name, false);
+      
       return jsonResponse(result);
     }
 
     // GET /configs - list all workflows
     if (url.pathname === "/configs" && method === "GET") {
       const workflows = manager.list();
-      return jsonResponse(workflows);
+      
+      // Enrich with metadata from database
+      const workflowsWithMetadata = workflows.map(workflow => {
+        const metadata = dbService.getWorkflow(workflow.id);
+        if (metadata) {
+          return {
+            ...workflow,
+            createdAt: metadata.created_at,
+            updatedAt: metadata.updated_at,
+          };
+        }
+        return workflow;
+      });
+      
+      return jsonResponse(workflowsWithMetadata);
     }
 
     // GET /configs/:id - read specific workflow
@@ -97,8 +121,12 @@ const server = Bun.serve({
     // PATCH /configs/:id - write workflow
     if (configMatch && method === "PATCH") {
       const id = configMatch[1];
-      const workflow = await req.json();
+      const workflow = await req.json() as { id: string; name: string; active: boolean; nodes: any[]; connections: Record<string, any> };
       await manager.write(id, workflow);
+      
+      // Sync metadata to database
+      dbService.upsertWorkflow(id, workflow.name, workflow.active);
+      
       return jsonResponse({ success: true });
     }
 
@@ -107,6 +135,10 @@ const server = Bun.serve({
       const id = configMatch[1];
       try {
         await manager.delete(id);
+        
+        // Delete from database
+        dbService.deleteWorkflow(id);
+        
         return jsonResponse({ success: true });
       } catch (error) {
         return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);

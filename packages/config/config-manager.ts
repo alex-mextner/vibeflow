@@ -100,6 +100,30 @@ export class ConfigManager {
 		return Array.from(this.workflows.values());
 	}
 
+	async listWithMetadata(): Promise<Array<N8nWorkflow & { updatedAt?: number; createdAt?: number }>> {
+		const fs = await import('node:fs/promises');
+		const workflows = Array.from(this.workflows.values());
+		
+		const withMetadata = await Promise.all(
+			workflows.map(async (workflow) => {
+				const filePath = join(this.configDir, `${workflow.id}.json`);
+				try {
+					const stats = await fs.stat(filePath);
+					return {
+						...workflow,
+						updatedAt: stats.mtimeMs,
+						createdAt: stats.birthtimeMs,
+					};
+				} catch (err) {
+					// If file doesn't exist, return workflow without metadata
+					return workflow;
+				}
+			})
+		);
+		
+		return withMetadata;
+	}
+
 	async create(name: string): Promise<{ id: string }> {
 		const existingIds = Array.from(this.workflows.keys());
 		const id = generateUniqueId(name, existingIds);

@@ -23,6 +23,14 @@
   background: rgba(255, 59, 48, 0.05);
 }
 
+/* Horizontal grid layout for flows */
+.flows-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
 /* Dark theme */
 @media (prefers-color-scheme: dark) {
   .flow-delete-button {

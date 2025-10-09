@@ -5,13 +5,17 @@ export interface Flow {
   id: string;
   name: string;
   active: boolean;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 // Convert N8nWorkflow to Flow
-const workflowToFlow = (workflow: N8nWorkflow): Flow => ({
+const workflowToFlow = (workflow: N8nWorkflow & { createdAt?: number; updatedAt?: number }): Flow => ({
   id: workflow.id,
   name: workflow.name,
   active: workflow.active,
+  createdAt: workflow.createdAt,
+  updatedAt: workflow.updatedAt,
 });
 
 // React Query hooks
