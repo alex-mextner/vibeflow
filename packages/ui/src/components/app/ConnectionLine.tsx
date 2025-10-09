@@ -155,6 +155,7 @@
  *   Локальные в SVG: A(10, 10) → B(410, 110)
  */
 /** biome-ignore-all lint/a11y/noStaticElementInteractions: SVG with interaction */
+import { memo } from "react";
 
 interface ConnectionLineProps {
   x1: number; // Координата X начальной точки (источник)
@@ -171,7 +172,7 @@ interface ConnectionLineProps {
   disablePointerEvents?: boolean; // Полностью отключить pointer events (для временных линий)
 }
 
-export const ConnectionLine: React.FC<ConnectionLineProps> = ({
+const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
   x1,
   y1,
   x2,
@@ -421,3 +422,20 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
     </div>
   );
 };
+
+// Memoize to prevent recalculation when coordinates don't change
+export const ConnectionLine = memo(ConnectionLineComponent, (prevProps, nextProps) => {
+  // Only re-render if coordinates, selection, or style props change
+  return (
+    prevProps.x1 === nextProps.x1 &&
+    prevProps.y1 === nextProps.y1 &&
+    prevProps.x2 === nextProps.x2 &&
+    prevProps.y2 === nextProps.y2 &&
+    prevProps.isSelected === nextProps.isSelected &&
+    prevProps.isHovered === nextProps.isHovered &&
+    prevProps.stroke === nextProps.stroke &&
+    prevProps.strokeWidth === nextProps.strokeWidth &&
+    prevProps.dashed === nextProps.dashed &&
+    prevProps.zIndex === nextProps.zIndex
+  );
+});

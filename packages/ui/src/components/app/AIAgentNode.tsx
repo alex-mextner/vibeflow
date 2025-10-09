@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { cn } from '@/lib/utils';
 import './AIAgentNode.css';
 import './NodeStatus.css';
@@ -25,7 +25,7 @@ interface AIAgentNodeProps {
   dragSourceNodeId?: string | null; // ID of node being dragged from
 }
 
-export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
+const AIAgentNodeComponent: React.FC<AIAgentNodeProps> = ({
   label = 'AI Agent',
   status = 'idle',
   nodeId = '',
@@ -244,3 +244,18 @@ export const AIAgentNode: React.FC<AIAgentNodeProps> = ({
     </div>
   );
 };
+
+// Memoize with custom comparison to prevent unnecessary re-renders during pan/zoom
+export const AIAgentNode = memo(AIAgentNodeComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.label === nextProps.label &&
+    prevProps.status === nextProps.status &&
+    prevProps.nodeId === nextProps.nodeId &&
+    prevProps.hoveredPortId === nextProps.hoveredPortId &&
+    prevProps.approachingPortId === nextProps.approachingPortId &&
+    prevProps.isDragging === nextProps.isDragging &&
+    prevProps.dragSourcePortType === nextProps.dragSourcePortType &&
+    prevProps.dragSourceNodeId === nextProps.dragSourceNodeId &&
+    prevProps.connectedPorts === nextProps.connectedPorts
+  );
+});

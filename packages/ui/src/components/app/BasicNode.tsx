@@ -1,4 +1,4 @@
-import type React from "react";
+import React, { memo } from "react";
 import { cn } from "@/lib/utils";
 import "./BasicNode.css";
 import "./NodeStatus.css";
@@ -90,7 +90,7 @@ const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
   }
 };
 
-export const BasicNode: React.FC<BasicNodeProps> = ({
+const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   variant = "Webhook",
   label = "Webhook 1",
   status = "idle",
@@ -230,3 +230,22 @@ export const BasicNode: React.FC<BasicNodeProps> = ({
     </div>
   );
 };
+
+// Memoize with custom comparison to prevent unnecessary re-renders during pan/zoom
+export const BasicNode = memo(BasicNodeComponent, (prevProps, nextProps) => {
+  // Only re-render if these props actually change
+  return (
+    prevProps.variant === nextProps.variant &&
+    prevProps.label === nextProps.label &&
+    prevProps.status === nextProps.status &&
+    prevProps.showPlayButton === nextProps.showPlayButton &&
+    prevProps.nodeId === nextProps.nodeId &&
+    prevProps.hideInputPort === nextProps.hideInputPort &&
+    prevProps.hoveredPortId === nextProps.hoveredPortId &&
+    prevProps.approachingPortId === nextProps.approachingPortId &&
+    prevProps.isDragging === nextProps.isDragging &&
+    prevProps.dragSourcePortType === nextProps.dragSourcePortType &&
+    prevProps.dragSourceNodeId === nextProps.dragSourceNodeId &&
+    prevProps.connectedPorts === nextProps.connectedPorts // Set reference comparison is fine
+  );
+});

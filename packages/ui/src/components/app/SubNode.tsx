@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { cn } from '@/lib/utils';
 import './SubNode.css';
 import './NodeStatus.css';
@@ -16,7 +16,7 @@ interface SubNodeProps {
   inverted?: boolean; // Перевернутый лэйаут (радиусы снизу)
 }
 
-export const SubNode: React.FC<SubNodeProps> = ({
+const SubNodeComponent: React.FC<SubNodeProps> = ({
   label = 'Sub Node',
   status = 'idle',
   inverted = false
@@ -33,3 +33,12 @@ export const SubNode: React.FC<SubNodeProps> = ({
     </div>
   );
 };
+
+// Memoize to prevent re-renders during pan/zoom
+export const SubNode = memo(SubNodeComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.label === nextProps.label &&
+    prevProps.status === nextProps.status &&
+    prevProps.inverted === nextProps.inverted
+  );
+});

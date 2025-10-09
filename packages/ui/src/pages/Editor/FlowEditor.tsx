@@ -1,5 +1,5 @@
 /** biome-ignore-all lint/a11y/noStaticElementInteractions: does not matter here */
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useParams } from "react-router-dom";
 import { useLocalStorage } from "react-use";
@@ -41,6 +41,18 @@ import { useDrawingTool } from "../../hooks/useDrawingTool";
 import "./FlowEditor.css";
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
+
+// Pure function outside component - no re-creation on every render
+function getNodeVariant(nodeType: string): "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default" {
+  if (nodeType === "n8n-nodes-base.code") return "Code";
+  if (nodeType === "n8n-nodes-base.httpRequest") return "HTTP";
+  if (nodeType === "n8n-nodes-base.if") return "If";
+  if (nodeType === "n8n-nodes-base.switch") return "Switch";
+  if (nodeType === "n8n-nodes-base.wait") return "Wait";
+  if (nodeType === "n8n-nodes-base.telegram") return "Telegram";
+  if (nodeType.includes("webhook")) return "Webhook";
+  return "Default";
+}
 
 type AIAssistantPanelProps = {
   onOpenNodesPalette?: () => void;
@@ -1230,41 +1242,62 @@ export const FlowEditor: React.FC = () => {
   };
 
   // Shared wheel handler logic
+  // Throttle wheel events using RAF for better performance
+  const wheelRafRef = useRef<number | null>(null);
+  const pendingWheelEventRef = useRef<{ e: WheelEvent; rect: DOMRect } | null>(null);
+
   const handleWheelLogic = useCallback((e: WheelEvent, rect: DOMRect) => {
     e.preventDefault(); // This works because passive: false
     e.stopPropagation();
 
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+    // Store the latest event
+    pendingWheelEventRef.current = { e, rect };
 
-    // ctrlKey = pinch on macOS trackpad
-    if (e.ctrlKey) {
-      // Pinch zoom - use refs to get current values
-      const currentPan = panRef.current;
-      const currentZoom = zoomRef.current;
+    // If already scheduled, don't schedule again
+    if (wheelRafRef.current !== null) return;
 
-      // Calculate point under cursor in canvas coordinates
-      const canvasX = (mouseX - currentPan.x) / currentZoom;
-      const canvasY = (mouseY - currentPan.y) / currentZoom;
+    // Schedule update on next animation frame
+    wheelRafRef.current = requestAnimationFrame(() => {
+      wheelRafRef.current = null;
 
-      const delta = e.deltaY > 0 ? 0.94 : 1.06;
-      const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
+      const pending = pendingWheelEventRef.current;
+      if (!pending) return;
 
-      // Update pan to keep the point under cursor fixed
-      const newPan = {
-        x: mouseX - canvasX * newZoom,
-        y: mouseY - canvasY * newZoom,
-      };
+      const { e, rect } = pending;
+      pendingWheelEventRef.current = null;
 
-      setZoom(newZoom);
-      setPan(newPan);
-    } else {
-      // Pan (swipe up/down/left/right)
-      setPan((prevPan) => ({
-        x: prevPan.x - e.deltaX,
-        y: prevPan.y - e.deltaY,
-      }));
-    }
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      // ctrlKey = pinch on macOS trackpad
+      if (e.ctrlKey) {
+        // Pinch zoom - use refs to get current values
+        const currentPan = panRef.current;
+        const currentZoom = zoomRef.current;
+
+        // Calculate point under cursor in canvas coordinates
+        const canvasX = (mouseX - currentPan.x) / currentZoom;
+        const canvasY = (mouseY - currentPan.y) / currentZoom;
+
+        const delta = e.deltaY > 0 ? 0.94 : 1.06;
+        const newZoom = Math.min(Math.max(currentZoom * delta, 0.1), 3);
+
+        // Update pan to keep the point under cursor fixed
+        const newPan = {
+          x: mouseX - canvasX * newZoom,
+          y: mouseY - canvasY * newZoom,
+        };
+
+        setZoom(newZoom);
+        setPan(newPan);
+      } else {
+        // Pan (swipe up/down/left/right)
+        setPan((prevPan) => ({
+          x: prevPan.x - e.deltaX,
+          y: prevPan.y - e.deltaY,
+        }));
+      }
+    });
   }, []);
 
   // Native wheel handler with { passive: false } to allow preventDefault
@@ -1632,8 +1665,79 @@ export const FlowEditor: React.FC = () => {
     return { x, y };
   };
 
-  // Render connections from workflow config
-  const renderConnections = () => {
+  // Pre-calculate connected ports for all nodes to avoid re-creating Sets in render loop
+  // This is crucial for React.memo to work properly on BasicNode/AIAgentNode
+  const connectedPortsMap = useMemo(() => {
+    if (!workflow?.connections) return new Map<string, Set<string>>();
+
+    const portsMap = new Map<string, Set<string>>();
+
+    // Initialize empty sets for all nodes
+    workflow.nodes?.forEach((node) => {
+      portsMap.set(node.name, new Set<string>());
+    });
+
+    // Calculate connected ports
+    Object.entries(workflow.connections).forEach(([sourceName, conns]) => {
+      // Add output ports for source node
+      const sourcePorts = portsMap.get(sourceName);
+      if (sourcePorts) {
+        // Check main output connections
+        if (conns.main && Array.isArray(conns.main)) {
+          const hasMainOutput = conns.main.some(
+            (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
+          );
+          if (hasMainOutput) {
+            sourcePorts.add("main-output");
+          }
+        }
+        // Check AI output connections
+        Object.keys(conns).forEach((key) => {
+          if (key.startsWith("ai_")) {
+            const connGroup = conns[key];
+            if (Array.isArray(connGroup)) {
+              const hasConnection = connGroup.some(
+                (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
+              );
+              if (hasConnection) {
+                sourcePorts.add(key);
+              }
+            }
+          }
+        });
+      }
+
+      // Add input ports for target nodes
+      conns.main?.forEach((outputGroup: any) => {
+        outputGroup.forEach((conn: any) => {
+          const targetPorts = portsMap.get(conn.node);
+          if (targetPorts) {
+            targetPorts.add("main-input");
+          }
+        });
+      });
+
+      // Check AI input connections
+      Object.entries(conns).forEach(([connType, connGroups]) => {
+        if (!connType.startsWith("ai_")) return;
+        if (!Array.isArray(connGroups)) return;
+        connGroups.forEach((outputGroup: any) => {
+          if (!Array.isArray(outputGroup)) return;
+          outputGroup.forEach((conn: any) => {
+            const targetPorts = portsMap.get(conn.node);
+            if (targetPorts) {
+              targetPorts.add(connType);
+            }
+          });
+        });
+      });
+    });
+
+    return portsMap;
+  }, [workflow?.connections, workflow?.nodes]);
+
+  // Render connections from workflow config - memoized to avoid recalculation
+  const renderedConnections = useMemo(() => {
     if (!workflow?.connections || !workflow?.nodes) return null;
 
     const nodePositions = new Map(
@@ -1763,7 +1867,14 @@ export const FlowEditor: React.FC = () => {
     });
 
     return lines;
-  };
+  }, [
+    workflow?.connections,
+    workflow?.nodes,
+    selectedConnections,
+    hoveredConnection,
+    nodeDragState,
+    optimisticPositions,
+  ]);
 
   return (
     <>
@@ -1851,7 +1962,10 @@ export const FlowEditor: React.FC = () => {
               transformOrigin: "0 0",
               transition: isDragging ? "none" : undefined,
               pointerEvents: isDragging ? "none" : "auto",
-              willChange: isDragging ? "transform" : "auto",
+              // Keep willChange active for smoother pan/zoom
+              willChange: "transform",
+              // Isolate layout/style but allow overflow (no paint containment)
+              contain: "layout style",
             }}
           >
             {/* Render nodes from workflow config */}
@@ -1867,78 +1981,18 @@ export const FlowEditor: React.FC = () => {
               const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
               const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
-              // Calculate connected ports for this node
-              const connectedPorts = new Set<string>();
+              // Get pre-calculated connected ports from useMemo map
+              // ✅ PERFORMANCE FIX: use stable Set reference from connectedPortsMap
+              // This allows React.memo on BasicNode/AIAgentNode to work properly
+              const connectedPorts = connectedPortsMap.get(node.name) || new Set<string>();
 
-              // Check outgoing connections (outputs)
               const nodeConnections = workflow?.connections?.[node.name];
-              if (nodeConnections) {
-                // Check main output connections (main is array of arrays)
-                if (nodeConnections.main && Array.isArray(nodeConnections.main)) {
-                  const hasMainOutput = nodeConnections.main.some(
-                    (outputGroup) => Array.isArray(outputGroup) && outputGroup.length > 0,
-                  );
-                  if (hasMainOutput) {
-                    connectedPorts.add("main-output");
-                  }
-                }
-                // Check AI connections
-                Object.keys(nodeConnections).forEach((key) => {
-                  if (key.startsWith("ai_")) {
-                    const connGroup = nodeConnections[key];
-                    if (Array.isArray(connGroup)) {
-                      const hasConnection = connGroup.some(
-                        (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
-                      );
-                      if (hasConnection) {
-                        connectedPorts.add(key);
-                      }
-                    }
-                  }
-                });
-              }
-
-              // Check incoming connections (inputs)
-              if (workflow?.connections) {
-                Object.entries(workflow.connections).forEach(([sourceName, conns]) => {
-                  // Check main connections
-                  conns.main?.forEach((outputGroup) => {
-                    outputGroup.forEach((conn) => {
-                      if (conn.node === node.name) {
-                        connectedPorts.add("main-input");
-                      }
-                    });
-                  });
-                  // Check AI connections
-                  Object.entries(conns).forEach(([connType, connGroups]) => {
-                    if (!connType.startsWith("ai_")) return;
-                    if (!Array.isArray(connGroups)) return;
-                    connGroups.forEach((outputGroup: any) => {
-                      if (!Array.isArray(outputGroup)) return;
-                      outputGroup.forEach((conn: any) => {
-                        if (conn.node === node.name) {
-                          connectedPorts.add(connType);
-                        }
-                      });
-                    });
-                  });
-                });
-              }
               const isSubNode = nodeConnections && Object.keys(nodeConnections).some((key) => key.startsWith("ai_"));
 
               const status = getNodeStatus(nodeId);
 
-              // Determine node variant based on type
-              const getNodeVariant = () => {
-                if (node.type === "n8n-nodes-base.code") return "Code";
-                if (node.type === "n8n-nodes-base.httpRequest") return "HTTP";
-                if (node.type === "n8n-nodes-base.if") return "If";
-                if (node.type === "n8n-nodes-base.switch") return "Switch";
-                if (node.type === "n8n-nodes-base.wait") return "Wait";
-                if (node.type === "n8n-nodes-base.telegram") return "Telegram";
-                if (node.type.includes("webhook")) return "Webhook";
-                return "Default";
-              };
+              // Get node variant using pure function (defined outside component)
+              const variant = getNodeVariant(node.type);
 
               const handleNodeMouseDown = (e: React.MouseEvent) => {
                 // Don't start drag if clicking on port or resize handle
@@ -2141,7 +2195,7 @@ export const FlowEditor: React.FC = () => {
                     />
                   ) : (
                     <BasicNode
-                      variant={getNodeVariant()}
+                      variant={variant}
                       label={node.name}
                       status={status}
                       showPlayButton={isWebhook && hoveredWebhook === nodeId}
@@ -2164,7 +2218,7 @@ export const FlowEditor: React.FC = () => {
             })}
 
             {/* Render connections */}
-            {renderConnections()}
+            {renderedConnections}
 
             {/* Temporary dragging connection */}
             {dragState.isDragging && dragState.startPosition && dragState.currentPosition && (

@@ -5,6 +5,8 @@
   flex-shrink: 0;
   position: relative;
   z-index: 10;
+  /* Performance: isolate layout calculations */
+  contain: layout style;
 }
 
 .ai-node-container {
