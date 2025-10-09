@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import Markdown from 'react-markdown';
-import './StickyNote.css';
+import React, { useState, useEffect, useRef } from "react";
+import Markdown from "react-markdown";
+import "./StickyNote.css";
 
 interface StickyNoteProps {
   content?: string;
@@ -14,45 +14,43 @@ interface StickyNoteProps {
 }
 
 const STICKY_COLORS_LIGHT = [
-  '#FFD700', // 0: Yellow (default)
-  '#FF6B6B', // 1: Red
-  '#4ECDC4', // 2: Teal
-  '#FF6B6B', // 3: Red
-  '#F38181', // 4: Pink
-  '#AA96DA', // 5: Purple
-  '#FCBAD3', // 6: Light Pink
-  '#E8E8E8', // 7: Light Grey
+  "#FFF5D6", // 0: Yellow (default)
+  "#FFF5D6", // 1: Yellow (default)
+  "#F8E3C4", // 2: Orange
+  "#FCD9DD", // 3: Red
+  "#D7F5E6", // 4: Green
+  "#DDEBF8", // 5: Blue
+  "#E6E5F6", // 6: Purple
+  "#FBFCFE", // 7: Grey
 ];
 
 const STICKY_COLORS_DARK = [
-  '#8B7500', // 0: Muted Yellow
-  '#8B3A3A', // 1: Muted Red
-  '#2E7D77', // 2: Muted Teal
-  '#8B3A3A', // 3: Muted Red
-  '#8B4A4A', // 4: Muted Pink
-  '#6B5B8E', // 5: Muted Purple
-  '#8B6B7A', // 6: Muted Light Pink
-  '#5A5A5A', // 7: Muted Grey
+  "#4A4020", // 0: Muted Yellow
+  "#4A4020", // 1: Muted Yellow
+  "#4A3828", // 2: Muted Orange
+  "#4A2C2E", // 3: Muted Red
+  "#2A3F38", // 4: Muted Green
+  "#2E3A4A", // 5: Muted Blue
+  "#3C3A4A", // 6: Muted Purple
+  "#3A3A3C", // 7: Muted Grey
 ];
 
 const MIN_WIDTH = 150;
 const MIN_HEIGHT = 100;
 
-type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 export const StickyNote: React.FC<StickyNoteProps> = ({
-  content = '',
+  content = "",
   color = 0,
   width = 240,
   height = 160,
   nodeId,
   workflowId,
   zoom = 1,
-  onResize
+  onResize,
 }) => {
-  const [isDarkMode, setIsDarkMode] = useState(
-    () => window.matchMedia('(prefers-color-scheme: dark)').matches
-  );
+  const [isDarkMode, setIsDarkMode] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const [currentWidth, setCurrentWidth] = useState(width);
   const [currentHeight, setCurrentHeight] = useState(height);
@@ -64,11 +62,11 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   const currentSizeRef = useRef({ width: width, height: height });
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = (e: MediaQueryListEvent) => setIsDarkMode(e.matches);
 
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
+    mediaQuery.addEventListener("change", handler);
+    return () => mediaQuery.removeEventListener("change", handler);
   }, []);
 
   useEffect(() => {
@@ -77,7 +75,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   }, [width, height]);
 
   const handleResizeStart = (e: React.MouseEvent, handle: ResizeHandle) => {
-    console.log('🎯 Resize start:', handle, 'current size:', currentWidth, 'x', currentHeight);
+    console.log("🎯 Resize start:", handle, "current size:", currentWidth, "x", currentHeight);
     e.preventDefault();
     e.stopPropagation();
     // Also stop propagation on the native event to prevent node drag
@@ -88,14 +86,14 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
     startPosRef.current = { x: e.clientX, y: e.clientY };
     startSizeRef.current = { width: currentWidth, height: currentHeight };
 
-    document.addEventListener('mousemove', handleResizeMove);
-    document.addEventListener('mouseup', handleResizeEnd);
+    document.addEventListener("mousemove", handleResizeMove);
+    document.addEventListener("mouseup", handleResizeEnd);
   };
 
   const handleResizeMove = (e: MouseEvent) => {
     const handle = resizeHandleRef.current;
     if (!handle) {
-      console.log('⚠️ No resize handle in move');
+      console.log("⚠️ No resize handle in move");
       return;
     }
 
@@ -107,20 +105,20 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
     let newHeight = startSizeRef.current.height;
 
     // Calculate new dimensions based on handle direction
-    if (handle.includes('e')) {
+    if (handle.includes("e")) {
       newWidth = Math.max(MIN_WIDTH, startSizeRef.current.width + dx);
     }
-    if (handle.includes('w')) {
+    if (handle.includes("w")) {
       newWidth = Math.max(MIN_WIDTH, startSizeRef.current.width - dx);
     }
-    if (handle.includes('s')) {
+    if (handle.includes("s")) {
       newHeight = Math.max(MIN_HEIGHT, startSizeRef.current.height + dy);
     }
-    if (handle.includes('n')) {
+    if (handle.includes("n")) {
       newHeight = Math.max(MIN_HEIGHT, startSizeRef.current.height - dy);
     }
 
-    console.log('📏 Resizing:', { handle, dx, dy, newWidth, newHeight, zoom });
+    console.log("📏 Resizing:", { handle, dx, dy, newWidth, newHeight, zoom });
 
     // Store in ref for immediate access in handleResizeEnd
     currentSizeRef.current = { width: newWidth, height: newHeight };
@@ -138,38 +136,35 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
     const snappedWidth = Math.round(finalWidth / 10) * 10;
     const snappedHeight = Math.round(finalHeight / 10) * 10;
 
-    console.log('✅ Resize end:', finalWidth, 'x', finalHeight, '→', snappedWidth, 'x', snappedHeight);
+    console.log("✅ Resize end:", finalWidth, "x", finalHeight, "→", snappedWidth, "x", snappedHeight);
 
     setCurrentWidth(snappedWidth);
     setCurrentHeight(snappedHeight);
     setIsResizing(false);
     resizeHandleRef.current = null;
 
-    document.removeEventListener('mousemove', handleResizeMove);
-    document.removeEventListener('mouseup', handleResizeEnd);
+    document.removeEventListener("mousemove", handleResizeMove);
+    document.removeEventListener("mouseup", handleResizeEnd);
 
     // Persist to API if nodeId and workflowId are provided
     if (nodeId && workflowId && (snappedWidth !== width || snappedHeight !== height)) {
       try {
-        const response = await fetch(
-          `http://localhost:7575/configs/${workflowId}/nodes/${nodeId}`,
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              parameters: {
-                width: snappedWidth,
-                height: snappedHeight,
-              },
-            }),
-          }
-        );
+        const response = await fetch(`http://localhost:7575/configs/${workflowId}/nodes/${nodeId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            parameters: {
+              width: snappedWidth,
+              height: snappedHeight,
+            },
+          }),
+        });
 
         if (!response.ok) {
-          console.error('Failed to update sticky note size');
+          console.error("Failed to update sticky note size");
         }
       } catch (error) {
-        console.error('Error updating sticky note size:', error);
+        console.error("Error updating sticky note size:", error);
       }
     }
 
@@ -181,14 +176,14 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
 
   const getCursorForHandle = (handle: ResizeHandle): string => {
     const cursors: Record<ResizeHandle, string> = {
-      nw: 'nw-resize',
-      n: 'n-resize',
-      ne: 'ne-resize',
-      e: 'e-resize',
-      se: 'se-resize',
-      s: 's-resize',
-      sw: 'sw-resize',
-      w: 'w-resize',
+      nw: "nw-resize",
+      n: "n-resize",
+      ne: "ne-resize",
+      e: "e-resize",
+      se: "se-resize",
+      s: "s-resize",
+      sw: "sw-resize",
+      w: "w-resize",
     };
     return cursors[handle];
   };
@@ -200,7 +195,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
         backgroundColor: bgColor,
         width: `${currentWidth}px`,
         height: `${currentHeight}px`,
-        cursor: isResizing && resizeHandleRef.current ? getCursorForHandle(resizeHandleRef.current) : 'move',
+        cursor: isResizing && resizeHandleRef.current ? getCursorForHandle(resizeHandleRef.current) : "move",
       }}
     >
       <div className="sticky-note-content">
@@ -208,7 +203,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
       </div>
 
       {/* Resize handles */}
-      {(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as ResizeHandle[]).map((handle) => (
+      {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as ResizeHandle[]).map((handle) => (
         <div
           key={handle}
           className={`resize-handle resize-handle-${handle}`}
