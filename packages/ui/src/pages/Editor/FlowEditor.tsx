@@ -37,6 +37,8 @@ import { FlowEditorToolbar } from "./FlowEditorToolbar";
 
 import "./FlowEditor.css";
 
+const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
+
 type AIAssistantPanelProps = {
   onOpenNodesPalette?: () => void;
 };
@@ -305,13 +307,18 @@ export const FlowEditor: React.FC = () => {
       // Generate unique name
       const name = generateUniqueNodeName(nodeType, workflow.nodes);
 
-      // Default parameters based on node type
-      const defaultParameters: Record<string, any> = {};
+      // Load default parameters from config API
+      let defaultParameters: Record<string, unknown> = {};
 
-      if (nodeType === "n8n-nodes-base.code") {
-        defaultParameters.mode = "runOnceForAllItems";
-        defaultParameters.language = "javaScript";
-        defaultParameters.jsCode = "return $input.all();";
+      try {
+        const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(nodeType)}/defaults`);
+        if (defaultsRes.ok) {
+          const defaultsData = await defaultsRes.json();
+          defaultParameters = defaultsData.defaults || {};
+        }
+      } catch (error) {
+        console.warn("Failed to load node defaults:", error);
+        // Continue with empty defaults if fetch fails
       }
 
       try {
@@ -332,7 +339,7 @@ export const FlowEditor: React.FC = () => {
         toast.error(error instanceof Error ? error.message : "Failed to add node");
       }
     },
-    [flowId, workflow, generateUniqueNodeName, addNodeMutation]
+    [flowId, workflow, generateUniqueNodeName, addNodeMutation],
   );
 
   // Handle node selection from palette (click)
@@ -349,7 +356,7 @@ export const FlowEditor: React.FC = () => {
 
       await addNodeAtPosition(nodeType, centerX, centerY);
     },
-    [flowId, workflow, pan, zoom, canvasRef, addNodeAtPosition]
+    [flowId, workflow, pan, zoom, canvasRef, addNodeAtPosition],
   );
 
   // Handle drag & drop from palette
@@ -369,7 +376,7 @@ export const FlowEditor: React.FC = () => {
 
       addNodeAtPosition(nodeType, x, y);
     },
-    [pan, zoom, canvasRef, addNodeAtPosition]
+    [pan, zoom, canvasRef, addNodeAtPosition],
   );
 
   const handleCanvasDragOver = useCallback((e: React.DragEvent) => {
@@ -1348,7 +1355,7 @@ export const FlowEditor: React.FC = () => {
       e.preventDefault();
       setNodesPaletteOpen(true);
     },
-    { enableOnFormTags: false }
+    { enableOnFormTags: false },
   );
 
   // Delete hotkeys: Backspace, Delete, Ctrl+D

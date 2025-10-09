@@ -1139,7 +1139,8 @@
 				"text": "={{ $json.status_message }}",
 				"additionalFields": {
 					"appendAttribution": false
-				}
+				},
+				"resource": "chat"
 			},
 			"type": "n8n-nodes-base.telegram",
 			"typeVersion": 1.2,

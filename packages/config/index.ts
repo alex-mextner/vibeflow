@@ -37,6 +37,59 @@ const gitService = new GitService(gitRoot);
 // Load all configs on startup
 await manager.loadAll();
 
+// Load node descriptions for providing defaults
+// Import NodeLoader and builtin nodes from core package
+const { NodeLoader } = await import('../core/src/engine/node-loader.ts');
+const {
+  Code,
+  HttpRequest,
+  If,
+  Markdown,
+  SplitInBatches,
+  SplitOut,
+  Switch,
+  Telegram,
+  Wait,
+  Webhook,
+} = await import('../core/src/index.ts');
+
+// Import LangChain nodes
+const {
+  Agent,
+  DocumentDefaultDataLoader,
+  EmbeddingsHuggingFaceInference,
+  OpenRouterLlm,
+  OutputParserStructured,
+  TextSplitterCharacterTextSplitter,
+  VectorStoreInMemory,
+} = await import('../core/contrib/nodes/langchain/index.ts');
+
+// Build builtin node registry
+const builtinNodes = {
+  "n8n-nodes-base.wait": Wait,
+  "n8n-nodes-base.if": If,
+  "n8n-nodes-base.code": Code,
+  "n8n-nodes-base.httpRequest": HttpRequest,
+  "n8n-nodes-base.switch": Switch,
+  "n8n-nodes-base.splitOut": SplitOut,
+  "n8n-nodes-base.webhook": Webhook,
+  "n8n-nodes-base.telegram": Telegram,
+  "n8n-nodes-base.markdown": Markdown,
+  "n8n-nodes-base.splitInBatches": SplitInBatches,
+  "@n8n/n8n-nodes-langchain.lmChatOpenRouter": OpenRouterLlm,
+  "@n8n/n8n-nodes-langchain.agent": Agent,
+  "@n8n/n8n-nodes-langchain.outputParserStructured": OutputParserStructured,
+  "@n8n/n8n-nodes-langchain.documentDefaultDataLoader": DocumentDefaultDataLoader,
+  "@n8n/n8n-nodes-langchain.vectorStoreInMemory": VectorStoreInMemory,
+  "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference": EmbeddingsHuggingFaceInference,
+  "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter": TextSplitterCharacterTextSplitter,
+};
+
+const nodeLoader = new NodeLoader(gitRoot);
+const { registry: nodeRegistry } = await nodeLoader.loadExternalNodes(builtinNodes);
+
+console.log(`📦 Loaded ${Object.keys(nodeRegistry).length} node types for defaults`);
+
 // WebSocket clients with their subscribed workflow IDs
 const clients = new Map<ServerWebSocket, Set<string>>();
 
@@ -358,6 +411,43 @@ const server = Bun.serve({
     if (url.pathname === "/cancel-commit" && method === "POST") {
       gitService.clearPendingCommit();
       return jsonResponse({ success: true });
+    }
+
+    // GET /nodes/:nodeType/defaults - get default parameters for a node type
+    const nodeDefaultsMatch = url.pathname.match(/^\/nodes\/([^/]+)\/defaults$/);
+    if (nodeDefaultsMatch && method === "GET") {
+      const nodeType = decodeURIComponent(nodeDefaultsMatch[1] || '');
+      const NodeClass = nodeRegistry[nodeType];
+
+      if (!NodeClass) {
+        return jsonResponse({ error: `Node type '${nodeType}' not found` }, 404);
+      }
+
+      try {
+        const instance = new NodeClass();
+        const description = instance.description;
+
+        // Extract default values from properties
+        const defaults: Record<string, any> = {};
+
+        if (description?.properties) {
+          for (const prop of description.properties) {
+            if (prop.default !== undefined) {
+              defaults[prop.name] = prop.default;
+            }
+          }
+        }
+
+        return jsonResponse({
+          nodeType,
+          defaults,
+          properties: description?.properties || [],
+        });
+      } catch (error) {
+        return jsonResponse({
+          error: `Failed to get defaults: ${error instanceof Error ? error.message : String(error)}`
+        }, 500);
+      }
     }
 
     return new Response("Not found", { status: 404, headers: corsHeaders });

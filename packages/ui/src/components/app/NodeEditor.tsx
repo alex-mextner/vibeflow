@@ -14,16 +14,38 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "../ui/alert-dialog";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "../ui/select";
 
 // Recursive parameter form component
 interface ParameterFormProps {
 	parameters: Record<string, any>;
+	defaults?: Record<string, any>;
+	properties?: Array<{
+		name: string;
+		type: string;
+		displayName?: string;
+		options?: Array<{ name: string; value: any; description?: string }>;
+		[key: string]: any;
+	}>;
 	onChange: (path: string, value: any) => void;
 	prefix?: string;
 	isDark?: boolean;
 }
 
-const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, prefix = "", isDark = false }) => {
+const ParameterForm: React.FC<ParameterFormProps> = ({
+	parameters,
+	defaults = {},
+	properties = [],
+	onChange,
+	prefix = "",
+	isDark = false
+}) => {
 	const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
 	const toggleCollapse = (key: string) => {
@@ -31,6 +53,14 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 	};
 
 	const renderField = (key: string, value: any, path: string) => {
+		// Get default value for this field
+		const defaultValue = defaults[key];
+		const isModified = defaultValue !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValue);
+
+		// Find property definition to check for options
+		const property = properties.find(p => p.name === key);
+		const hasOptions = property?.type === 'options' && property?.options && property.options.length > 0;
+
 		// Object or Array - render as collapsible section
 		if (value && typeof value === "object" && !Array.isArray(value)) {
 			const isCollapsed = collapsed[path];
@@ -46,7 +76,14 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 					</button>
 					{!isCollapsed && (
 						<div className={`ml-4 pl-3 border-l-2 ${isDark ? 'border-[#3e3e3e]' : 'border-gray-300'} space-y-3`}>
-							<ParameterForm parameters={value} onChange={onChange} prefix={path} isDark={isDark} />
+							<ParameterForm
+								parameters={value}
+								defaults={typeof defaultValue === 'object' && !Array.isArray(defaultValue) ? defaultValue : {}}
+								properties={properties}
+								onChange={onChange}
+								prefix={path}
+								isDark={isDark}
+							/>
 						</div>
 					)}
 				</div>
@@ -68,7 +105,19 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 		// Primitive values
 		return (
 			<div key={path} className="space-y-1">
-				<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{key}</label>
+				<label className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'} flex items-center gap-2`}>
+					{key}
+					{isModified && (
+						<span className={`text-xs ${isDark ? 'text-blue-400' : 'text-blue-600'}`} title={`Default: ${JSON.stringify(defaultValue)}`}>
+							(modified)
+						</span>
+					)}
+					{defaultValue !== undefined && !isModified && (
+						<span className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+							(default)
+						</span>
+					)}
+				</label>
 				{typeof value === "boolean" ? (
 					<label className="flex items-center gap-2">
 						<input
@@ -86,10 +135,30 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 						type="number"
 						value={value}
 						onChange={(e) => onChange(path, Number(e.target.value))}
-						className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+						placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : undefined}
+						className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'border-[#3e3e3e] bg-[#1E1E1E] text-white' : 'border-gray-300 bg-white text-gray-900'}`}
 					/>
 				) : typeof value === "string" ? (
 					(() => {
+						// Check if this is an options field (select)
+						if (hasOptions && property?.options) {
+							return (
+								<Select value={value} onValueChange={(newValue) => onChange(path, newValue)}>
+									<SelectTrigger className="w-full">
+										<SelectValue placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : 'Select...'} />
+									</SelectTrigger>
+									<SelectContent className="z-[200]">
+										{property.options.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							);
+						}
+
+						// Regular string input
 						const hasNewlines = value.includes('\n');
 						const newlineCount = (value.match(/\n/g) || []).length;
 						const isLongText = newlineCount > 10 || value.length > 100;
@@ -99,14 +168,16 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 								value={value}
 								onChange={(e) => onChange(path, e.target.value)}
 								rows={isLongText ? 15 : Math.min(newlineCount + 2, 6)}
-								className={`w-full px-2 py-1 text-sm border rounded font-mono resize-y ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+								placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : undefined}
+								className={`w-full px-2 py-1 text-sm border rounded font-mono resize-y ${isDark ? 'border-[#3e3e3e] bg-[#1E1E1E] text-white' : 'border-gray-300 bg-white text-gray-900'}`}
 							/>
 						) : (
 							<input
 								type="text"
 								value={value}
 								onChange={(e) => onChange(path, e.target.value)}
-								className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'bg-[#1E1E1E] border-[#3e3e3e] text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+								placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : undefined}
+								className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'border-[#3e3e3e] bg-[#1E1E1E] text-white' : 'border-gray-300 bg-white text-gray-900'}`}
 							/>
 						);
 					})()
@@ -119,9 +190,15 @@ const ParameterForm: React.FC<ParameterFormProps> = ({ parameters, onChange, pre
 		);
 	};
 
+	// Merge parameters with defaults to show all available fields
+	// Only merge at top level (prefix is empty), and only add primitive defaults
+	const allFields = prefix
+		? parameters // For nested objects, don't merge - use only actual parameters
+		: { ...defaults, ...parameters }; // At top level, merge defaults with parameters
+
 	return (
 		<>
-			{Object.entries(parameters).map(([key, value]) => {
+			{Object.entries(allFields).map(([key, value]) => {
 				const path = prefix ? `${prefix}.${key}` : key;
 				return renderField(key, value, path);
 			})}
@@ -160,6 +237,8 @@ const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
 	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
+	const [defaults, setDefaults] = useState<Record<string, any>>({});
+	const [properties, setProperties] = useState<Array<any>>([]);
 	const [loading, setLoading] = useState(true);
 	const editorRef = useRef<any>(null);
 	const monacoRef = useRef<any>(null);
@@ -176,15 +255,24 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	useEffect(() => {
 		if (!node) return;
 
-		// Load node data from config API
+		// Load node data and defaults from config API
 		const loadNode = async () => {
 			try {
-				const res = await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`);
-				if (res.ok) {
-					const nodeData = await res.json();
+				// Load node parameters
+				const nodeRes = await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`);
+				if (nodeRes.ok) {
+					const nodeData = await nodeRes.json();
 					const initialParams = nodeData.parameters || {};
 					setParameters(initialParams);
 					setOriginalParameters(initialParams);
+				}
+
+				// Load node defaults and properties
+				const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+				if (defaultsRes.ok) {
+					const defaultsData = await defaultsRes.json();
+					setDefaults(defaultsData.defaults || {});
+					setProperties(defaultsData.properties || []);
 				}
 			} catch (err) {
 				console.error("Failed to load node:", err);
@@ -385,26 +473,63 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 							{/* Center - Code Editor or Parameters Editor & Settings */}
 							<Panel defaultSize={60} minSize={30}>
 								{isCodeNode ? (
-									/* Code Node - Just Monaco with JavaScript code */
-									<Editor
-										height="100%"
-										defaultLanguage="javascript"
-										value={parameters.jsCode || ""}
-										onChange={(value) => handleFormChange("jsCode", value || "")}
-										theme={isDark ? "vs-dark" : "vs"}
-										onMount={handleEditorDidMount}
-										options={{
-											minimap: { enabled: true },
-											fontSize: 14,
-											lineNumbers: "on",
-											roundedSelection: true,
-											scrollBeyondLastLine: false,
-											automaticLayout: true,
-											tabSize: 2,
-											quickSuggestions: true,
-											suggestOnTriggerCharacters: true,
-										}}
-									/>
+									/* Code Node - Code Editor + Settings */
+									<PanelGroup direction="vertical">
+										{/* Top - JavaScript Code Editor */}
+										<Panel defaultSize={70} minSize={40}>
+											<div className="h-full flex flex-col">
+												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+														CODE
+													</h3>
+												</div>
+												<div className="flex-1">
+													<Editor
+														height="100%"
+														defaultLanguage="javascript"
+														value={parameters.jsCode || ""}
+														onChange={(value) => handleFormChange("jsCode", value || "")}
+														theme={isDark ? "vs-dark" : "vs"}
+														onMount={handleEditorDidMount}
+														options={{
+															minimap: { enabled: true },
+															fontSize: 14,
+															lineNumbers: "on",
+															roundedSelection: true,
+															scrollBeyondLastLine: false,
+															automaticLayout: true,
+															tabSize: 2,
+															quickSuggestions: true,
+															suggestOnTriggerCharacters: true,
+														}}
+													/>
+												</div>
+											</div>
+										</Panel>
+
+										<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
+
+										{/* Bottom - Settings Form */}
+										<Panel defaultSize={30} minSize={15}>
+											<div className={`h-full flex flex-col ${isDark ? 'bg-[#2a2a2a]' : 'bg-gray-50'}`}>
+												<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+													<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+														SETTINGS
+													</h3>
+												</div>
+												<div className="flex-1 overflow-auto p-4 space-y-3">
+													{/* Filter out jsCode from both parameters and defaults for code nodes */}
+													<ParameterForm
+														parameters={Object.fromEntries(Object.entries(parameters).filter(([key]) => key !== 'jsCode'))}
+														defaults={Object.fromEntries(Object.entries(defaults).filter(([key]) => key !== 'jsCode'))}
+														properties={properties.filter(p => p.name !== 'jsCode')}
+														onChange={handleFormChange}
+														isDark={isDark}
+													/>
+												</div>
+											</div>
+										</Panel>
+									</PanelGroup>
 								) : (
 									/* Other Nodes - Parameters JSON + Settings Form */
 									<PanelGroup direction="vertical">
@@ -451,7 +576,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 													</h3>
 												</div>
 												<div className="flex-1 overflow-auto p-4 space-y-3">
-													<ParameterForm parameters={parameters} onChange={handleFormChange} isDark={isDark} />
+													<ParameterForm parameters={parameters} defaults={defaults} properties={properties} onChange={handleFormChange} isDark={isDark} />
 												</div>
 											</div>
 										</Panel>
