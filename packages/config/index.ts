@@ -93,6 +93,12 @@ console.log(`📦 Loaded ${Object.keys(nodeRegistry).length} node types for defa
 // WebSocket clients with their subscribed workflow IDs
 const clients = new Map<ServerWebSocket, Set<string>>();
 
+// Cache previous workflow states to detect drawing-only changes
+const previousWorkflows = new Map<string, any>();
+
+// Debounce git status checks per workflow (avoid spamming git)
+const gitStatusTimeouts = new Map<string, NodeJS.Timeout>();
+
 const server = Bun.serve({
   port: PORT,
 
@@ -468,9 +474,61 @@ const server = Bun.serve({
         if (subscriptions) {
           subscriptions.add(data.workflowId);
 
+          // Initialize previous workflow state if not exists
+          if (!previousWorkflows.has(data.workflowId)) {
+            previousWorkflows.set(data.workflowId, manager.getWorkflow(data.workflowId));
+          }
+
           // Set up watcher for this workflow if not already watching
           manager.watch(data.workflowId, async () => {
             const workflow = manager.getWorkflow(data.workflowId);
+            const previousWorkflow = previousWorkflows.get(data.workflowId);
+
+            // Check if only drawings changed
+            const isDrawingsOnlyChange = (() => {
+              if (!previousWorkflow || !workflow) return false;
+
+              // Create copies without drawings for comparison
+              const { drawings: _prevDrawings, ...prevWithoutDrawings } = previousWorkflow;
+              const { drawings: _currDrawings, ...currWithoutDrawings } = workflow;
+
+              // Deep compare everything except drawings
+              const prevJson = JSON.stringify(prevWithoutDrawings);
+              const currJson = JSON.stringify(currWithoutDrawings);
+              const drawingsChanged = JSON.stringify(_prevDrawings) !== JSON.stringify(_currDrawings);
+
+              return prevJson === currJson && drawingsChanged;
+            })();
+
+            // Update cache
+            previousWorkflows.set(data.workflowId, workflow);
+
+            // Skip WS broadcast if only drawings changed
+            if (isDrawingsOnlyChange) {
+              // Still update git status (debounced) even for drawing-only changes
+              const existingTimeout = gitStatusTimeouts.get(data.workflowId);
+              if (existingTimeout) clearTimeout(existingTimeout);
+
+              const timeout = setTimeout(async () => {
+                const filepath = `packages/config/configs/${data.workflowId}.json`;
+                const hasChanges = await gitService.hasFileChanges(filepath);
+
+                clients.forEach((subs, client) => {
+                  if (subs.has(data.workflowId)) {
+                    client.send(JSON.stringify({
+                      type: "git-status",
+                      data: {
+                        workflowId: data.workflowId,
+                        hasChanges
+                      }
+                    }));
+                  }
+                });
+              }, 1000); // Check git status 1s after last drawing change
+
+              gitStatusTimeouts.set(data.workflowId, timeout);
+              return;
+            }
 
             // Check if this specific file has git changes
             const filepath = `packages/config/configs/${data.workflowId}.json`;

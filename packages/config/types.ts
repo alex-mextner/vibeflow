@@ -40,6 +40,29 @@ export interface N8nWorkflowMeta {
 	templateCredsSetupCompleted?: boolean;
 }
 
+export interface DrawingStroke {
+	id: string;
+	points: [number, number][];
+	color: string;
+	width: number;
+	timestamp: number;
+}
+
+export interface DrawingText {
+	id: string;
+	x: number;
+	y: number;
+	text: string;
+	color: string;
+	fontSize: number;
+	timestamp: number;
+}
+
+export interface DrawingsData {
+	strokes: DrawingStroke[];
+	texts: DrawingText[];
+}
+
 export interface N8nWorkflow {
 	id: string;
 	name: string;
@@ -51,6 +74,7 @@ export interface N8nWorkflow {
 	meta?: N8nWorkflowMeta;
 	pinData?: N8nPinData;
 	tags?: string[];
+	drawings?: DrawingsData;
 }
 
 export interface ValidationError {

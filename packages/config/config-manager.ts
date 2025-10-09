@@ -9,6 +9,7 @@ export class ConfigManager {
 	private watchers: Map<string, Set<() => void>> = new Map();
 	private fileWatchers: Map<string, any> = new Map();
 	private dirWatcher: any = null;
+	private fileWatcherTimeouts: Map<string, NodeJS.Timeout> = new Map();
 
 	constructor(configDir: string) {
 		this.configDir = configDir;
@@ -308,13 +309,26 @@ export class ConfigManager {
 			const fs = await import('node:fs');
 			const watcher = fs.watch(filePath, async (eventType) => {
 				if (eventType === 'change') {
-					try {
-						const workflow = await this.readFile(filePath);
-						this.workflows.set(id, workflow);
-						this.notifyWatchers(id);
-					} catch (err) {
-						console.error(`Failed to reload ${id}:`, err);
+					// Debounce file watcher to prevent multiple callbacks from a single file change
+					// fs.watch fires multiple events (open, write, write, close) for single save
+					const existingTimeout = this.fileWatcherTimeouts.get(id);
+					if (existingTimeout) {
+						clearTimeout(existingTimeout);
 					}
+
+					const timeout = setTimeout(async () => {
+						try {
+							const workflow = await this.readFile(filePath);
+							this.workflows.set(id, workflow);
+							this.notifyWatchers(id);
+						} catch (err) {
+							console.error(`Failed to reload ${id}:`, err);
+						} finally {
+							this.fileWatcherTimeouts.delete(id);
+						}
+					}, 100);
+
+					this.fileWatcherTimeouts.set(id, timeout);
 				}
 			});
 			this.fileWatchers.set(id, watcher);
@@ -514,6 +528,13 @@ export class ConfigManager {
 
 		// Remove from memory
 		this.workflows.delete(id);
+
+		// Clear any pending timeouts
+		const timeout = this.fileWatcherTimeouts.get(id);
+		if (timeout) {
+			clearTimeout(timeout);
+			this.fileWatcherTimeouts.delete(id);
+		}
 
 		// Stop watching file
 		const watcher = this.fileWatchers.get(id);

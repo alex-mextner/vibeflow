@@ -321,20 +321,34 @@ export const FlowEditor: React.FC = () => {
     }
   }, [workflow?.drawings]);
 
-  // Save drawings to workflow (debounced)
+  // Debounced save drawings to server (wait 500ms after last change)
+  const saveDrawingsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   const saveDrawings = useCallback(
     async (newDrawings: { strokes: DrawingStroke[]; texts: DrawingText[] }) => {
       if (!flowId || !workflow) return;
 
-      try {
-        await configApi.updateWorkflow(flowId, {
-          ...workflow,
-          drawings: newDrawings,
-        });
-      } catch (error) {
-        console.error("Failed to save drawings:", error);
-        toast.error("Failed to save drawings");
+      console.log('[FlowEditor] saveDrawings scheduled (debounced 500ms)');
+
+      // Clear previous timeout
+      if (saveDrawingsTimeoutRef.current) {
+        clearTimeout(saveDrawingsTimeoutRef.current);
       }
+
+      // Set new timeout - save 500ms after last change
+      saveDrawingsTimeoutRef.current = setTimeout(async () => {
+        console.log('[FlowEditor] saveDrawings executing HTTP PATCH');
+        try {
+          await configApi.updateWorkflow(flowId, {
+            ...workflow,
+            drawings: newDrawings,
+          });
+          console.log('[FlowEditor] saveDrawings completed');
+        } catch (error) {
+          console.error("Failed to save drawings:", error);
+          toast.error("Failed to save drawings");
+        }
+      }, 500);
     },
     [flowId, workflow]
   );
@@ -378,6 +392,7 @@ export const FlowEditor: React.FC = () => {
 
   const handleItemsErase = useCallback(
     (itemIds: string[]) => {
+      console.log('[FlowEditor] handleItemsErase called with', itemIds.length, 'items');
       const idsSet = new Set(itemIds);
       const newDrawings = {
         strokes: drawings.strokes.filter((s) => !idsSet.has(s.id)),
