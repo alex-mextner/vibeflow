@@ -190,12 +190,14 @@ interface FlowEditorProps {
   workflowData?: any; // Override workflow data (for execution viewer)
   executionData?: {
     nodeStates: Array<{
+      id?: number;
       node_id: string;
       node_name: string;
       status: string;
       input_data?: string;
       output_data?: string;
       error_message?: string;
+      error_stack?: string;
     }>;
   };
   executionMode?: {
@@ -217,8 +219,64 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // WebSocket for config updates (auto-reload workflow when changed)
   useConfigWebSocket({ workflowId: flowId });
 
-  // WebSocket for execution status updates
-  const { getNodeStatus, getNodeData, lastMessage } = useExecutionWebSocket();
+  // WebSocket for execution status updates (only for live executions)
+  const { getNodeStatus: getNodeStatusWS, getNodeData: getNodeDataWS, lastMessage } = useExecutionWebSocket();
+
+  // Create functions that use executionData if in readonly mode, otherwise use WebSocket
+  const getNodeStatus = (nodeId: string): string => {
+    if (executionData?.nodeStates) {
+      // Get the last state for this node (most recent by created_at or id)
+      const nodeStates = executionData.nodeStates.filter((state) => state.node_id === nodeId);
+      if (nodeStates.length > 0) {
+        // Sort by id (descending) to get the most recent state
+        const latestState = nodeStates.sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+        return latestState.status;
+      }
+      return "idle";
+    }
+    return getNodeStatusWS(nodeId);
+  };
+
+  const getNodeData = (nodeId: string): any => {
+    if (executionData?.nodeStates) {
+      // Get the last state for this node with output data
+      const nodeStates = executionData.nodeStates.filter((state) => state.node_id === nodeId);
+      if (nodeStates.length > 0) {
+        const latestState = nodeStates.sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+
+        let input = null;
+        let output = null;
+        let error = null;
+
+        if (latestState.input_data) {
+          try {
+            input = JSON.parse(latestState.input_data);
+          } catch (e) {
+            console.warn("Failed to parse input_data:", e);
+          }
+        }
+
+        if (latestState.output_data) {
+          try {
+            output = JSON.parse(latestState.output_data);
+          } catch (e) {
+            console.warn("Failed to parse output_data:", e);
+          }
+        }
+
+        if (latestState.error_message) {
+          error = {
+            message: latestState.error_message,
+            stack: latestState.error_stack,
+          };
+        }
+
+        return { input, output, error };
+      }
+      return null;
+    }
+    return getNodeDataWS(nodeId);
+  };
 
   // Track current execution ID for agent iterations
   const [currentExecutionId, setCurrentExecutionId] = useState<string | null>(null);
