@@ -270,11 +270,26 @@ interface NodeEditorProps {
 	workflowId: string;
 	onClose: () => void;
 	localHistory?: ReturnType<typeof useLocalHistory>;
+	executionMode?: {
+		executionId: string;
+		workflowId: string;
+	};
+	executionData?: {
+		nodeStates: Array<{
+			node_id: string;
+			node_name: string;
+			status: string;
+			input_data?: string;
+			output_data?: string;
+			error_message?: string;
+		}>;
+	};
 }
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
+const CORE_API = "http://localhost:7576";
 
-export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory }) => {
+export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
 	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
 	const [defaults, setDefaults] = useState<Record<string, any>>({});
@@ -521,8 +536,28 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		});
 	};
 
-	// Get display output - prefer node.output (from execution), fallback to pinData
-	const displayOutput = node?.output || (workflow?.pinData?.[node?.name || '']);
+	// Get display output
+	// Priority: node.output (real-time) > executionData (viewing execution) > pinData (pinned)
+	let displayOutput = node?.output;
+
+	// If in execution mode and no real-time output, load from executionData
+	if (!displayOutput && executionMode && executionData && node) {
+		const nodeState = executionData.nodeStates.find(
+			(state) => state.node_name === node.name
+		);
+		if (nodeState?.output_data) {
+			try {
+				displayOutput = JSON.parse(nodeState.output_data);
+			} catch (err) {
+				console.error("Failed to parse execution output:", err);
+			}
+		}
+	}
+
+	// Fallback to pinData
+	if (!displayOutput) {
+		displayOutput = workflow?.pinData?.[node?.name || ''];
+	}
 
 	// Pin data handler
 	const handlePinData = useCallback(async () => {
@@ -558,6 +593,35 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 			toast.error(`Failed to pin data: ${err instanceof Error ? err.message : String(err)}`);
 		}
 	}, [node, workflow, displayOutput, workflowId]);
+
+	// Pin to workflow from execution mode
+	const handlePinToWorkflow = useCallback(async () => {
+		if (!node || !executionMode || !displayOutput) return;
+
+		const url = `${CORE_API}/api/executions/${executionMode.executionId}/pin-node`;
+
+		try {
+			const response = await fetch(url, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					nodeName: node.name,
+					workflowId: executionMode.workflowId,
+				}),
+			});
+
+			if (!response.ok) {
+				const errorData = await response.json();
+				throw new Error(errorData.error || `HTTP ${response.status}`);
+			}
+
+			const result = await response.json();
+			toast.success(result.message || `Pinned output to workflow for "${node.name}"`);
+		} catch (err) {
+			console.error("Failed to pin to workflow:", err);
+			toast.error(`Failed to pin: ${err instanceof Error ? err.message : String(err)}`);
+		}
+	}, [node, executionMode, displayOutput]);
 
 	if (!node) return null;
 
@@ -791,7 +855,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 														<span>Unpin</span>
 													</button>
 												)}
-												{displayOutput && !workflow?.pinData?.[node?.name || ''] && (
+												{/* Pin button - different behavior for execution mode */}
+												{displayOutput && !executionMode && !workflow?.pinData?.[node?.name || ''] && (
 													<button
 														type="button"
 														onClick={handlePinData}
@@ -800,6 +865,18 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 													>
 														<HiOutlineMapPin size={14} />
 														<span>Pin</span>
+													</button>
+												)}
+												{/* Pin to Workflow button - only in execution mode */}
+												{displayOutput && executionMode && (
+													<button
+														type="button"
+														onClick={handlePinToWorkflow}
+														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-green-400' : 'hover:bg-gray-200 text-gray-600 hover:text-green-600'}`}
+														title="Pin this output data to workflow"
+													>
+														<HiOutlineMapPin size={14} />
+														<span>Pin to Workflow</span>
 													</button>
 												)}
 											</div>

@@ -198,9 +198,13 @@ interface FlowEditorProps {
       error_message?: string;
     }>;
   };
+  executionMode?: {
+    executionId: string;
+    workflowId: string;
+  };
 }
 
-export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workflowData, executionData }) => {
+export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workflowData, executionData, executionMode }) => {
   const { flowId } = useParams<{ flowId: string }>();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
@@ -3313,7 +3317,14 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       )}
 
       {/* Node Editor */}
-      <NodeEditor node={selectedNode} workflowId={flowId || ""} onClose={() => setSelectedNode(null)} localHistory={localHistory} />
+      <NodeEditor
+        node={selectedNode}
+        workflowId={flowId || ""}
+        onClose={() => setSelectedNode(null)}
+        localHistory={localHistory}
+        executionMode={executionMode}
+        executionData={executionData}
+      />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

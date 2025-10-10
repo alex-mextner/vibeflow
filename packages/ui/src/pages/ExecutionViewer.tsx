@@ -149,6 +149,10 @@ export function ExecutionViewer() {
         executionData={{
           nodeStates: execution.nodeStates,
         }}
+        executionMode={{
+          executionId: execution.id,
+          workflowId: execution.workflow_id,
+        }}
       />
     </div>
   );
