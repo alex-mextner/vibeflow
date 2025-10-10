@@ -392,7 +392,6 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
         role="img"
         aria-label="Connection line"
         data-connection-line="true"
-        style={{ pointerEvents: "auto" }}
       >
         {/* Невидимая толстая линия для определения попадания курсора */}
         <path
