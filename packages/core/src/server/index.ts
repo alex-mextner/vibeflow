@@ -547,7 +547,7 @@ export class VibeflowServer {
                     }),
                     {
                       status: 405,
-                      headers: { "Content-Type": "application/json" },
+                      headers: { ...corsHeaders, "Content-Type": "application/json" },
                     }
                   );
                 }
@@ -571,13 +571,13 @@ export class VibeflowServer {
                     JSON.stringify(result.body || result),
                     {
                       status: result.status || 200,
-                      headers: { "Content-Type": "application/json" },
+                      headers: { ...corsHeaders, "Content-Type": "application/json" },
                     }
                   );
                 }
 
                 return new Response(JSON.stringify(result), {
-                  headers: { "Content-Type": "application/json" },
+                  headers: { ...corsHeaders, "Content-Type": "application/json" },
                 });
               } catch (error) {
                 console.error("Activation webhook error:", error);
@@ -587,7 +587,7 @@ export class VibeflowServer {
                   }),
                   {
                     status: 500,
-                    headers: { "Content-Type": "application/json" },
+                    headers: { ...corsHeaders, "Content-Type": "application/json" },
                   }
                 );
               }
@@ -606,7 +606,7 @@ export class VibeflowServer {
                 JSON.stringify({ error: `Webhook not found: ${webhookPath}` }),
                 {
                   status: 404,
-                  headers: { "Content-Type": "application/json" },
+                  headers: { ...corsHeaders, "Content-Type": "application/json" },
                 }
               );
             }
@@ -637,7 +637,7 @@ export class VibeflowServer {
               message: "Workflow resumed in background",
               executionId
             }), {
-              headers: { "Content-Type": "application/json" },
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
             });
           } catch (error) {
             console.error("Webhook error:", error);
@@ -647,7 +647,7 @@ export class VibeflowServer {
               }),
               {
                 status: 500,
-                headers: { "Content-Type": "application/json" },
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
               }
             );
           }

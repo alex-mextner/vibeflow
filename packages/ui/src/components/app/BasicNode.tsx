@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { HiOutlineMapPin } from "react-icons/hi2";
 import { cn } from "@/lib/utils";
 import "./BasicNode.css";
 import "./NodeStatus.css";
@@ -23,6 +24,8 @@ interface BasicNodeProps {
   isDragging?: boolean; // Whether a connection is being dragged
   dragSourcePortType?: PortType | null; // Type of port being dragged from
   dragSourceNodeId?: string | null; // ID of node being dragged from
+  isPinned?: boolean; // Whether node has pinned data
+  onPinClick?: (e: React.MouseEvent) => void; // Handler for pin button
 }
 
 const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
@@ -107,7 +110,9 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   approachingPortId = null,
   isDragging = false,
   dragSourcePortType = null,
-  dragSourceNodeId = null
+  dragSourceNodeId = null,
+  isPinned = false,
+  onPinClick
 }) => {
   const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -166,7 +171,7 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   };
 
   return (
-    <div className="basic-node">
+    <div className="basic-node group">
       <div className={cn(
         "node-square",
         variant === "Webhook" ? "webhook-node" : "default-node",
@@ -188,7 +193,30 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
             </svg>
           </button>
         ) : (
-          <NodeIcon variant={variant} />
+          <>
+            <NodeIcon variant={variant} />
+            {isPinned && (
+              <div
+                className="absolute top-1 right-1 w-5 h-5 flex items-center justify-center bg-blue-500 rounded-full text-white"
+                title="Node has pinned data"
+              >
+                <HiOutlineMapPin size={12} />
+              </div>
+            )}
+          </>
+        )}
+        {onPinClick && !showPlayButton && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinClick(e);
+            }}
+            className="absolute top-[-24px] right-[-8px] w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded-full transition-colors opacity-0 group-hover:opacity-100 pointer-events-auto cursor-pointer z-10"
+            title={isPinned ? "Edit pinned data" : "Pin data"}
+          >
+            <HiOutlineMapPin size={14} />
+          </button>
         )}
         {!hideInputPort && (
           <div
@@ -247,6 +275,7 @@ export const BasicNode = memo(BasicNodeComponent, (prevProps, nextProps) => {
     prevProps.isDragging === nextProps.isDragging &&
     prevProps.dragSourcePortType === nextProps.dragSourcePortType &&
     prevProps.dragSourceNodeId === nextProps.dragSourceNodeId &&
-    prevProps.connectedPorts === nextProps.connectedPorts // Set reference comparison is fine
+    prevProps.connectedPorts === nextProps.connectedPorts && // Set reference comparison is fine
+    prevProps.isPinned === nextProps.isPinned
   );
 });

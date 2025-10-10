@@ -101,6 +101,58 @@ export class WorkflowExecutor {
     additionalData: IWorkflowExecuteAdditionalData,
     mode: WorkflowExecuteMode
   ): Promise<INodeExecutionData[][]> {
+    const startTime = Date.now();
+
+    // Check if node has pinned data AND we're in test mode
+    if (additionalData.testMode && workflow.pinData && workflow.pinData[node.name]) {
+      const pinnedData = workflow.pinData[node.name];
+      const result = [pinnedData]; // Wrap in array for consistency
+
+      console.log(`📌 Using pinned data for node: ${node.name}`);
+
+      // Update node state: pinned (no actual execution)
+      this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        status: 'success',
+        input: inputData,
+        output: result,
+        startTime,
+        endTime: Date.now(),
+      });
+
+      // Broadcast node execution pinned
+      this.broadcastFn?.({
+        type: "node.execution.pinned",
+        executionId: additionalData.executionId || 'unknown',
+        nodeId: node.id || node.name,
+        nodeName: node.name,
+        timestamp: Date.now(),
+        duration: Date.now() - startTime,
+        output: result,
+      });
+
+      // Store node execution result (same as normal execution)
+      if (!runExecutionData.resultData) {
+        runExecutionData.resultData = { runData: {} };
+      }
+      if (!runExecutionData.resultData.runData) {
+        runExecutionData.resultData.runData = {};
+      }
+
+      runExecutionData.resultData.runData[node.name] = [{
+        startTime,
+        executionTime: Date.now() - startTime,
+        executionStatus: 'success' as const,
+        data: {
+          main: result,
+        },
+      }];
+
+      // Continue workflow execution with pinned data
+      return this.continueWorkflow(workflow, node, result, runExecutionData, additionalData, mode);
+    }
+
     const NodeClass = this.nodeRegistry[node.type];
     if (!NodeClass) {
       throw new Error(`Node type "${node.type}" not found in registry`);
@@ -117,8 +169,6 @@ export class WorkflowExecutor {
       additionalData,
       mode
     );
-
-    const startTime = Date.now();
 
     // Update node state: started
     this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
@@ -273,18 +323,25 @@ export class WorkflowExecutor {
     // Continue to next nodes based on which outputs have data
     const connections = workflow.connections[node.name];
     if (connections && connections.main) {
-      // Iterate through each output index
-      for (let outputIndex = 0; outputIndex < result.length; outputIndex++) {
-        const outputData = result[outputIndex];
-
-        // Skip empty outputs
-        if (!outputData || outputData.length === 0) {
+      // Iterate through all connection output indexes
+      for (let outputIndex = 0; outputIndex < connections.main.length; outputIndex++) {
+        const outputConnections = connections.main[outputIndex];
+        if (!outputConnections || outputConnections.length === 0) {
           continue;
         }
 
-        // Get connections for this specific output index
-        const outputConnections = connections.main[outputIndex];
-        if (!outputConnections || outputConnections.length === 0) {
+        // Get output data for this index
+        let outputData = result[outputIndex];
+
+        // If no data at this outputIndex and node returned only one output,
+        // use result[0] for all connections (common for simple nodes like Code)
+        // This handles cases where UI created connections at wrong outputIndex
+        if (!outputData && result.length === 1 && result[0]) {
+          outputData = result[0];
+        }
+
+        // Skip if no data
+        if (!outputData || outputData.length === 0) {
           continue;
         }
 
@@ -477,13 +534,26 @@ export class WorkflowExecutor {
     const responseMode = webhookNode.parameters.responseMode ||
       (webhookNode.parameters.options?.responseData === 'allEntries' ? 'lastNode' : 'onReceived');
 
-    if (responseMode === 'onReceived') {
-      return webhookResult.webhookResponse || { status: 'success' };
-    }
-
     // Continue workflow execution from webhook node
     const nextNodes = this.getNextNodes(workflow, webhookNode);
     if (nextNodes.length > 0 && webhookResult.workflowData) {
+      if (responseMode === 'onReceived') {
+        // Execute workflow in background, return immediate response
+        this.executeFromNode(
+          workflow,
+          nextNodes[0]!,
+          webhookResult.workflowData[0] || [],
+          runExecutionData,
+          additionalData,
+          'webhook'
+        ).catch(error => {
+          console.error('[WorkflowExecutor] Background execution error:', error);
+        });
+
+        return webhookResult.webhookResponse || { status: 'success' };
+      }
+
+      // responseMode === 'lastNode' - wait for execution to complete
       const finalResult = await this.executeFromNode(
         workflow,
         nextNodes[0]!,
@@ -493,13 +563,10 @@ export class WorkflowExecutor {
         'webhook'
       );
 
-      // Return last node's result as webhook response
-      if (responseMode === 'lastNode') {
-        return {
-          status: 200,
-          body: finalResult[0]?.map(item => item.json) || [],
-        };
-      }
+      return {
+        status: 200,
+        body: finalResult[0]?.map(item => item.json) || [],
+      };
     }
 
     return webhookResult.webhookResponse || { status: 'success' };

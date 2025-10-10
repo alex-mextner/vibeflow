@@ -3136,6 +3136,10 @@ export const FlowEditor: React.FC = () => {
                       isDragging={dragState.isDragging}
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
+                      isPinned={!!workflow?.pinData?.[node.name]}
+                      onPinClick={() => {
+                        toast.info(`Pin data editor for "${node.name}" coming soon`);
+                      }}
                     />
                   )}
                 </div>

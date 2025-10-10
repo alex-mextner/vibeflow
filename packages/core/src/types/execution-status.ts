@@ -5,6 +5,7 @@
 export type ExecutionStatusMessage =
   | NodeExecutionStarted
   | NodeExecutionFinished
+  | NodeExecutionPinned
   | NodeExecutionError
   | WorkflowExecutionStarted
   | WorkflowExecutionFinished
@@ -27,6 +28,16 @@ export interface NodeExecutionFinished {
   timestamp: number;
   duration: number;
   output?: any; // Output data from the node
+}
+
+export interface NodeExecutionPinned {
+  type: "node.execution.pinned";
+  executionId: string;
+  nodeId: string;
+  nodeName: string;
+  timestamp: number;
+  duration: number;
+  output?: any; // Pinned data used instead of execution
 }
 
 export interface NodeExecutionError {

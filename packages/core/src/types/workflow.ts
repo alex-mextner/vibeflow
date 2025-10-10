@@ -119,6 +119,8 @@ export interface IWorkflowExecuteAdditionalData {
   webhookTestBaseUrl?: string;
   /** Callback for streaming chunks (SSE) - internal use only */
   chunkHandler?: (chunk: any) => void;
+  /** Test mode - use pinned data instead of executing nodes */
+  testMode?: boolean;
 }
 
 export type WorkflowExecuteMode = 'integrated' | 'cli' | 'trigger' | 'webhook' | 'manual';

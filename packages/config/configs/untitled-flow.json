@@ -6,8 +6,8 @@
 			"name": "Code",
 			"type": "n8n-nodes-base.code",
 			"position": [
-				420,
-				-1000
+				700,
+				-860
 			],
 			"parameters": {
 				"mode": "runOnceForAllItems",
@@ -21,12 +21,12 @@
 			"name": "Webhook",
 			"type": "n8n-nodes-base.webhook",
 			"position": [
-				280,
-				-1000
+				560,
+				-860
 			],
 			"parameters": {
 				"httpMethod": "POST",
-				"path": "/untitles-flow",
+				"path": "/untitled-flow",
 				"responseMode": "onReceived",
 				"responseCode": 200,
 				"responseData": "allEntries",
@@ -39,8 +39,8 @@
 			"name": "Code 1",
 			"type": "n8n-nodes-base.code",
 			"position": [
-				560,
-				-1000
+				1020,
+				-860
 			],
 			"parameters": {
 				"mode": "runOnceForAllItems",
@@ -48,20 +48,52 @@
 				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json\n  }\n}"
 			},
 			"typeVersion": 1,
-			"id": "66938c76-2ee8-4295-a233-9b8a48197ddb"
+			"id": "f2871a4f-8c24-4e51-a4ea-00dcabfc885f"
+		},
+		{
+			"name": "Sticky Note",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				540,
+				-680
+			],
+			"parameters": {
+				"content": "# Sticker\nDouble click",
+				"color": 3,
+				"width": 240,
+				"height": 160
+			},
+			"typeVersion": 1,
+			"id": "74d6cb97-beb7-403e-a59a-9088f7d11deb"
+		},
+		{
+			"name": "Sticky Note 1",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				960,
+				-680
+			],
+			"parameters": {
+				"content": "# Sticker\nDouble click",
+				"color": 0,
+				"width": 240,
+				"height": 160
+			},
+			"typeVersion": 1,
+			"id": "ca6878da-1622-438e-bba2-7365a08b00c2"
 		}
 	],
 	"connections": {
 		"Code": {
 			"main": [
-				[],
 				[
 					{
 						"node": "Code 1",
 						"type": "main",
 						"index": 0
 					}
-				]
+				],
+				[]
 			]
 		},
 		"Webhook": {
@@ -77,5 +109,298 @@
 		}
 	},
 	"active": true,
-	"settings": {}
+	"settings": {},
+	"drawings": {
+		"strokes": [
+			{
+				"id": "stroke_1760094988655_0.19040210231672572",
+				"points": [
+					[
+						531,
+						-923
+					],
+					[
+						529,
+						-922
+					],
+					[
+						518,
+						-916
+					],
+					[
+						505,
+						-898
+					],
+					[
+						496,
+						-874
+					],
+					[
+						490,
+						-842
+					],
+					[
+						489,
+						-819
+					],
+					[
+						490,
+						-795
+					],
+					[
+						503,
+						-763
+					],
+					[
+						522,
+						-736
+					],
+					[
+						552,
+						-708
+					],
+					[
+						595,
+						-680
+					],
+					[
+						622,
+						-669
+					],
+					[
+						641,
+						-664
+					],
+					[
+						677,
+						-660
+					],
+					[
+						702,
+						-659
+					],
+					[
+						722,
+						-669
+					],
+					[
+						740,
+						-681
+					],
+					[
+						749,
+						-691
+					],
+					[
+						763,
+						-710
+					],
+					[
+						773,
+						-731
+					],
+					[
+						777,
+						-756
+					],
+					[
+						779,
+						-784
+					],
+					[
+						779,
+						-814
+					],
+					[
+						774,
+						-840
+					],
+					[
+						762,
+						-864
+					],
+					[
+						748,
+						-881
+					],
+					[
+						740,
+						-888
+					],
+					[
+						724,
+						-897
+					],
+					[
+						708,
+						-903
+					],
+					[
+						687,
+						-906
+					],
+					[
+						662,
+						-908
+					],
+					[
+						637,
+						-908
+					],
+					[
+						615,
+						-908
+					],
+					[
+						602,
+						-908
+					],
+					[
+						569,
+						-904
+					],
+					[
+						555,
+						-900
+					],
+					[
+						544,
+						-897
+					],
+					[
+						529,
+						-891
+					],
+					[
+						523,
+						-889
+					],
+					[
+						508,
+						-883
+					],
+					[
+						501,
+						-879
+					],
+					[
+						492,
+						-872
+					],
+					[
+						487,
+						-866
+					],
+					[
+						481,
+						-857
+					],
+					[
+						475,
+						-847
+					],
+					[
+						472,
+						-838
+					],
+					[
+						470,
+						-831
+					],
+					[
+						469,
+						-823
+					],
+					[
+						469,
+						-817
+					],
+					[
+						473,
+						-808
+					],
+					[
+						482,
+						-791
+					],
+					[
+						484,
+						-788
+					],
+					[
+						501,
+						-767
+					],
+					[
+						514,
+						-755
+					],
+					[
+						527,
+						-745
+					],
+					[
+						541,
+						-737
+					],
+					[
+						565,
+						-725
+					],
+					[
+						587,
+						-716
+					],
+					[
+						600,
+						-712
+					],
+					[
+						619,
+						-706
+					],
+					[
+						622,
+						-705
+					],
+					[
+						669,
+						-697
+					],
+					[
+						676,
+						-697
+					],
+					[
+						682,
+						-697
+					],
+					[
+						682,
+						-697
+					],
+					[
+						685,
+						-697
+					],
+					[
+						689,
+						-697
+					],
+					[
+						690,
+						-698
+					],
+					[
+						691,
+						-699
+					]
+				],
+				"color": "#FF4444",
+				"width": 4,
+				"timestamp": 1760094988655
+			}
+		],
+		"texts": []
+	}
 }
