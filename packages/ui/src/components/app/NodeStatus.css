@@ -128,12 +128,19 @@
   box-shadow: 0 0 8px rgba(30, 64, 175, 0.3);
 }
 
-/* Pinned state - purple with flash */
+/* Pinned state - bright purple with flash (during execution) */
 .node-pinned,
 .node-square.node-pinned,
 .ai-node-container.node-pinned {
   border-color: #7c3aed;
   animation: node-pinned-flash 0.6s ease-out;
+}
+
+/* Pinned idle state - pale purple (has pinData but not executing) */
+.node-pinned-idle,
+.node-square.node-pinned-idle,
+.ai-node-container.node-pinned-idle {
+  border-color: rgba(124, 58, 237, 0.3);
 }
 
 @media (prefers-color-scheme: light) {
@@ -166,5 +173,11 @@
   .node-square.node-pinned,
   .ai-node-container.node-pinned {
     border-color: #a855f7;
+  }
+
+  .node-pinned-idle,
+  .node-square.node-pinned-idle,
+  .ai-node-container.node-pinned-idle {
+    border-color: rgba(168, 85, 247, 0.3);
   }
 }

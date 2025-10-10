@@ -2915,9 +2915,9 @@ export const FlowEditor: React.FC = () => {
 
               let status = getNodeStatus(nodeId);
 
-              // If node has pinned data and no active execution status, show as pinned
+              // If node has pinned data and no active execution status, show as pinned-idle
               if (status === "idle" && workflow?.pinData?.[node.name]) {
-                status = "pinned";
+                status = "pinned-idle";
               }
 
               // Get node variant using pure function (defined outside component)

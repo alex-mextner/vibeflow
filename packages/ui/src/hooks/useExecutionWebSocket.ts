@@ -73,7 +73,8 @@ export type NodeExecutionStatus =
   | "idle"
   | "executing"
   | "success"
-  | "pinned"
+  | "pinned"  // Active pinned (during execution with animation)
+  | "pinned-idle"  // Has pinData but not executing (pale purple)
   | "error"
   | "paused";
 
