@@ -618,11 +618,54 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 			const result = await response.json();
 			toast.success(result.message || `Pinned output to workflow for "${node.name}"`);
+
+			// Reload workflow to get updated pinData
+			const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+			if (workflowRes.ok) {
+				const workflowData = await workflowRes.json();
+				setWorkflow(workflowData);
+			}
 		} catch (err) {
 			console.error("Failed to pin to workflow:", err);
 			toast.error(`Failed to pin: ${err instanceof Error ? err.message : String(err)}`);
 		}
-	}, [node, executionMode, displayOutput]);
+	}, [node, executionMode, displayOutput, workflowId]);
+
+	// Unpin from workflow
+	const handleUnpinFromWorkflow = useCallback(async () => {
+		if (!node || !workflow) return;
+
+		const url = `${CONFIG_API}/configs/${workflowId}?partial=true`;
+
+		try {
+			// Remove pinData for this node
+			const updatedPinData = { ...(workflow.pinData || {}) };
+			delete updatedPinData[node.name];
+
+			const response = await fetch(url, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					pinData: updatedPinData,
+				}),
+			});
+
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}`);
+			}
+
+			toast.success(`Unpinned data from "${node.name}"`);
+
+			// Update local workflow state
+			setWorkflow({
+				...workflow,
+				pinData: updatedPinData,
+			});
+		} catch (err) {
+			console.error("Failed to unpin from workflow:", err);
+			toast.error(`Failed to unpin: ${err instanceof Error ? err.message : String(err)}`);
+		}
+	}, [node, workflow, workflowId]);
 
 	if (!node) return null;
 
@@ -874,17 +917,29 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 														<span>Pin</span>
 													</button>
 												)}
-												{/* Pin to Workflow button - only in execution mode */}
-												{displayOutput && executionMode && (
-													<button
-														type="button"
-														onClick={handlePinToWorkflow}
-														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-green-400' : 'hover:bg-gray-200 text-gray-600 hover:text-green-600'}`}
-														title="Pin this output data to workflow"
-													>
-														<HiOutlineMapPin size={14} />
-														<span>Pin to Workflow</span>
-													</button>
+												{/* Pin/Unpin Workflow button */}
+												{displayOutput && (
+													workflow?.pinData?.[node.name] ? (
+														<button
+															type="button"
+															onClick={handleUnpinFromWorkflow}
+															className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-purple-400 hover:text-purple-300' : 'hover:bg-gray-200 text-purple-600 hover:text-purple-700'}`}
+															title="Remove pinned data from workflow"
+														>
+															<HiOutlineMapPin size={14} />
+															<span>Unpin from Workflow</span>
+														</button>
+													) : !readonly && executionMode ? (
+														<button
+															type="button"
+															onClick={handlePinToWorkflow}
+															className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-green-400' : 'hover:bg-gray-200 text-gray-600 hover:text-green-600'}`}
+															title="Pin this output data to workflow"
+														>
+															<HiOutlineMapPin size={14} />
+															<span>Pin to Workflow</span>
+														</button>
+													) : null
 												)}
 											</div>
 											<div className="flex-1 overflow-auto">
