@@ -1775,6 +1775,40 @@ export const FlowEditor: React.FC = () => {
   const handleDeleteNodes = async () => {
     if (selectedNodes.size === 0 && selectedConnections.size === 0) return;
 
+    // Save nodes and connections before deletion for undo
+    const nodesToDelete = workflow?.nodes.filter((n) => selectedNodes.has(n.id || n.name)) || [];
+
+    // Save connections related to deleted nodes
+    const connectionsToDelete: any = {};
+    if (workflow?.connections) {
+      for (const [sourceName, sourceConnections] of Object.entries(workflow.connections)) {
+        // Check if source node is being deleted OR any target nodes are being deleted
+        const sourceNode = workflow.nodes.find((n) => n.name === sourceName);
+        if (sourceNode && selectedNodes.has(sourceNode.id || sourceNode.name)) {
+          connectionsToDelete[sourceName] = sourceConnections;
+        } else {
+          // Check if any targets are being deleted
+          const filteredConnections: any = {};
+          for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+            const affectedConnections = (outputConnections as any[]).map((connectionGroup: any[]) =>
+              connectionGroup.filter((conn: any) => {
+                const targetNode = workflow.nodes.find((n) => n.name === conn.node);
+                return targetNode && selectedNodes.has(targetNode.id || targetNode.name);
+              })
+            ).filter((group: any[]) => group.length > 0);
+
+            if (affectedConnections.length > 0) {
+              filteredConnections[outputType] = affectedConnections;
+            }
+          }
+
+          if (Object.keys(filteredConnections).length > 0) {
+            connectionsToDelete[sourceName] = filteredConnections;
+          }
+        }
+      }
+    }
+
     try {
       const deletePromises: Promise<any>[] = [];
 
@@ -1859,6 +1893,15 @@ export const FlowEditor: React.FC = () => {
 
       await Promise.all(deletePromises);
 
+      // Add delete operation to history for undo
+      if (nodesToDelete.length > 0 || Object.keys(connectionsToDelete).length > 0) {
+        localHistory.addPatch({
+          type: 'deleteNodes',
+          nodes: nodesToDelete,
+          connections: connectionsToDelete,
+        });
+      }
+
       // Clear selection and close dialog
       // Workflow will auto-update via WebSocket
       setSelectedNodes(new Set());
@@ -1892,7 +1935,7 @@ export const FlowEditor: React.FC = () => {
 
         const filteredSourceConnections: Record<string, any> = {};
         for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
-          const filteredOutputConnections = outputConnections
+          const filteredOutputConnections = (outputConnections as any[])
             .map((connectionGroup: any[]) =>
               connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node))
             )
@@ -1911,7 +1954,7 @@ export const FlowEditor: React.FC = () => {
       // Filter pinData: only include data for selected nodes
       const filteredPinData: Record<string, any> = {};
       if (workflow.pinData) {
-        for (const nodeName of selectedNodeNames) {
+        for (const nodeName of Array.from(selectedNodeNames)) {
           if (workflow.pinData[nodeName]) {
             filteredPinData[nodeName] = workflow.pinData[nodeName];
           }
@@ -2092,7 +2135,7 @@ export const FlowEditor: React.FC = () => {
           updatedWorkflow.connections[newSourceName] = updatedWorkflow.connections[newSourceName] || {};
 
           for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
-            const remappedConnections = outputConnections.map((connectionGroup: any[]) =>
+            const remappedConnections = (outputConnections as any[]).map((connectionGroup: any[]) =>
               connectionGroup.map((conn: any) => ({
                 ...conn,
                 node: nameMapping[conn.node] || conn.node,
@@ -2174,31 +2217,68 @@ export const FlowEditor: React.FC = () => {
       }
 
       try {
-        console.log('[Undo] Applying revertPatch...');
-        const updatedWorkflow = revertPatch(workflow, patch);
-        console.log('[Undo] Updated workflow:', updatedWorkflow);
-
-        console.log('[Undo] Sending to server...');
-        await configApi.updateWorkflow(flowId, updatedWorkflow);
-        console.log('[Undo] Success!');
-
-        // Create descriptive message
         let message = "Change reverted";
-        if (patch.type === 'patchNode') {
-          // Find node name by ID
-          const node = workflow.nodes.find((n) => n.id === patch.nodeId);
-          const nodeName = node?.name || patch.nodeId;
 
-          if (patch.field === 'position') {
-            message = `"${nodeName}" position reverted`;
-          } else if (patch.field.startsWith('parameters.')) {
-            const param = patch.field.replace('parameters.', '');
-            message = `"${nodeName}" parameter "${param}" reverted`;
-          } else {
-            message = `"${nodeName}" ${patch.field} reverted`;
+        if (patch.type === 'deleteNodes') {
+          // Restore deleted nodes and connections
+          console.log('[Undo] Restoring deleted nodes and connections...');
+
+          // Get current workflow
+          const currentWorkflow = await configApi.getWorkflow(flowId);
+
+          // Restore nodes
+          for (const nodeData of patch.nodes) {
+            currentWorkflow.nodes.push(nodeData);
           }
-        } else if (patch.type === 'patchRoot') {
-          message = `Workflow ${patch.field} reverted`;
+
+          // Restore connections
+          for (const [sourceName, sourceConnections] of Object.entries(patch.connections)) {
+            if (!currentWorkflow.connections[sourceName]) {
+              currentWorkflow.connections[sourceName] = {};
+            }
+
+            for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+              if (!currentWorkflow.connections[sourceName][outputType]) {
+                currentWorkflow.connections[sourceName][outputType] = [];
+              }
+
+              // Merge connections
+              for (const connectionGroup of outputConnections as any[]) {
+                currentWorkflow.connections[sourceName][outputType].push(connectionGroup);
+              }
+            }
+          }
+
+          await configApi.updateWorkflow(flowId, currentWorkflow);
+          console.log('[Undo] Success!');
+          message = `Restored ${patch.nodes.length} node${patch.nodes.length !== 1 ? 's' : ''}`;
+        } else {
+          // Handle patch-based undo (existing logic)
+          console.log('[Undo] Applying revertPatch...');
+          const updatedWorkflow = revertPatch(workflow, patch);
+          console.log('[Undo] Updated workflow:', updatedWorkflow);
+
+          console.log('[Undo] Sending to server...');
+          await configApi.updateWorkflow(flowId, updatedWorkflow);
+          console.log('[Undo] Success!');
+
+          // Create descriptive message
+          if (patch.type === 'patchNode') {
+            // Find node name by ID
+            const node = workflow.nodes.find((n) => n.id === patch.nodeId);
+            const nodeName = node?.name || patch.nodeId;
+
+            if (patch.field === 'position') {
+              message = `"${nodeName}" position reverted`;
+            } else if (patch.field.startsWith('parameters.')) {
+              const param = patch.field.replace('parameters.', '');
+              message = `"${nodeName}" parameter "${param}" reverted`;
+            } else {
+              message = `"${nodeName}" ${patch.field} reverted`;
+            }
+          } else if (patch.type === 'patchRoot') {
+            message = `Workflow ${patch.field} reverted`;
+          }
         }
 
         toast.success(message);
@@ -2242,31 +2322,74 @@ export const FlowEditor: React.FC = () => {
       }
 
       try {
-        console.log('[Redo] Applying applyPatch...');
-        const updatedWorkflow = applyPatch(workflow, patch);
-        console.log('[Redo] Updated workflow:', updatedWorkflow);
-
-        console.log('[Redo] Sending to server...');
-        await configApi.updateWorkflow(flowId, updatedWorkflow);
-        console.log('[Redo] Success!');
-
-        // Create descriptive message
         let message = "Change restored";
-        if (patch.type === 'patchNode') {
-          // Find node name by ID
-          const node = workflow.nodes.find((n) => n.id === patch.nodeId);
-          const nodeName = node?.name || patch.nodeId;
 
-          if (patch.field === 'position') {
-            message = `"${nodeName}" position restored`;
-          } else if (patch.field.startsWith('parameters.')) {
-            const param = patch.field.replace('parameters.', '');
-            message = `"${nodeName}" parameter "${param}" restored`;
-          } else {
-            message = `"${nodeName}" ${patch.field} restored`;
+        if (patch.type === 'deleteNodes') {
+          // Redo deletion: delete nodes again
+          console.log('[Redo] Re-deleting nodes and connections...');
+
+          const currentWorkflow = await configApi.getWorkflow(flowId);
+
+          // Remove nodes
+          const nodeNamesToDelete = new Set(patch.nodes.map((n: any) => n.name));
+          currentWorkflow.nodes = currentWorkflow.nodes.filter((n) => !nodeNamesToDelete.has(n.name));
+
+          // Remove connections
+          for (const [sourceName, sourceConnections] of Object.entries(patch.connections)) {
+            if (currentWorkflow.connections[sourceName]) {
+              for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+                if (currentWorkflow.connections[sourceName][outputType]) {
+                  // Remove the specific connections
+                  const connectionsToRemove = new Set(
+                    (outputConnections as any[]).flatMap((group) => group.map((conn: any) => conn.node))
+                  );
+
+                  currentWorkflow.connections[sourceName][outputType] = currentWorkflow.connections[sourceName][outputType]
+                    .map((group: any[]) => group.filter((conn: any) => !connectionsToRemove.has(conn.node)))
+                    .filter((group: any[]) => group.length > 0);
+
+                  if (currentWorkflow.connections[sourceName][outputType].length === 0) {
+                    delete currentWorkflow.connections[sourceName][outputType];
+                  }
+                }
+              }
+
+              if (Object.keys(currentWorkflow.connections[sourceName]).length === 0) {
+                delete currentWorkflow.connections[sourceName];
+              }
+            }
           }
-        } else if (patch.type === 'patchRoot') {
-          message = `Workflow ${patch.field} restored`;
+
+          await configApi.updateWorkflow(flowId, currentWorkflow);
+          console.log('[Redo] Success!');
+          message = `Re-deleted ${patch.nodes.length} node${patch.nodes.length !== 1 ? 's' : ''}`;
+        } else {
+          // Handle patch-based redo (existing logic)
+          console.log('[Redo] Applying applyPatch...');
+          const updatedWorkflow = applyPatch(workflow, patch);
+          console.log('[Redo] Updated workflow:', updatedWorkflow);
+
+          console.log('[Redo] Sending to server...');
+          await configApi.updateWorkflow(flowId, updatedWorkflow);
+          console.log('[Redo] Success!');
+
+          // Create descriptive message
+          if (patch.type === 'patchNode') {
+            // Find node name by ID
+            const node = workflow.nodes.find((n) => n.id === patch.nodeId);
+            const nodeName = node?.name || patch.nodeId;
+
+            if (patch.field === 'position') {
+              message = `"${nodeName}" position restored`;
+            } else if (patch.field.startsWith('parameters.')) {
+              const param = patch.field.replace('parameters.', '');
+              message = `"${nodeName}" parameter "${param}" restored`;
+            } else {
+              message = `"${nodeName}" ${patch.field} restored`;
+            }
+          } else if (patch.type === 'patchRoot') {
+            message = `Workflow ${patch.field} restored`;
+          }
         }
 
         toast.success(message);

@@ -3,7 +3,11 @@ import { useState, useCallback } from 'react';
 // Типы патчей для локальной истории undo/redo
 export type LocalPatch =
   | { type: 'patchNode'; nodeId: string; field: string; oldValue: any; newValue: any }
-  | { type: 'patchRoot'; field: string; oldValue: any; newValue: any };
+  | { type: 'patchRoot'; field: string; oldValue: any; newValue: any }
+  | { type: 'deleteNodes'; nodes: any[]; connections: any }
+  | { type: 'createNodes'; nodeIds: string[]; nodeNames: string[] }
+  | { type: 'deleteConnections'; connections: Array<{ sourceName: string; outputType: string; targetName: string; connectionData: any }> }
+  | { type: 'createConnections'; connections: Array<{ sourceName: string; outputType: string; targetName: string; connectionData: any }> };
 
 /**
  * Hook для локальной истории undo/redo
