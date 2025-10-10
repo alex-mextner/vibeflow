@@ -765,6 +765,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   }, [workflow?.nodes, workflow?.connections, hasInitializedPan]);
 
   useEffect(() => {
+    // Don't manage AppBar in readonly mode (ExecutionViewer manages it)
+    if (readonly) return;
+
     setAppBarLeftContent(<FlowEditorToolbar position="left" flowName={workflow?.name} />);
     setAppBarRightContent(
       <FlowEditorToolbar
@@ -776,11 +779,13 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         onCancelCommit={handleCancelCommit}
       />,
     );
+
     return () => {
       setAppBarLeftContent(null);
       setAppBarRightContent(null);
     };
   }, [
+    readonly,
     setAppBarLeftContent,
     setAppBarRightContent,
     workflow?.name,
