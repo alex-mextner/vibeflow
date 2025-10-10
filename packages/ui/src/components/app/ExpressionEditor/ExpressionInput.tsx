@@ -55,9 +55,9 @@ export const ExpressionInput: React.FC<ExpressionInputProps> = ({
   const handleInsertExpression = () => {
     const ref = isMultiline ? textareaRef.current : inputRef.current;
     const position = ref?.selectionStart || cursorPosition;
-    const newValue = insertAtCursor(value, '{{ }}', position);
+    const newValue = insertAtCursor(value, '{{  }}', position);
 
-    // Switch to expression mode with the new value (includes {{ }})
+    // Switch to expression mode with the new value (includes {{  }})
     // Parent will add = prefix
     onSwitchToExpression(newValue);
   };

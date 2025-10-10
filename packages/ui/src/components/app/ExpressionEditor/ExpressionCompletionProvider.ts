@@ -61,7 +61,7 @@ function getMethodsForContext(
         insertText: 'round($' + '{1:number})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Round to nearest integer - Math.round(4.7) = 5',
+        documentation: '🔢 Round to nearest integer\n\nRounds a number to the nearest integer. If the fractional part is less than 0.5, it rounds down; if greater than or equal to 0.5, it rounds up.\n\nExamples:\nMath.round(4.7) = 5\nMath.round(4.4) = 4\nMath.round(4.5) = 5\nMath.round(-4.5) = -4',
       },
       {
         label: 'floor',
@@ -69,7 +69,7 @@ function getMethodsForContext(
         insertText: 'floor($' + '{1:number})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Round down - Math.floor(4.7) = 4',
+        documentation: '🔢 Round down\n\nRounds a number down to the nearest smaller integer. Always rounds toward negative infinity, regardless of the fractional part.\n\nExamples:\nMath.floor(4.7) = 4\nMath.floor(4.1) = 4\nMath.floor(-4.7) = -5',
       },
       {
         label: 'ceil',
@@ -77,14 +77,14 @@ function getMethodsForContext(
         insertText: 'ceil($' + '{1:number})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Round up - Math.ceil(4.1) = 5',
+        documentation: '🔢 Round up\n\nRounds a number up to the nearest larger integer. Always rounds toward positive infinity, regardless of the fractional part.\n\nExamples:\nMath.ceil(4.1) = 5\nMath.ceil(4.9) = 5\nMath.ceil(-4.7) = -4',
       },
       {
         label: 'random',
         kind: monacoLib.languages.CompletionItemKind.Method,
         insertText: 'random()',
         range,
-        documentation: '🎲 Random number 0-1',
+        documentation: '🎲 Random number\n\nReturns a pseudo-random floating-point number in the range from 0 (inclusive) to 1 (exclusive).\n\nExamples:\nMath.random() = 0.847592...\nMath.floor(Math.random() * 10) // number 0-9\nMath.floor(Math.random() * 100) + 1 // number 1-100',
       },
       {
         label: 'max',
@@ -92,7 +92,7 @@ function getMethodsForContext(
         insertText: 'max($' + '{1:...numbers})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Maximum value - Math.max(1, 2, 3) = 3',
+        documentation: '🔢 Maximum value\n\nReturns the largest of the given numbers. You can pass any number of arguments.\n\nExamples:\nMath.max(1, 2, 3) = 3\nMath.max(-1, -5, -3) = -1\nMath.max(...[1, 5, 3]) = 5',
       },
       {
         label: 'min',
@@ -100,7 +100,7 @@ function getMethodsForContext(
         insertText: 'min($' + '{1:...numbers})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Minimum value - Math.min(1, 2, 3) = 1',
+        documentation: '🔢 Minimum value\n\nReturns the smallest of the given numbers. You can pass any number of arguments.\n\nExamples:\nMath.min(1, 2, 3) = 1\nMath.min(-1, -5, -3) = -5\nMath.min(...[1, 5, 3]) = 1',
       },
       {
         label: 'abs',
@@ -108,7 +108,7 @@ function getMethodsForContext(
         insertText: 'abs($' + '{1:number})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Absolute value - Math.abs(-5) = 5',
+        documentation: '🔢 Absolute value\n\nReturns the absolute value of a number — the distance from zero. Negative numbers become positive, positive numbers remain unchanged.\n\nExamples:\nMath.abs(-5) = 5\nMath.abs(5) = 5\nMath.abs(0) = 0',
       },
       {
         label: 'pow',
@@ -116,7 +116,7 @@ function getMethodsForContext(
         insertText: 'pow($' + '{1:base}, $' + '{2:exponent})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Power - Math.pow(2, 3) = 8',
+        documentation: '🔢 Power (exponentiation)\n\nRaises the first number (base) to the power of the second number (exponent).\n\nExamples:\nMath.pow(2, 3) = 8 // 2³\nMath.pow(5, 2) = 25 // 5²\nMath.pow(2, -1) = 0.5 // 2⁻¹',
       },
       {
         label: 'sqrt',
@@ -124,7 +124,7 @@ function getMethodsForContext(
         insertText: 'sqrt($' + '{1:number})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Square root - Math.sqrt(16) = 4',
+        documentation: '🔢 Square root\n\nReturns the square root of a number. That is, a number which when multiplied by itself gives the original number.\n\nExamples:\nMath.sqrt(16) = 4\nMath.sqrt(9) = 3\nMath.sqrt(2) = 1.414...',
       },
     ];
   }
@@ -138,7 +138,7 @@ function getMethodsForContext(
         insertText: 'stringify($' + '{1:value})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '📋 Convert object to JSON string',
+        documentation: '📋 Convert to JSON string\n\nConverts a JavaScript value (object, array, etc.) to a JSON string representation.\n\nExamples:\nJSON.stringify({a: 1}) = \'{"a":1}\'\nJSON.stringify([1,2,3]) = \'[1,2,3]\'\nJSON.stringify("hello") = \'"hello"\'',
       },
       {
         label: 'parse',
@@ -146,7 +146,7 @@ function getMethodsForContext(
         insertText: 'parse($' + '{1:string})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '📋 Parse JSON string to object',
+        documentation: '📋 Parse JSON string\n\nParses a JSON string and returns the corresponding JavaScript value or object.\n\nExamples:\nJSON.parse(\'{"a":1}\') = {a: 1}\nJSON.parse(\'[1,2,3]\') = [1, 2, 3]\nJSON.parse(\'"hello"\') = "hello"',
       },
     ];
   }
@@ -220,7 +220,7 @@ function getMethodsForContext(
         insertText: 'parseInt($' + '{1:string})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Parse integer - Number.parseInt("42") = 42',
+        documentation: '🔢 Convert text to whole number\n\nConverts a text string to an integer (whole number). Useful when you have numbers stored as text.\n\nExamples:\nNumber.parseInt("42") = 42\nNumber.parseInt("3.99") = 3 (drops decimal)\nNumber.parseInt("100px") = 100 (ignores text after number)',
       },
       {
         label: 'parseFloat',
@@ -228,7 +228,7 @@ function getMethodsForContext(
         insertText: 'parseFloat($' + '{1:string})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Parse float - Number.parseFloat("3.14") = 3.14',
+        documentation: '🔢 Convert text to decimal number\n\nConverts a text string to a decimal number. Use when you need to preserve decimal places.\n\nExamples:\nNumber.parseFloat("3.14") = 3.14\nNumber.parseFloat("42") = 42\nNumber.parseFloat("1.5kg") = 1.5 (ignores text after number)',
       },
       {
         label: 'isNaN',
@@ -236,7 +236,7 @@ function getMethodsForContext(
         insertText: 'isNaN($' + '{1:value})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Check if is NaN',
+        documentation: '🔢 Check if value is invalid number\n\nReturns true if the value is "Not a Number" (NaN), which happens when math operations fail.\n\nExamples:\nNumber.isNaN(NaN) = true\nNumber.isNaN(42) = false\nNumber.isNaN("hello") = false (not a number, but not NaN either)',
       },
       {
         label: 'isFinite',
@@ -244,7 +244,7 @@ function getMethodsForContext(
         insertText: 'isFinite($' + '{1:value})',
         insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         range,
-        documentation: '🔢 Check if is finite number',
+        documentation: '🔢 Check if value is valid number\n\nReturns true if the value is a normal, usable number (not infinity or NaN).\n\nExamples:\nNumber.isFinite(42) = true\nNumber.isFinite(3.14) = true\nNumber.isFinite(Infinity) = false\nNumber.isFinite(NaN) = false',
       },
     ];
   }
@@ -573,6 +573,66 @@ function getMethodsForContextWithData(
   return properties;
 }
 
+/**
+ * Get documentation for a specific label (variable or object)
+ */
+export function getDocumentationForLabel(
+  label: string
+): { label: string; documentation: string } | null {
+  // Global variables documentation
+  const globalDocs: Record<string, string> = {
+    '$json': '📦 Current item data\n\nAccess data from the current workflow item. Contains the output from the previous node.\n\nExamples:\n$json.name\n$json.email\n$json.items[0]',
+    '$node': '🔗 Access other node outputs\n\nAccess output data from any previously executed node in the workflow.\n\nExamples:\n$node["HTTP Request"].json\n$node["Get User"].json.name',
+    '$input': '📥 Input data from previous node\n\nAccess input data passed from the previous node. Similar to $json but represents the raw input.\n\nExamples:\n$input.all()\n$input.first()\n$input.item',
+    '$workflow': '⚙️ Workflow metadata\n\nAccess workflow metadata and settings.\n\nExamples:\n$workflow.id\n$workflow.name\n$workflow.active',
+    '$now': '🕐 Current date/time\n\nGet current date and time as a Date object. Can be used with date methods.\n\nExamples:\n$now.getTime()\n$now.toISOString()\n$now.getFullYear()',
+    '$today': '📅 Today\'s date\n\nGet today\'s date at midnight (00:00:00) as a Date object.\n\nExamples:\n$today.getTime()\n$today.toDateString()',
+    'Math': '🔢 Math object\n\nProvides mathematical constants and functions. Contains methods for numerical operations like rounding, trigonometry, logarithms, etc.\n\nExamples:\nMath.round(4.7)\nMath.max(1, 2, 3)\nMath.random()',
+    'JSON': '📋 JSON object\n\nProvides methods for parsing and stringifying JSON data.\n\nExamples:\nJSON.stringify({a: 1})\nJSON.parse(\'{"a":1}\')',
+    'Object': '🔑 Object constructor\n\nProvides utility methods for working with objects.\n\nExamples:\nObject.keys({a: 1})\nObject.values({a: 1})\nObject.entries({a: 1})',
+    'Array': '📚 Array constructor\n\nProvides methods for creating and checking arrays.\n\nExamples:\nArray.isArray([1,2,3])\nArray.from("hello")',
+    'String': '📝 String constructor\n\nProvides methods for working with strings.\n\nExamples:\nString.fromCharCode(65)\n"hello".toUpperCase()',
+    'Number': '🔢 Number tools\n\nCollection of utilities for converting and validating numbers. Type "Number." to see available methods.\n\nCommon uses:\nNumber.parseInt("42") - convert text to whole number\nNumber.parseFloat("3.14") - convert text to decimal\nNumber.isNaN(value) - check if value is invalid number',
+    'Date': '📅 Date constructor\n\nCreates and manipulates date/time values.\n\nExamples:\nnew Date()\nDate.now()\nDate.parse("2024-01-01")',
+  };
+
+  if (globalDocs[label]) {
+    return { label, documentation: globalDocs[label] };
+  }
+
+  return null;
+}
+
+/**
+ * Get suggestions for a specific context (exported for use in UI components)
+ */
+export function getSuggestionsForContext(
+  context: string,
+  textBeforeCursor: string,
+  getContext: (() => CompletionContext) | undefined,
+  monacoLib: typeof monaco
+): Array<{ label: string; detail?: string; documentation?: string; insertText: string }> {
+  // Create a dummy range for the suggestions
+  const range: monaco.IRange = {
+    startLineNumber: 1,
+    startColumn: 1,
+    endLineNumber: 1,
+    endColumn: 1,
+  };
+
+  try {
+    const suggestions = getMethodsForContextWithData(context, textBeforeCursor, getContext, monacoLib, range);
+    return suggestions.map(s => ({
+      label: s.label as string,
+      detail: s.detail as string | undefined,
+      documentation: typeof s.documentation === 'string' ? s.documentation : undefined,
+      insertText: (s.insertText as string) || (s.label as string),
+    }));
+  } catch (error) {
+    console.error('[getSuggestionsForContext] Error:', error);
+    return [];
+  }
+}
 
 /**
  * Register Monaco completion provider once (global)

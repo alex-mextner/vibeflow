@@ -99,21 +99,21 @@ export const ExpressionEditor: React.FC<ExpressionEditorProps> = ({
   };
 
   return (
-    <div className="space-y-1">
+    <div>
       {isExpressionMode ? (
-        <>
-          <ExpressionMonaco
-            value={displayValue}
-            onChange={handleChange}
-            isDark={isDark}
-            onCompletionContext={getCompletionContext}
-          />
-          <ExpressionPreview
-            value={value}
-            context={evaluationContext}
-            isDark={isDark}
-          />
-        </>
+        <ExpressionMonaco
+          value={displayValue}
+          onChange={handleChange}
+          isDark={isDark}
+          onCompletionContext={getCompletionContext}
+          previewElement={
+            <ExpressionPreview
+              value={value}
+              context={evaluationContext}
+              isDark={isDark}
+            />
+          }
+        />
       ) : (
         <ExpressionInput
           value={displayValue}
