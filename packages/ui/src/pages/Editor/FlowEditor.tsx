@@ -2343,17 +2343,21 @@ export const FlowEditor: React.FC = () => {
     { enableOnFormTags: false },
   );
 
-  // Confirm delete in dialog: Cmd+Backspace
+  // Instant delete: Cmd+Backspace (no dialog)
   useHotkeys(
     "mod+backspace",
     (e) => {
       e.preventDefault();
       if (showDeleteDialog) {
+        // If dialog is open, confirm it
+        handleDeleteNodes();
+      } else if (selectedNodes.size > 0 || selectedConnections.size > 0) {
+        // If dialog is closed, delete instantly without dialog
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: true }, // Enable in dialog
-    [showDeleteDialog], // Re-bind when dialog state changes
+    { enableOnFormTags: true }, // Enable in dialog and everywhere
+    [showDeleteDialog, selectedNodes, selectedConnections], // Re-bind when state changes
   );
 
   // Save hotkey: Cmd+S (only when NodeEditor is closed)
