@@ -39,7 +39,6 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
   // Register language and theme BEFORE editor is created
   const handleBeforeMount: BeforeMount = (monaco) => {
-    console.log('[ExpressionMonaco] beforeMount called');
     registerExpressionTheme(monaco, isDark);
   };
 
@@ -62,13 +61,6 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     const model = editor.getModel();
     if (model && onCompletionContext) {
       setModelContext(model.uri.toString(), onCompletionContext);
-    }
-
-    // DEBUG: Log tokens to console
-    if (model) {
-      console.log('[ExpressionMonaco] Model language:', model.getLanguageId());
-      const tokens = monaco.editor.tokenize(model.getValue(), model.getLanguageId());
-      console.log('[ExpressionMonaco] Tokens:', tokens);
     }
   };
 
@@ -120,15 +112,6 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
     editorRef.current.focus();
   };
-
-  // DEBUG: Log tokens when value changes
-  useEffect(() => {
-    if (monacoRef.current && value) {
-      const tokens = monacoRef.current.editor.tokenize(value, 'expression-template');
-      console.log('[ExpressionMonaco] Value changed, tokens:', tokens);
-      console.log('[ExpressionMonaco] Value:', value);
-    }
-  }, [value]);
 
   return (
     <div className="relative">

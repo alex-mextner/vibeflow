@@ -10,14 +10,10 @@ let themesRegistered = false;
 
 export function registerExpressionLanguage(monaco: typeof Monaco) {
   if (languageRegistered) {
-    console.log('[ExpressionTheme] Language already registered');
     return;
   }
 
-  console.log('[ExpressionTheme] Registering expression-template language');
   monaco.languages.register({ id: 'expression-template' });
-
-  console.log('[ExpressionTheme] Setting up tokenizer');
   monaco.languages.setMonarchTokensProvider('expression-template', {
     defaultToken: 'static-text',
     tokenPostfix: '.expression',
@@ -106,7 +102,6 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
     },
   });
 
-  console.log('[ExpressionTheme] Language and tokenizer registered');
   languageRegistered = true;
 }
 
@@ -115,8 +110,6 @@ export function registerExpressionTheme(monaco: typeof Monaco, isDark: boolean =
   registerExpressionLanguage(monaco);
   // Define themes once
   if (themesRegistered) return;
-
-  console.log('[ExpressionTheme] Defining themes');
   monaco.editor.defineTheme('expression-dark', {
     base: 'vs-dark',
     inherit: true,
