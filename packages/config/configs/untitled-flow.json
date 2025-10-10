@@ -81,6 +81,17 @@
 			},
 			"typeVersion": 1,
 			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
+		},
+		{
+			"name": "Brave Search Tool",
+			"type": "@brave/n8n-nodes-brave-search.braveSearchTool",
+			"position": [
+				1210,
+				-791
+			],
+			"parameters": {},
+			"typeVersion": 1,
+			"id": "450d1019-addb-4121-8eea-f53cfc062649"
 		}
 	],
 	"connections": {

@@ -1,7 +1,7 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { HiOutlineMapPin } from "react-icons/hi2";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
@@ -26,6 +26,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "../ui/select";
+import { ExpressionEditor, type ExecutionContextData } from "./ExpressionEditor";
+import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/executionContext";
 
 // Recursive parameter form component
 interface ParameterFormProps {
@@ -41,6 +43,7 @@ interface ParameterFormProps {
 	onChange: (path: string, value: any) => void;
 	prefix?: string;
 	isDark?: boolean;
+	executionContext?: ExecutionContextData;
 }
 
 const ParameterForm: React.FC<ParameterFormProps> = ({
@@ -49,7 +52,8 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 	properties = [],
 	onChange,
 	prefix = "",
-	isDark = false
+	isDark = false,
+	executionContext
 }) => {
 	const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -109,6 +113,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 								onChange={onChange}
 								prefix={path}
 								isDark={isDark}
+								executionContext={executionContext}
 							/>
 						</div>
 					)}
@@ -194,26 +199,15 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 							);
 						}
 
-						// Regular string input
-						const hasNewlines = value.includes('\n');
-						const newlineCount = (value.match(/\n/g) || []).length;
-						const isLongText = newlineCount > 10 || value.length > 100;
-
-						return hasNewlines || value.length > 100 ? (
-							<textarea
+						// Use ExpressionEditor for string parameters (except jsCode which is handled separately)
+						// jsCode is already handled in the main editor, so it won't appear here in ParameterForm
+						return (
+							<ExpressionEditor
 								value={value}
-								onChange={(e) => onChange(path, e.target.value)}
-								rows={isLongText ? 15 : Math.min(newlineCount + 2, 6)}
+								onChange={(newValue) => onChange(path, newValue)}
+								executionContext={executionContext}
+								isDark={isDark}
 								placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : undefined}
-								className={`w-full px-2 py-1 text-sm border rounded font-mono resize-y ${isDark ? 'border-[#3e3e3e] bg-[#1E1E1E] text-white' : 'border-gray-300 bg-white text-gray-900'}`}
-							/>
-						) : (
-							<input
-								type="text"
-								value={value}
-								onChange={(e) => onChange(path, e.target.value)}
-								placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : undefined}
-								className={`w-full px-2 py-1 text-sm border rounded ${isDark ? 'border-[#3e3e3e] bg-[#1E1E1E] text-white' : 'border-gray-300 bg-white text-gray-900'}`}
 							/>
 						);
 					})()
@@ -567,6 +561,19 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		displayOutput = workflow?.pinData?.[node?.name || ''];
 	}
 
+	// Build execution context for ExpressionEditor
+	const expressionExecutionContext: ExecutionContextData | undefined = useMemo(() => {
+		if (!node || !workflow) return undefined;
+
+		return {
+			workflow,
+			currentNode: node,
+			prevNodeOutput: getPrevNodeOutput(node, workflow, executionData),
+			executedNodes: getExecutedNodes(node, workflow),
+			pinData: workflow.pinData,
+		};
+	}, [node, workflow, executionData]);
+
 	// Pin data handler
 	const handlePinData = useCallback(async () => {
 		if (!node || !displayOutput) return;
@@ -801,6 +808,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 														properties={properties.filter(p => p.name !== 'jsCode')}
 														onChange={handleFormChange}
 														isDark={isDark}
+														executionContext={expressionExecutionContext}
 													/>
 												</div>
 											</div>
@@ -856,7 +864,14 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 												</h3>
 											</div>
 											<div className="flex-1 overflow-auto p-4 space-y-3">
-												<ParameterForm parameters={parameters} defaults={defaults} properties={properties} onChange={handleFormChange} isDark={isDark} />
+												<ParameterForm
+													parameters={parameters}
+													defaults={defaults}
+													properties={properties}
+													onChange={handleFormChange}
+													isDark={isDark}
+													executionContext={expressionExecutionContext}
+												/>
 											</div>
 										</div>
 									</div>

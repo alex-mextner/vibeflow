@@ -342,8 +342,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1392,
-				-1588
+				1380,
+				-1580
 			],
 			"id": "cc4382a7-c270-4b96-a06a-7c915fe7dbe2",
 			"name": "OpenRouter Chat Model3",
@@ -1122,8 +1122,8 @@
 			"type": "@brave/n8n-nodes-brave-search.braveSearchTool",
 			"typeVersion": 1,
 			"position": [
-				1536,
-				-1588
+				1540,
+				-1580
 			],
 			"id": "856224b4-a0cb-435b-86c9-df1e14248a9e",
 			"name": "Brave Search 1'22",
@@ -2415,8 +2415,8 @@
 			"type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
 			"typeVersion": 1,
 			"position": [
-				1462,
-				-1588
+				1460,
+				-1580
 			],
 			"id": "54ef59b0-0f71-464b-8217-0234d3f9e30a",
 			"name": "OpenRouter Chat Model20",

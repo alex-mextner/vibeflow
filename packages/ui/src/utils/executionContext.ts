@@ -1,0 +1,192 @@
+/**
+ * Helpers for building execution context for expression evaluation
+ */
+
+export interface Node {
+  id: string;
+  name: string;
+  type: string;
+  parameters?: Record<string, any>;
+  output?: any;
+}
+
+export interface Workflow {
+  nodes: Node[];
+  connections: Record<string, any>;
+  pinData?: Record<string, any>;
+}
+
+/**
+ * Get list of nodes that are executed before the current node
+ * Based on workflow graph topology
+ */
+export function getExecutedNodes(currentNode: Node, workflow: Workflow): string[] {
+  if (!workflow?.connections) return [];
+
+  const executedNodes: string[] = [];
+  const visited = new Set<string>();
+
+  // BFS to find all upstream nodes
+  const queue: string[] = [];
+
+  // Find nodes that connect TO current node
+  Object.entries(workflow.connections).forEach(([sourceName, connections]) => {
+    const mainConnections = connections.main || [];
+    mainConnections.forEach((outputs: any[]) => {
+      if (outputs) {
+        outputs.forEach((conn: any) => {
+          if (conn && conn.node === currentNode.name) {
+            queue.push(sourceName);
+          }
+        });
+      }
+    });
+  });
+
+  // Traverse upstream
+  while (queue.length > 0) {
+    const nodeName = queue.shift()!;
+    if (visited.has(nodeName)) continue;
+
+    visited.add(nodeName);
+    executedNodes.push(nodeName);
+
+    // Find nodes that connect to this node
+    Object.entries(workflow.connections).forEach(([sourceName, connections]) => {
+      const mainConnections = connections.main || [];
+      mainConnections.forEach((outputs: any[]) => {
+        if (outputs) {
+          outputs.forEach((conn: any) => {
+            if (conn && conn.node === nodeName && !visited.has(sourceName)) {
+              queue.push(sourceName);
+            }
+          });
+        }
+      });
+    });
+  }
+
+  return executedNodes;
+}
+
+/**
+ * Get output data from the previous node (first upstream node)
+ */
+export function getPrevNodeOutput(
+  currentNode: Node,
+  workflow: Workflow,
+  executionData?: any
+): Record<string, any> | undefined {
+  if (!workflow?.connections) return undefined;
+
+  // Find first node that connects to current node
+  let prevNodeName: string | undefined;
+
+  Object.entries(workflow.connections).forEach(([sourceName, connections]) => {
+    if (prevNodeName) return; // Already found
+
+    const mainConnections = connections.main || [];
+    mainConnections.forEach((outputs: any[]) => {
+      if (outputs) {
+        outputs.forEach((conn: any) => {
+          if (conn && conn.node === currentNode.name) {
+            prevNodeName = sourceName;
+          }
+        });
+      }
+    });
+  });
+
+  if (!prevNodeName) return undefined;
+
+  // Try to get from pinData first
+  if (workflow.pinData?.[prevNodeName]) {
+    const pinData = workflow.pinData[prevNodeName];
+    if (Array.isArray(pinData) && pinData.length > 0) {
+      return pinData[0]?.json;
+    }
+  }
+
+  // Try to get from execution data
+  if (executionData?.nodeStates) {
+    const nodeState = executionData.nodeStates.find(
+      (state: any) => state.node_name === prevNodeName
+    );
+    if (nodeState?.output_data) {
+      try {
+        const output = JSON.parse(nodeState.output_data);
+        if (Array.isArray(output) && output.length > 0) {
+          if (Array.isArray(output[0]) && output[0].length > 0) {
+            return output[0][0]?.json;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to parse execution output:', err);
+      }
+    }
+  }
+
+  // Try to get from node.output (real-time)
+  const prevNode = workflow.nodes.find(n => n.name === prevNodeName);
+  if (prevNode?.output) {
+    if (Array.isArray(prevNode.output) && prevNode.output.length > 0) {
+      if (Array.isArray(prevNode.output[0]) && prevNode.output[0].length > 0) {
+        return prevNode.output[0][0]?.json;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Get all node outputs (for $node['name'] access)
+ */
+export function getAllNodeOutputs(
+  workflow: Workflow,
+  executionData?: any
+): Record<string, any> {
+  const outputs: Record<string, any> = {};
+
+  if (!workflow?.nodes) return outputs;
+
+  workflow.nodes.forEach((node) => {
+    // Try pinData first
+    if (workflow.pinData?.[node.name]) {
+      const pinData = workflow.pinData[node.name];
+      if (Array.isArray(pinData) && pinData.length > 0) {
+        outputs[node.name] = pinData[0];
+      }
+    }
+
+    // Try execution data
+    if (executionData?.nodeStates) {
+      const nodeState = executionData.nodeStates.find(
+        (state: any) => state.node_name === node.name
+      );
+      if (nodeState?.output_data) {
+        try {
+          const output = JSON.parse(nodeState.output_data);
+          if (Array.isArray(output) && output.length > 0) {
+            if (Array.isArray(output[0]) && output[0].length > 0) {
+              outputs[node.name] = output[0][0];
+            }
+          }
+        } catch (err) {
+          console.error('Failed to parse execution output:', err);
+        }
+      }
+    }
+
+    // Try real-time output
+    if (node.output && !outputs[node.name]) {
+      if (Array.isArray(node.output) && node.output.length > 0) {
+        if (Array.isArray(node.output[0]) && node.output[0].length > 0) {
+          outputs[node.name] = node.output[0][0];
+        }
+      }
+    }
+  });
+
+  return outputs;
+}
