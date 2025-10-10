@@ -285,12 +285,13 @@ interface NodeEditorProps {
 		}>;
 	};
 	readonly?: boolean;
+	workflowData?: any; // Pass workflow directly (for readonly mode)
 }
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 const CORE_API = "http://localhost:7576";
 
-export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData, readonly = false }) => {
+export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData, readonly = false, workflowData = null }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
 	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
 	const [defaults, setDefaults] = useState<Record<string, any>>({});
@@ -319,10 +320,16 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		const loadNode = async () => {
 			try {
 				// Load workflow to access pinData
-				const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
-				if (workflowRes.ok) {
-					const workflowData = await workflowRes.json();
+				if (workflowData) {
+					// Use provided workflow data (for readonly mode)
 					setWorkflow(workflowData);
+				} else {
+					// Load from API
+					const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+					if (workflowRes.ok) {
+						const workflowDataFromAPI = await workflowRes.json();
+						setWorkflow(workflowDataFromAPI);
+					}
 				}
 
 				// Load node parameters
@@ -349,7 +356,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		};
 
 		loadNode();
-	}, [node, workflowId]);
+	}, [node, workflowId, workflowData]);
 
 	// Rename handler
 	const handleRename = useCallback(async (newName: string) => {
@@ -871,52 +878,6 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 														<span className={`ml-2 text-xs font-normal ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>(pinned)</span>
 													)}
 												</h3>
-												{displayOutput && workflow?.pinData?.[node?.name || ''] && (
-													<button
-														type="button"
-														onClick={async () => {
-															try {
-																const updatedPinData = { ...workflow?.pinData };
-																delete updatedPinData[node.name];
-
-																const response = await fetch(`${CONFIG_API}/configs/${workflowId}?partial=true`, {
-																	method: "PATCH",
-																	headers: { "Content-Type": "application/json" },
-																	body: JSON.stringify({ pinData: updatedPinData }),
-																});
-
-																if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-																setWorkflow((prev: any) => ({
-																	...prev,
-																	pinData: updatedPinData
-																}));
-
-																toast.success(`Unpinned data for "${node.name}"`);
-															} catch (err) {
-																console.error("Failed to unpin:", err);
-																toast.error(`Failed to unpin: ${err instanceof Error ? err.message : String(err)}`);
-															}
-														}}
-														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-red-400' : 'hover:bg-gray-200 text-gray-600 hover:text-red-600'}`}
-														title="Unpin this data"
-													>
-														<HiOutlineMapPin size={14} />
-														<span>Unpin</span>
-													</button>
-												)}
-												{/* Pin button - different behavior for execution mode */}
-												{displayOutput && !executionMode && !workflow?.pinData?.[node?.name || ''] && (
-													<button
-														type="button"
-														onClick={handlePinData}
-														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-blue-400' : 'hover:bg-gray-200 text-gray-600 hover:text-blue-600'}`}
-														title="Pin this output data for testing"
-													>
-														<HiOutlineMapPin size={14} />
-														<span>Pin</span>
-													</button>
-												)}
 												{/* Pin/Unpin Workflow button */}
 												{displayOutput && (
 													workflow?.pinData?.[node.name] ? (

@@ -3401,6 +3401,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         executionMode={executionMode}
         executionData={executionData}
         readonly={readonly}
+        workflowData={workflow}
       />
 
       {/* Delete Confirmation Dialog */}
