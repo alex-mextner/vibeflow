@@ -2951,12 +2951,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               const variant = getNodeVariant(node.type);
 
               const handleNodeMouseDown = (e: React.MouseEvent) => {
-                // Don't allow drag in readonly mode
-                if (readonly) {
-                  e.stopPropagation();
-                  return;
-                }
-
                 // Don't start drag if clicking on port or resize handle
                 const target = e.target as HTMLElement;
                 if (target.closest(".connection-port") || target.closest(".resize-handle")) {
@@ -2971,7 +2965,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
                 // Double-click detection (within 300ms)
                 if (timeSinceLastClick < 300) {
-                  // Double-click - open editor
+                  // Double-click - open editor (allowed in readonly mode)
                   console.log("Node double-clicked:", nodeId);
                   const data = getNodeData(nodeId);
                   setSelectedNode({
@@ -3014,6 +3008,11 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                   setSelectedNodes(new Set([nodeId]));
                   setSelectedConnections(new Set()); // Clear connection selection
                   nodesToDrag = [nodeId];
+                }
+
+                // Don't allow drag in readonly mode
+                if (readonly) {
+                  return;
                 }
 
                 // Start drag for selected nodes
