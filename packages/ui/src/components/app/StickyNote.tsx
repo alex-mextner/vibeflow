@@ -12,6 +12,7 @@ interface StickyNoteProps {
   nodeId?: string;
   workflowId?: string;
   zoom?: number;
+  readonly?: boolean;
   onResize?: (width: number, height: number, deltaX: number, deltaY: number) => void;
 }
 
@@ -51,6 +52,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
   y = 0,
   nodeId,
   workflowId,
+  readonly = false,
   zoom = 1,
   onResize,
 }) => {
@@ -302,7 +304,8 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
         backgroundColor: bgColor,
         width: `${currentWidth}px`,
         height: `${currentHeight}px`,
-        cursor: isResizing && resizeHandleRef.current ? getCursorForHandle(resizeHandleRef.current) : "move",
+        cursor: readonly ? "default" : (isResizing && resizeHandleRef.current ? getCursorForHandle(resizeHandleRef.current) : "move"),
+        pointerEvents: readonly ? "none" : "auto",
       }}
     >
       <div className="sticky-note-content">
@@ -310,7 +313,7 @@ export const StickyNote: React.FC<StickyNoteProps> = ({
       </div>
 
       {/* Resize handles - edges first, then corners (for correct z-index layering) */}
-      {(["n", "e", "s", "w", "nw", "ne", "se", "sw"] as ResizeHandle[]).map((handle) => (
+      {!readonly && (["n", "e", "s", "w", "nw", "ne", "se", "sw"] as ResizeHandle[]).map((handle) => (
         <div
           key={handle}
           className={`resize-handle resize-handle-${handle}`}

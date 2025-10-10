@@ -2736,6 +2736,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               isHovered={isHovered}
               connectionId={connectionId}
               zIndex={isSelected || isHovered ? 100 : 1}
+              readonly={readonly}
             />,
           );
         });
@@ -2814,6 +2815,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                 isHovered={isHovered}
                 connectionId={connectionId}
                 zIndex={isSelected || isHovered ? 100 : 1}
+                readonly={readonly}
               />,
             );
           });
@@ -3146,6 +3148,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       nodeId={nodeId}
                       workflowId={flowId}
                       zoom={zoom}
+                      readonly={readonly}
                     />
                   ) : isSubNode ? (
                     <SubNode
@@ -3163,6 +3166,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       isDragging={dragState.isDragging}
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
+                      readonly={readonly}
                     />
                   ) : isAI ? (
                     <AIAgentNode
@@ -3178,6 +3182,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       isDragging={dragState.isDragging}
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
+                      readonly={readonly}
                     />
                   ) : (
                     <BasicNode
@@ -3197,6 +3202,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       isDragging={dragState.isDragging}
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
+                      readonly={readonly}
                     />
                   )}
                 </div>

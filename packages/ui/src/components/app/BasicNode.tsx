@@ -23,6 +23,7 @@ interface BasicNodeProps {
   isDragging?: boolean; // Whether a connection is being dragged
   dragSourcePortType?: PortType | null; // Type of port being dragged from
   dragSourceNodeId?: string | null; // ID of node being dragged from
+  readonly?: boolean; // Readonly mode - disable port interactions
 }
 
 const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
@@ -107,7 +108,8 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   approachingPortId = null,
   isDragging = false,
   dragSourcePortType = null,
-  dragSourceNodeId = null
+  dragSourceNodeId = null,
+  readonly = false
 }) => {
   const handlePortMouseDown = (portId: string, portType: 'input' | 'output') => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -170,7 +172,8 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
       <div className={cn(
         "node-square",
         variant === "Webhook" ? "webhook-node" : "default-node",
-        `node-${status}`
+        `node-${status}`,
+        readonly && "readonly"
       )}>
         {showPlayButton ? (
           <button
@@ -203,9 +206,10 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
             data-port-type="input"
             data-node-id={nodeId}
             data-is-active={isPortActive('input')}
-            onMouseDown={handlePortMouseDown('main', 'input')}
-            onMouseEnter={handlePortMouseEnter('main', 'input')}
-            onMouseLeave={handlePortMouseLeave}
+            onMouseDown={readonly ? undefined : handlePortMouseDown('main', 'input')}
+            onMouseEnter={readonly ? undefined : handlePortMouseEnter('main', 'input')}
+            onMouseLeave={readonly ? undefined : handlePortMouseLeave}
+            style={{ pointerEvents: readonly ? 'none' : 'auto' }}
           />
         )}
         <div
@@ -220,9 +224,10 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
           data-port-type="output"
           data-node-id={nodeId}
           data-is-active={isPortActive('output')}
-          onMouseDown={handlePortMouseDown('main', 'output')}
-          onMouseEnter={handlePortMouseEnter('main', 'output')}
-          onMouseLeave={handlePortMouseLeave}
+          onMouseDown={readonly ? undefined : handlePortMouseDown('main', 'output')}
+          onMouseEnter={readonly ? undefined : handlePortMouseEnter('main', 'output')}
+          onMouseLeave={readonly ? undefined : handlePortMouseLeave}
+          style={{ pointerEvents: readonly ? 'none' : 'auto' }}
         />
       </div>
       <div className="node-label">
@@ -247,6 +252,7 @@ export const BasicNode = memo(BasicNodeComponent, (prevProps, nextProps) => {
     prevProps.isDragging === nextProps.isDragging &&
     prevProps.dragSourcePortType === nextProps.dragSourcePortType &&
     prevProps.dragSourceNodeId === nextProps.dragSourceNodeId &&
+    prevProps.readonly === nextProps.readonly &&
     prevProps.connectedPorts === nextProps.connectedPorts // Set reference comparison is fine
   );
 });

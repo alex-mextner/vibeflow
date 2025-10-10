@@ -28,6 +28,7 @@ interface SubNodeProps {
   isDragging?: boolean;
   dragSourcePortType?: PortType | null;
   dragSourceNodeId?: string | null;
+  readonly?: boolean; // Readonly mode - disable port interactions
 }
 
 const SubNodeComponent: React.FC<SubNodeProps> = ({
@@ -44,20 +45,24 @@ const SubNodeComponent: React.FC<SubNodeProps> = ({
   approachingPortId = null,
   isDragging = false,
   dragSourcePortType = null,
-  dragSourceNodeId = null
+  dragSourceNodeId = null,
+  readonly = false
 }) => {
   const handlePortMouseDown = (portId: string, portType: PortType) => (e: React.MouseEvent) => {
+    if (readonly) return;
     e.stopPropagation();
     onPortMouseDown?.(nodeId, portId, portType, e);
   };
 
   const handlePortMouseEnter = (portId: string, portType: PortType) => () => {
+    if (readonly) return;
     if (isDragging) {
       onPortMouseEnter?.(nodeId, portId, portType);
     }
   };
 
   const handlePortMouseLeave = () => {
+    if (readonly) return;
     if (isDragging) {
       onPortMouseLeave?.();
     }
@@ -86,7 +91,8 @@ const SubNodeComponent: React.FC<SubNodeProps> = ({
       <div className={cn(
         "sub-node-container",
         `node-${status}`,
-        inverted && "sub-node-inverted"
+        inverted && "sub-node-inverted",
+        readonly && "readonly"
       )}>
         {/* Port at top for tool/model (connects to AI Agent bottom), or at bottom for parser (connects to AI Agent top) */}
         {!portAtBottom && (

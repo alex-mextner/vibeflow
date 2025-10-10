@@ -57,6 +57,12 @@
   aspect-ratio: 1/1;
 }
 
+/* Readonly mode - disable port interactions */
+.node-square.readonly .connection-port {
+  pointer-events: none !important;
+  cursor: default !important;
+}
+
 .connection-port {
   position: absolute;
   background: #666;

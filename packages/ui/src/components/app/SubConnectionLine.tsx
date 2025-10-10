@@ -22,6 +22,7 @@ interface AIConnectionLineProps {
   onClick?: (connectionId: string, event: React.MouseEvent) => void; // Клик по связи
   onMouseEnter?: (connectionId: string) => void; // Наведение на связь
   onMouseLeave?: () => void; // Уход с связи
+  readonly?: boolean; // Readonly mode - disable all interactions
 }
 
 export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
@@ -40,6 +41,7 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
   onClick,
   onMouseEnter,
   onMouseLeave,
+  readonly = false,
 }) => {
   const handleClick = (e: React.MouseEvent) => {
     if (connectionId && onClick) {
@@ -145,7 +147,7 @@ export const SubConnectionLine: React.FC<AIConnectionLineProps> = ({
           fill="none"
           strokeLinecap="round"
           data-hit-area="true"
-          style={{ pointerEvents: "stroke", cursor: "pointer" }}
+          style={{ pointerEvents: readonly ? "none" : "stroke", cursor: readonly ? "default" : "pointer" }}
         />
         {/* Видимая линия (пунктирная или сплошная при выделении) */}
         <path

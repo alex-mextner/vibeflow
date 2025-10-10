@@ -44,6 +44,12 @@
   position: relative;
 }
 
+/* Readonly mode - disable port interactions */
+.ai-node-container.readonly .connection-port {
+  pointer-events: none !important;
+  cursor: default !important;
+}
+
 /* Connection ports - base styles */
 .connection-port {
   position: absolute;

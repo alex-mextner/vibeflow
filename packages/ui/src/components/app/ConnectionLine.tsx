@@ -170,6 +170,7 @@ interface ConnectionLineProps {
   connectionId?: string; // ID связи для выделения
   zIndex?: number; // z-index для временных линий
   disablePointerEvents?: boolean; // Полностью отключить pointer events (для временных линий)
+  readonly?: boolean; // Readonly mode - disable all interactions
 }
 
 const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
@@ -184,6 +185,7 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
   isHovered = false,
   connectionId,
   zIndex = 1,
+  readonly = false,
 }) => {
   // Защита от NaN и Infinity - если координаты невалидные, ставим 0
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -400,7 +402,7 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
           strokeWidth={Math.max(actualStrokeWidth + 10, 15)}
           fill="none"
           data-hit-area="true"
-          style={{ pointerEvents: "stroke", cursor: "pointer" }}
+          style={{ pointerEvents: readonly ? "none" : "stroke", cursor: readonly ? "default" : "pointer" }}
         />
         {/* Видимая линия */}
         <path
@@ -435,6 +437,7 @@ export const ConnectionLine = memo(ConnectionLineComponent, (prevProps, nextProp
     prevProps.stroke === nextProps.stroke &&
     prevProps.strokeWidth === nextProps.strokeWidth &&
     prevProps.dashed === nextProps.dashed &&
-    prevProps.zIndex === nextProps.zIndex
+    prevProps.zIndex === nextProps.zIndex &&
+    prevProps.readonly === nextProps.readonly
   );
 });

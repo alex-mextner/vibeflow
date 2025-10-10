@@ -25,6 +25,7 @@ interface AIAgentNodeProps {
   isDragging?: boolean; // Whether a connection is being dragged
   dragSourcePortType?: PortType | null; // Type of port being dragged from
   dragSourceNodeId?: string | null; // ID of node being dragged from
+  readonly?: boolean; // Readonly mode - disable port interactions
 }
 
 const AIAgentNodeComponent: React.FC<AIAgentNodeProps> = ({
@@ -39,20 +40,24 @@ const AIAgentNodeComponent: React.FC<AIAgentNodeProps> = ({
   approachingPortId = null,
   isDragging = false,
   dragSourcePortType = null,
-  dragSourceNodeId = null
+  dragSourceNodeId = null,
+  readonly = false
 }) => {
   const handlePortMouseDown = (portId: string, portType: PortType) => (e: React.MouseEvent) => {
+    if (readonly) return;
     e.stopPropagation();
     onPortMouseDown?.(nodeId, portId, portType, e);
   };
 
   const handlePortMouseEnter = (portId: string, portType: PortType) => () => {
+    if (readonly) return;
     if (isDragging) {
       onPortMouseEnter?.(nodeId, portId, portType);
     }
   };
 
   const handlePortMouseLeave = () => {
+    if (readonly) return;
     if (isDragging) {
       onPortMouseLeave?.();
     }
@@ -106,7 +111,8 @@ const AIAgentNodeComponent: React.FC<AIAgentNodeProps> = ({
     <div className="ai-agent-node">
       <div className={cn(
         "ai-node-container",
-        `node-${status}`
+        `node-${status}`,
+        readonly && "readonly"
       )}>
         <svg 
           className="ai-icon" 
