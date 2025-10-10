@@ -131,9 +131,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     const hasSelection = selection && !selection.isEmpty();
 
     // Try with selection start first (if there's selection)
-    const effectiveColumn = hasSelection
-      ? Math.min(selection.startColumn, selection.endColumn)
-      : position.column;
+    const effectiveColumn = hasSelection ? Math.min(selection.startColumn, selection.endColumn) : position.column;
 
     const textBeforeCursor = lineContent.substring(0, effectiveColumn - 1);
 
@@ -174,7 +172,12 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     const getContext = onCompletionContext;
 
     try {
-      const contextSuggestions = getSuggestionsForContext(context, textInsideExpression, getContext, monacoRef.current ?? undefined);
+      const contextSuggestions = getSuggestionsForContext(
+        context,
+        textInsideExpression,
+        getContext,
+        monacoRef.current ?? undefined,
+      );
 
       setSuggestions(contextSuggestions);
     } catch (error) {
@@ -267,11 +270,11 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
     // Handle Esc key via keyboard event
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         closeSuggest();
       }
       // Reset flag on Ctrl+Space to allow reopening
-      if (e.ctrlKey && e.key === ' ') {
+      if (e.ctrlKey && e.key === " ") {
         suggestManuallyClosedRef.current = false;
       }
     };
@@ -282,21 +285,21 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       const target = event.target as HTMLElement;
 
       // Check if click is outside editor and not on suggest widget
-      const isSuggestWidget = target.closest('.monaco-editor .suggest-widget');
+      const isSuggestWidget = target.closest(".monaco-editor .suggest-widget");
 
       if (editorDomNode && !editorDomNode.contains(target) && !isSuggestWidget) {
         closeSuggest();
       }
     };
 
-    editor.getDomNode()?.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleClickOutside);
+    editor.getDomNode()?.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
 
     // Cleanup on unmount
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (editor as any)._clickOutsideCleanup = () => {
-      editor.getDomNode()?.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleClickOutside);
+      editor.getDomNode()?.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
 
     // Check model language
@@ -608,33 +611,17 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
             }
 
             // Otherwise show all suggestions for current context
-            return suggestions.length > 0 ? (
-              <div className="space-y-3">
-                {suggestions.slice(0, 20).map((suggestion, index) => (
-                  <div key={`${suggestion.label}-${index}`} className="p-2">
-                    <div className="font-mono font-medium text-sm mb-1">{suggestion.label}</div>
-                    {suggestion.documentation && (
-                      <div className={`text-xs leading-relaxed ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-                        {String(suggestion.documentation)
-                          .split("\n")
-                          .map((line, i) => (
-                            <React.Fragment key={`${suggestion.label}-line-${i}`}>
-                              {line}
-                              {i < String(suggestion.documentation).split("\n").length - 1 && <br />}
-                            </React.Fragment>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
+            return (
               <div className="p-3 space-y-3">
                 <div className={`text-sm leading-relaxed ${isDark ? "text-gray-400" : "text-gray-600"}`}>
                   {tips[currentTipIndex]}
                 </div>
-                <div className={`text-xs ${isDark ? "text-gray-500" : "text-gray-400"} border-t pt-2 ${isDark ? "border-gray-700" : "border-gray-200"}`}>
-                  Press <kbd className="px-1.5 py-0.5 text-xs font-mono bg-gray-200 dark:bg-gray-700 rounded">Ctrl+Space</kbd> to see suggestions
+                <div
+                  className={`text-xs ${isDark ? "text-gray-500" : "text-gray-400"} border-t pt-2 ${isDark ? "border-gray-700" : "border-gray-200"}`}
+                >
+                  Press{" "}
+                  <kbd className="px-1.5 py-0.5 text-xs font-mono bg-gray-200 dark:bg-gray-700 rounded">Ctrl+Space</kbd>{" "}
+                  to see suggestions
                 </div>
               </div>
             );

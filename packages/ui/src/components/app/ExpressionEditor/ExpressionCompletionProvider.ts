@@ -447,6 +447,36 @@ function getMethodsForContext(
     ];
   }
 
+  // $execution properties
+  if (context === "$execution") {
+    return [
+      {
+        label: "id",
+        kind: monacoLib.languages.CompletionItemKind.Property,
+        insertText: "id",
+        range,
+        documentation:
+          "⚡ Execution ID\n\nUnique identifier of the current workflow execution.\n\nExamples:\n$execution.id = \"exec_abc123\"\n$execution.id // use for tracking",
+      },
+      {
+        label: "resumeUrl",
+        kind: monacoLib.languages.CompletionItemKind.Property,
+        insertText: "resumeUrl",
+        range,
+        documentation:
+          "🔗 Resume URL\n\nURL to resume a paused workflow execution (used with Wait nodes).\n\nExamples:\n$execution.resumeUrl = \"https://...\"\n$execution.resumeUrl // send to external service",
+      },
+      {
+        label: "mode",
+        kind: monacoLib.languages.CompletionItemKind.Property,
+        insertText: "mode",
+        range,
+        documentation:
+          "⚙️ Execution mode\n\nMode of execution: manual, webhook, trigger, etc.\n\nExamples:\n$execution.mode = \"webhook\"\n$execution.mode === \"manual\"",
+      },
+    ];
+  }
+
   // Default: return empty array
   return [];
 }
@@ -633,6 +663,12 @@ export function getDocumentationForLabel(label: string): { label: string; docume
     $if: '❓ Conditional function\n\nReturns one value if condition is true, another if false. Similar to ternary operator but as a function.\n\nExamples:\n$if($json.age >= 18, "Adult", "Minor")\n$if($json.count > 0, $json.items, [])\n$if($json.premium, "Pro", "Free")',
     $ifEmpty:
       '⚡ Default value for empty\n\nReturns the default value if the first value is empty (null, undefined, or empty string). Otherwise returns the original value.\n\nExamples:\n$ifEmpty($json.name, "Unknown")\n$ifEmpty($json.description, "No description")\n$ifEmpty($json.email, "no-email@example.com")',
+    $item:
+      "📌 Current item index\n\nReturns the zero-based index of the current item being processed in batch execution mode.\n\nExamples:\n$item = 0 (first item)\n$item = 1 (second item)\n$item + 1 // for 1-based counting",
+    $runIndex:
+      "🔄 Current run index\n\nReturns the zero-based index of the current workflow execution run. Useful for tracking how many times a workflow has run.\n\nExamples:\n$runIndex = 0 (first run)\n$runIndex = 5 (sixth run)\n$runIndex + 1 // for display",
+    $execution:
+      "⚡ Execution metadata\n\nInformation about the current workflow execution.\n\nAvailable properties:\n• id - unique execution identifier\n• resumeUrl - URL to resume paused execution\n• mode - execution mode (manual, webhook, trigger)\n\nExamples:\n$execution.id\n$execution.resumeUrl\n$execution.mode",
     Math: "🔢 Math object\n\nProvides mathematical constants and functions. Contains methods for numerical operations like rounding, trigonometry, logarithms, etc.\n\nExamples:\nMath.round(4.7)\nMath.max(1, 2, 3)\nMath.random()",
     JSON: "📋 JSON object\n\nProvides methods for parsing and stringifying JSON data.\n\nExamples:\nJSON.stringify({a: 1})\nJSON.parse('{\"a\":1}')",
     Object:
@@ -660,6 +696,53 @@ export function getDocumentationForLabel(label: string): { label: string; docume
     ">=": "▶️ Greater than or equal\n\nChecks if left value is greater than or equal to right value.\n\nExamples:\n$json.age >= 18\n$json.count >= 1\n$json.score >= 80",
     "<=": "◀️ Less than or equal\n\nChecks if left value is less than or equal to right value.\n\nExamples:\n$json.age <= 65\n$json.count <= 10\n$json.temperature <= 100",
     "?": '❓ Ternary conditional operator\n\nShorthand for if-else statement. Returns one value if condition is true, another if false.\n\nSyntax: condition ? valueIfTrue : valueIfFalse\n\nExamples:\n$json.age >= 18 ? "Adult" : "Minor"\n$json.count > 0 ? $json.items : []\n$json.premium ? "Pro" : "Free"',
+    // Snippets
+    "$json.field":
+      "📦 Access field from current item\n\nQuickly access any field from the current workflow item's data.\n\nExamples:\n$json.name - get name field\n$json.email - get email field\n$json.items[0] - get first item from array",
+    '$node["NodeName"].json':
+      '🔗 Get output from specific node\n\nAccess the JSON output data from any previously executed node in your workflow.\n\nExamples:\n$node["HTTP Request"].json - get entire output\n$node["Get User"].json.name - get specific field\n$node["API Call"].json.items[0] - access array element',
+    "condition ? true : false":
+      '❓ Ternary operator - conditional expression\n\nCompact if-else syntax that returns different values based on a condition.\n\nSyntax: condition ? valueIfTrue : valueIfFalse\n\nExamples:\n$json.age >= 18 ? "Adult" : "Minor"\n$json.status === "active" ? 1 : 0\n$json.count > 0 ? $json.items : []\n$json.premium ? "Pro Plan" : "Free Plan"',
+    "string.slice":
+      '✂️ Extract substring\n\nExtracts a section of a string and returns it as a new string.\n\nSyntax: string.slice(startIndex, endIndex)\n\nExamples:\n"hello".slice(0, 2) = "he"\n"JavaScript".slice(0, 4) = "Java"\n$json.text.slice(0, 100) - first 100 chars\n"remove-prefix".slice(7) = "prefix"',
+    "string.toLowerCase()":
+      '🔤 Convert to lowercase\n\nConverts all characters in a string to lowercase letters.\n\nExamples:\n"HELLO".toLowerCase() = "hello"\n$json.name.toLowerCase()\n"MiXeD CaSe".toLowerCase() = "mixed case"',
+    "string.toUpperCase()":
+      '🔤 Convert to uppercase\n\nConverts all characters in a string to uppercase letters.\n\nExamples:\n"hello".toUpperCase() = "HELLO"\n$json.code.toUpperCase()\n"mixed case".toUpperCase() = "MIXED CASE"',
+    "string.split":
+      '✂️ Split string into array\n\nDivides a string into an array of substrings based on a separator.\n\nSyntax: string.split(separator)\n\nExamples:\n"a,b,c".split(",") = ["a", "b", "c"]\n"hello world".split(" ") = ["hello", "world"]\n$json.tags.split(";") - split by semicolon\n"one|two|three".split("|") = ["one", "two", "three"]',
+    "string.trim()":
+      '✨ Remove whitespace from ends\n\nRemoves whitespace (spaces, tabs, newlines) from both ends of a string.\n\nExamples:\n"  hello  ".trim() = "hello"\n$json.input.trim() - clean user input\n"\\n  text  \\n".trim() = "text"',
+    "string.replace":
+      '🔄 Replace text in string\n\nReplaces the first occurrence of a search value with a replacement value.\n\nSyntax: string.replace(searchValue, replaceValue)\n\nExamples:\n"hello world".replace("world", "there") = "hello there"\n$json.text.replace("old", "new")\n"test@test.com".replace("@", " at ") = "test at test.com"\n\nNote: Only replaces FIRST occurrence. Use replaceAll() for all occurrences.',
+    "string.includes":
+      '🔍 Check if string contains substring\n\nReturns true if the string contains the specified substring, false otherwise.\n\nSyntax: string.includes(substring)\n\nExamples:\n"hello world".includes("world") = true\n"hello world".includes("xyz") = false\n$json.email.includes("@") - validate email\n$json.status.includes("error") - check for errors',
+    "array.length":
+      '📏 Get array length\n\nReturns the number of elements in an array.\n\nExamples:\n[1, 2, 3].length = 3\n$json.items.length - count items\n$json.users.length > 0 - check if not empty\n["a", "b"].length = 2',
+    "array.map":
+      '🔄 Transform array items\n\nCreates a new array by applying a function to each element of the original array.\n\nSyntax: array.map(item => transformation)\n\nExamples:\n[1, 2, 3].map(x => x * 2) = [2, 4, 6]\n$json.users.map(u => u.name) - extract names\n$json.items.map(item => ({...item, new: true})) - add field to each',
+    "array.filter":
+      '🔍 Filter array by condition\n\nCreates a new array with only elements that pass the test (condition returns true).\n\nSyntax: array.filter(item => condition)\n\nExamples:\n[1, 2, 3, 4].filter(x => x > 2) = [3, 4]\n$json.users.filter(u => u.active) - only active users\n$json.items.filter(item => item.price < 100) - items under $100',
+    "array.find":
+      '🔍 Find first matching item\n\nReturns the first element in an array that satisfies the condition, or undefined if none found.\n\nSyntax: array.find(item => condition)\n\nExamples:\n[1, 2, 3].find(x => x > 1) = 2 (first match)\n$json.users.find(u => u.id === 5) - find user by ID\n$json.items.find(item => item.name === "Widget") - find by name',
+    "array.join":
+      '🔗 Join array to string\n\nCombines all array elements into a single string, separated by a specified separator.\n\nSyntax: array.join(separator)\n\nExamples:\n["a", "b", "c"].join(",") = "a,b,c"\n["hello", "world"].join(" ") = "hello world"\n$json.tags.join(", ") - comma-separated list\n[1, 2, 3].join("-") = "1-2-3"',
+    "array[index]":
+      '📌 Access array item by index\n\nRetrieves an element from an array using its zero-based index position.\n\nSyntax: array[index]\n\nExamples:\n["a", "b", "c"][0] = "a" (first item)\n["a", "b", "c"][2] = "c" (third item)\n$json.items[0] - first item\n$json.users[$item] - item at current index',
+    "Date.now()":
+      '⏰ Current timestamp in milliseconds\n\nReturns the number of milliseconds elapsed since January 1, 1970 00:00:00 UTC (Unix epoch).\n\nExamples:\nDate.now() = 1704672000000\nDate.now() - $json.createdAt - time difference\nDate.now() < $json.expires - check if not expired',
+    "new Date().toISOString()":
+      '📅 Current date as ISO string\n\nReturns the current date and time in ISO 8601 format (YYYY-MM-DDTHH:mm:ss.sssZ).\n\nExamples:\nnew Date().toISOString() = "2025-01-08T12:34:56.789Z"\nUse for: API timestamps, database dates, consistent date format',
+    "new Date().getTime()":
+      '⏰ Convert date to timestamp\n\nConverts a date string or Date object to a Unix timestamp (milliseconds since 1970).\n\nSyntax: new Date(dateString).getTime()\n\nExamples:\nnew Date("2024-01-01").getTime() = 1704067200000\nnew Date($json.dateString).getTime()\nUse for: date comparisons, calculating time differences',
+    "typeof value":
+      '🔍 Check value type\n\nReturns a string indicating the type of a value.\n\nPossible returns: "string", "number", "boolean", "object", "undefined", "function"\n\nExamples:\ntypeof "hello" = "string"\ntypeof 123 = "number"\ntypeof $json.field - check field type\ntypeof $json.data === "object" - verify object',
+    "value || default":
+      '⚡ Fallback - use default if falsy\n\nReturns the first value if truthy, otherwise returns the default. Falsy values: false, 0, "", null, undefined, NaN\n\nSyntax: value || defaultValue\n\nExamples:\n$json.name || "Unknown"\n$json.count || 0\n$json.description || "No description available"\n"" || "default" = "default"',
+    "value ?? default":
+      '⚡ Nullish coalescing - default only if null/undefined\n\nReturns the first value unless it\'s null or undefined. Unlike ||, treats 0 and "" as valid values.\n\nSyntax: value ?? defaultValue\n\nExamples:\n$json.count ?? 10 - use 10 only if null/undefined\n0 ?? 10 = 0 (keeps zero!)\n"" ?? "default" = "" (keeps empty string!)\nnull ?? "fallback" = "fallback"',
+    "condition && value":
+      '⚡ Logical AND - return value if condition truthy\n\nReturns the value only if the condition is truthy, otherwise returns the condition (usually false).\n\nSyntax: condition && value\n\nExamples:\n$json.premium && "Premium User" - show text only if premium\n$json.count > 0 && $json.items - return items only if count > 0\ntrue && "yes" = "yes"\nfalse && "yes" = false',
   };
 
   if (globalDocs[label]) {
@@ -766,23 +849,6 @@ export function registerCompletionProvider(monacoInstance?: typeof monaco) {
       // Get line content and text before cursor
       const lineContent = model.getLineContent(position.lineNumber);
       const textBeforeCursor = lineContent.substring(0, position.column - 1);
-
-      // Calculate fullRange that captures everything from $ or start of identifier
-      // Match sequences like: $json, $json.field, $node["Name"].json, array[0], etc.
-      const tokenMatch = textBeforeCursor.match(/([$\w]+(?:[.[\]"'\w]+)*)$/);
-
-      const fullRange: monaco.IRange = tokenMatch
-        ? {
-            startLineNumber: position.lineNumber,
-            startColumn: position.column - tokenMatch[0].length,
-            endLineNumber: position.lineNumber,
-            endColumn: position.column,
-          }
-        : range;
-
-      // Extract expression content
-      const expressionStart = lastOpenBrace + 2;
-      const expressionEnd = expressionStart + afterCursor.indexOf("}}");
 
       // Special case: inside $node["..."] or $node['...'] - suggest executed node names
       const nodeContextMatch = textBeforeCursor.match(/\$node\[(["'])([^"']*)$/);
@@ -1107,7 +1173,7 @@ export function registerCompletionProvider(monacoInstance?: typeof monaco) {
           kind: monacoLib.languages.CompletionItemKind.Variable,
           insertText: "$execution",
           range,
-          documentation: "⚡ Execution info\n\nInformation about current execution.\n\nExample:\n$execution.id\n$execution.mode",
+          documentation: "⚡ Execution info\n\nInformation about current execution.\n\nExample:\n$execution.id\n$execution.resumeUrl",
           sortText: "0_execution",
         },
         // Global objects
