@@ -782,6 +782,20 @@ export class VibeflowServer {
           });
         }
 
+        // Triggers route: GET /triggers - List activation webhooks
+        if (req.method === "GET" && path === "/triggers") {
+          const activationWebhooks = Array.from(
+            this.webhookRegistry.getAllActivationWebhooks().entries()
+          ).map(([path, info]) => ({
+            path,
+            httpMethod: info.httpMethod,
+            workflow: info.workflow.id || 'unnamed',
+            webhookNode: info.webhookNodeName,
+          }));
+
+          return jsonResponse(activationWebhooks);
+        }
+
         // Status route: GET /status
         if (req.method === "GET" && path === "/status") {
           const activationWebhooks = Array.from(

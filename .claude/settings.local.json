@@ -21,7 +21,8 @@
       "Bash(sqlite3:*)",
       "Bash(jq:*)",
       "Bash(head:*)",
-      "Bash(tail:*)"
+      "Bash(tail:*)",
+      "Bash(xargs ps:*)"
     ],
     "deny": [],
     "ask": []

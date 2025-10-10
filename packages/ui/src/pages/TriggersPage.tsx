@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Copy } from "lucide-react";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
-import { BottomToolbar } from "./Editor/components/BottomToolbar";
+import { toast } from "sonner";
 import "./TriggersPage.css";
 import {
   webhooks,
@@ -11,18 +12,31 @@ import {
   toggleWebhook,
   toggleSection,
   toggleTriggersEnabled,
+  loadWebhooks,
 } from "@/store/triggers";
 
 export function TriggersPage() {
-  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const navigate = useNavigate();
+
+  // Load webhooks from API on mount
+  useEffect(() => {
+    loadWebhooks();
+  }, []);
+
+  const handleCopyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Copied to clipboard");
+    } catch (error) {
+      toast.error("Failed to copy");
+    }
+  };
 
   useEffect(() => {
     setAppBarLeftContent(
       <div className="flex items-center gap-4">
-        <Toggle
-          checked={triggersEnabled.value}
-          onChange={toggleTriggersEnabled}
-        />
+        <Toggle checked={triggersEnabled.value} onChange={toggleTriggersEnabled} />
         <h1
           className="text-black"
           style={{
@@ -35,7 +49,7 @@ export function TriggersPage() {
         >
           Triggers
         </h1>
-      </div>
+      </div>,
     );
 
     return () => {
@@ -44,34 +58,22 @@ export function TriggersPage() {
     };
   }, [setAppBarLeftContent, setAppBarRightContent]);
 
-  const renderWebhookItem = (webhook: typeof webhooks.value[0]) => {
+  const renderWebhookItem = (webhook: (typeof webhooks.value)[0]) => {
     const nameParts = webhook.name.split(" ");
     const lastName = nameParts[nameParts.length - 1];
     const firstName = nameParts.slice(0, -1).join(" ");
-    
+
     const flowParts = webhook.flowName.split(" ");
     const lastFlowWord = flowParts[flowParts.length - 1];
     const firstFlowPart = flowParts.slice(0, -1).join(" ");
-    
+
     const isWebhookGrayed = lastName.toLowerCase() === "webhook";
     const isFlowGrayed = lastFlowWord.toLowerCase() === "flow";
 
     return (
       <div key={webhook.id} className="flex items-end gap-2 w-full">
-        <Toggle
-          checked={webhook.enabled}
-          onChange={(enabled) => toggleWebhook(webhook.id, enabled)}
-        />
-        <div
-          className="w-[200px]"
-          style={{
-            fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-            fontSize: "17px",
-            fontWeight: 400,
-            lineHeight: "22px",
-            letterSpacing: "-0.43px",
-          }}
-        >
+        <Toggle checked={webhook.enabled} onChange={(enabled) => toggleWebhook(webhook.id, enabled)} />
+        <div className="webhook-name webhook-text">
           {isWebhookGrayed && firstName ? (
             <>
               <span className="text-black">{firstName}</span>
@@ -81,27 +83,18 @@ export function TriggersPage() {
             <span className="text-black">{webhook.name}</span>
           )}
         </div>
-        <div
-          className="w-[300px] text-[#08F]"
-          style={{
-            fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-            fontSize: "17px",
-            fontWeight: 400,
-            lineHeight: "22px",
-            letterSpacing: "-0.43px",
-          }}
+        <button
+          type="button"
+          className="webhook-url webhook-text border-none bg-transparent p-0 text-left flex items-center gap-2"
+          onClick={() => handleCopyUrl(webhook.url)}
+          title="Click to copy"
         >
-          {webhook.url}
-        </div>
-        <div
-          className="text-[#08F]"
-          style={{
-            fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-            fontSize: "17px",
-            fontWeight: 400,
-            lineHeight: "22px",
-            letterSpacing: "-0.43px",
-          }}
+          <Copy size={16} className="text-[#8C8C8C] flex-shrink-0" />
+          <span>{webhook.url}</span>
+        </button>
+        <Link
+          to={`/flows/${webhook.flowId}`}
+          className="webhook-flow-link webhook-text"
         >
           {isFlowGrayed && firstFlowPart ? (
             <>
@@ -111,15 +104,13 @@ export function TriggersPage() {
           ) : (
             <span>{webhook.flowName}</span>
           )}
-        </div>
+        </Link>
       </div>
     );
   };
 
   return (
     <>
-      <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
-
       <div className="triggers-container flex flex-col items-start gap-6">
         {triggerSections.value.map((section) => (
           <div key={section.id} className="w-full">
@@ -127,8 +118,7 @@ export function TriggersPage() {
               onClick={() => toggleSection(section.id)}
               className="text-black mb-6 bg-transparent border-none cursor-pointer p-0"
               style={{
-                fontFamily:
-                  "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                 fontSize: "20px",
                 fontWeight: 400,
                 lineHeight: "25px",
@@ -178,8 +168,7 @@ export function TriggersPage() {
               <span
                 className="text-[#999]"
                 style={{
-                  fontFamily:
-                    "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "17px",
                   fontWeight: 400,
                   lineHeight: "22px",
@@ -191,8 +180,7 @@ export function TriggersPage() {
               <span
                 className="text-[#999]"
                 style={{
-                  fontFamily:
-                    "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "17px",
                   fontWeight: 400,
                   lineHeight: "22px",
@@ -205,8 +193,7 @@ export function TriggersPage() {
             <span
               className="text-[#999]"
               style={{
-                fontFamily:
-                  "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                 fontSize: "17px",
                 fontWeight: 400,
                 lineHeight: "22px",
@@ -230,8 +217,7 @@ export function TriggersPage() {
           <span
             className="text-white"
             style={{
-              fontFamily:
-                "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "17px",
               fontWeight: 400,
               lineHeight: "22px",

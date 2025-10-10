@@ -155,7 +155,7 @@ const server = Bun.serve({
     // GET /configs - list all workflows
     if (url.pathname === "/configs" && method === "GET") {
       const workflows = manager.list();
-      
+
       // Enrich with metadata from database
       const workflowsWithMetadata = workflows.map(workflow => {
         const metadata = dbService.getWorkflow(workflow.id);
@@ -168,8 +168,47 @@ const server = Bun.serve({
         }
         return workflow;
       });
-      
+
       return jsonResponse(workflowsWithMetadata);
+    }
+
+    // GET /triggers - list all webhooks from all workflows
+    if (url.pathname === "/triggers" && method === "GET") {
+      const workflows = manager.list();
+      const triggers: Array<{
+        id: string;
+        name: string;
+        path: string;
+        httpMethod: string;
+        workflowId: string;
+        workflowName: string;
+        active: boolean;
+      }> = [];
+
+      for (const workflow of workflows) {
+        // Find all webhook nodes in this workflow
+        const webhookNodes = (workflow.nodes || []).filter(
+          (node: any) => node.type === "n8n-nodes-base.webhook"
+        );
+
+        for (const webhookNode of webhookNodes) {
+          const path = webhookNode.parameters?.path || "/";
+          const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+          const httpMethod = webhookNode.parameters?.httpMethod || "POST";
+
+          triggers.push({
+            id: `${workflow.id}-${webhookNode.id}`,
+            name: webhookNode.name || "Webhook",
+            path: cleanPath,
+            httpMethod,
+            workflowId: workflow.id,
+            workflowName: workflow.name || workflow.id,
+            active: workflow.active === true,
+          });
+        }
+      }
+
+      return jsonResponse(triggers);
     }
 
     // GET /configs/:id - read specific workflow
@@ -181,16 +220,44 @@ const server = Bun.serve({
       return jsonResponse(workflow);
     }
 
-    // PATCH /configs/:id - write workflow
+    // PATCH /configs/:id - write workflow (supports partial update with ?partial=true)
     if (configMatch && method === "PATCH") {
       const id = configMatch[1];
-      const workflow = await req.json() as { id: string; name: string; active: boolean; nodes: any[]; connections: Record<string, any> };
-      await manager.write(id, workflow);
-      
-      // Sync metadata to database
-      dbService.upsertWorkflow(id, workflow.name, workflow.active);
-      
-      return jsonResponse({ success: true });
+      if (!id) {
+        return jsonResponse({ error: "Workflow ID is required" }, 400);
+      }
+
+      const isPartial = url.searchParams.get("partial") === "true";
+      const updates = await req.json() as Record<string, unknown>;
+
+      if (isPartial) {
+        // Partial update - merge with existing workflow
+        const existing = await manager.read(id);
+        if (!existing) {
+          return jsonResponse({ error: "Workflow not found" }, 404);
+        }
+
+        const workflow = { ...existing, ...updates };
+        await manager.write(id, workflow);
+
+        // Sync metadata to database if name or active changed
+        if ('name' in updates || 'active' in updates) {
+          dbService.upsertWorkflow(id, workflow.name, workflow.active ?? false);
+        }
+
+        return jsonResponse({ success: true, workflow });
+      } else {
+        // Full update - replace entire workflow
+        // Trust that the client sends valid N8nWorkflow structure
+        await manager.write(id, updates as any);
+
+        // Sync metadata to database
+        const name = (updates as any).name;
+        const active = (updates as any).active ?? false;
+        dbService.upsertWorkflow(id, name, active);
+
+        return jsonResponse({ success: true });
+      }
     }
 
     // DELETE /configs/:id - delete workflow
