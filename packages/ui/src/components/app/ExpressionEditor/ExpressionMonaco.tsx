@@ -344,11 +344,31 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     const position = editorRef.current.getPosition();
     if (!position) return;
 
+    const model = editorRef.current.getModel();
+    if (!model) return;
+
+    // Get current line text
+    const lineContent = model.getLineContent(position.lineNumber);
+
+    // Check if cursor is inside {{ }}
+    const textBeforeCursor = lineContent.substring(0, position.column - 1);
+
+    const openBracesBeforeCursor = (textBeforeCursor.match(/\{\{/g) || []).length;
+    const closeBracesBeforeCursor = (textBeforeCursor.match(/\}\}/g) || []).length;
+    const isInsideBraces = openBracesBeforeCursor > closeBracesBeforeCursor;
+
+    let insertColumn = position.column;
+
+    // If inside {{ }}, insert at the end of line
+    if (isInsideBraces) {
+      insertColumn = lineContent.length + 1;
+    }
+
     const range = {
       startLineNumber: position.lineNumber,
-      startColumn: position.column,
+      startColumn: insertColumn,
       endLineNumber: position.lineNumber,
-      endColumn: position.column,
+      endColumn: insertColumn,
     };
 
     editorRef.current.executeEdits("insert-expression", [
@@ -362,7 +382,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     // Move cursor inside {{ }} (between the two spaces)
     const newPosition = {
       lineNumber: position.lineNumber,
-      column: position.column + 3, // Position after "{{ "
+      column: insertColumn + 3, // Position after "{{ "
     };
 
     editorRef.current.setPosition(newPosition);
