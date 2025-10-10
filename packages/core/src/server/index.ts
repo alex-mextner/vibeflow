@@ -515,6 +515,106 @@ export class VibeflowServer {
           });
         }
 
+        // Test webhook route: POST/GET /webhook-test/{path} (uses pinData if available)
+        if (path.startsWith("/webhook-test/")) {
+          const webhookPath = path.slice("/webhook-test/".length);
+
+          if (!webhookPath) {
+            return jsonResponse({ error: "Missing webhook path" }, 400);
+          }
+
+          try {
+            const body = await req.json().catch(() => ({}));
+            const headers: Record<string, string> = {};
+            req.headers.forEach((value, key) => {
+              headers[key] = value;
+            });
+
+            const query: Record<string, string> = {};
+            url.searchParams.forEach((value, key) => {
+              query[key] = value;
+            });
+
+            // Check if this is an activation webhook
+            const activationWebhook = this.webhookRegistry.getActivation(webhookPath);
+            if (activationWebhook) {
+              try {
+                // Verify HTTP method matches
+                if (req.method !== activationWebhook.httpMethod) {
+                  return new Response(
+                    JSON.stringify({
+                      error: `Method not allowed. Expected ${activationWebhook.httpMethod}`
+                    }),
+                    {
+                      status: 405,
+                      headers: { ...corsHeaders, "Content-Type": "application/json" },
+                    }
+                  );
+                }
+
+                // Execute workflow from webhook node WITH testMode enabled
+                const result = await this.executor?.executeFromWebhook(
+                  activationWebhook.workflow,
+                  activationWebhook.webhookNodeName,
+                  {
+                    body,
+                    headers,
+                    params: {},
+                    query,
+                    request: req,
+                  },
+                  true // testMode = true (use pinData)
+                );
+
+                // Handle webhook response
+                if (result && typeof result === 'object' && 'status' in result) {
+                  return new Response(
+                    JSON.stringify(result.body || result),
+                    {
+                      status: result.status || 200,
+                      headers: { ...corsHeaders, "Content-Type": "application/json" },
+                    }
+                  );
+                }
+
+                return new Response(JSON.stringify(result), {
+                  headers: { ...corsHeaders, "Content-Type": "application/json" },
+                });
+              } catch (error) {
+                console.error("Test webhook error:", error);
+                return new Response(
+                  JSON.stringify({
+                    error: error instanceof Error ? error.message : "Unknown error",
+                  }),
+                  {
+                    status: 500,
+                    headers: { ...corsHeaders, "Content-Type": "application/json" },
+                  }
+                );
+              }
+            }
+
+            return new Response(
+              JSON.stringify({ error: `Test webhook not found: ${webhookPath}` }),
+              {
+                status: 404,
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              }
+            );
+          } catch (error) {
+            console.error("Test webhook error:", error);
+            return new Response(
+              JSON.stringify({
+                error: error instanceof Error ? error.message : "Unknown error",
+              }),
+              {
+                status: 500,
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              }
+            );
+          }
+        }
+
         // Webhook route: POST /webhook/{path} or POST /webhook/{executionId}/{suffix}
         if (path.startsWith("/webhook/")) {
           const webhookPath = path.slice("/webhook/".length);

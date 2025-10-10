@@ -102,11 +102,15 @@ export class WorkflowExecutor {
     mode: WorkflowExecuteMode
   ): Promise<INodeExecutionData[][]> {
     const startTime = Date.now();
+    let result: INodeExecutionData[][];
 
     // Check if node has pinned data AND we're in test mode
     if (additionalData.testMode && workflow.pinData && workflow.pinData[node.name]) {
       const pinnedData = workflow.pinData[node.name];
-      const result = [pinnedData]; // Wrap in array for consistency
+      if (!pinnedData) {
+        throw new Error(`Pinned data for node "${node.name}" is empty`);
+      }
+      result = [pinnedData]; // Wrap in array for consistency
 
       console.log(`📌 Using pinned data for node: ${node.name}`);
 
@@ -131,34 +135,14 @@ export class WorkflowExecutor {
         duration: Date.now() - startTime,
         output: result,
       });
-
-      // Store node execution result (same as normal execution)
-      if (!runExecutionData.resultData) {
-        runExecutionData.resultData = { runData: {} };
-      }
-      if (!runExecutionData.resultData.runData) {
-        runExecutionData.resultData.runData = {};
+    } else {
+      // Normal execution path (no pinData)
+      const NodeClass = this.nodeRegistry[node.type];
+      if (!NodeClass) {
+        throw new Error(`Node type "${node.type}" not found in registry`);
       }
 
-      runExecutionData.resultData.runData[node.name] = [{
-        startTime,
-        executionTime: Date.now() - startTime,
-        executionStatus: 'success' as const,
-        data: {
-          main: result,
-        },
-      }];
-
-      // Continue workflow execution with pinned data
-      return this.continueWorkflow(workflow, node, result, runExecutionData, additionalData, mode);
-    }
-
-    const NodeClass = this.nodeRegistry[node.type];
-    if (!NodeClass) {
-      throw new Error(`Node type "${node.type}" not found in registry`);
-    }
-
-    const nodeInstance = new NodeClass();
+      const nodeInstance = new NodeClass();
 
     // Before executing, prepare AI connections if this node needs them
     const aiConnectionData = await this.prepareAIConnections(
@@ -170,100 +154,100 @@ export class WorkflowExecutor {
       mode
     );
 
-    // Update node state: started
-    this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
-      nodeId: node.id || node.name,
-      nodeName: node.name,
-      status: 'executing',
-      input: inputData,
-      startTime,
-    });
-
-    // Broadcast node execution started with input data
-    this.broadcastFn?.({
-      type: "node.execution.started",
-      executionId: additionalData.executionId || 'unknown',
-      nodeId: node.id || node.name,
-      nodeName: node.name,
-      timestamp: startTime,
-      input: inputData, // Include input data
-    });
-
-    let result: INodeExecutionData[][];
-    let executionError: Error | undefined;
-
-    try {
-      result = await this.nodeExecutor.executeNode(
-        nodeInstance,
-        node,
-        inputData,
-        runExecutionData,
-        additionalData,
-        mode,
-        aiConnectionData
-      );
-
-      // Update node state: success
+      // Update node state: started
       this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
         nodeId: node.id || node.name,
         nodeName: node.name,
-        status: 'success',
+        status: 'executing',
         input: inputData,
-        output: result,
         startTime,
-        endTime: Date.now(),
       });
 
-      // Broadcast node execution finished with output data
+      // Broadcast node execution started with input data
       this.broadcastFn?.({
-        type: "node.execution.finished",
+        type: "node.execution.started",
         executionId: additionalData.executionId || 'unknown',
         nodeId: node.id || node.name,
         nodeName: node.name,
-        timestamp: Date.now(),
-        duration: Date.now() - startTime,
-        output: result, // Include output data
-      });
-    } catch (error) {
-      executionError = error as Error;
-
-      // Update node state: error
-      this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
-        nodeId: node.id || node.name,
-        nodeName: node.name,
-        status: 'error',
-        input: inputData,
-        startTime,
-        endTime: Date.now(),
-        error: {
-          message: executionError.message,
-          stack: executionError.stack,
-        },
+        timestamp: startTime,
+        input: inputData, // Include input data
       });
 
-      // Broadcast node execution error with input data
-      this.broadcastFn?.({
-        type: "node.execution.error",
-        executionId: additionalData.executionId || 'unknown',
-        nodeId: node.id || node.name,
-        nodeName: node.name,
-        timestamp: Date.now(),
-        error: {
-          message: executionError.message,
-          stack: executionError.stack,
-        },
-        input: inputData, // Include input data that caused the error
-      });
+      let executionError: Error | undefined;
 
-      // Mark execution as error in database
-      const executionId = additionalData.executionId || 'unknown';
-      this.executionStore.completeExecution(executionId, 'error');
-      this.executionStore.deleteActiveExecution(executionId);
+      try {
+        result = await this.nodeExecutor.executeNode(
+          nodeInstance,
+          node,
+          inputData,
+          runExecutionData,
+          additionalData,
+          mode,
+          aiConnectionData
+        );
 
-      throw error;
-    }
+        // Update node state: success
+        this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+          nodeId: node.id || node.name,
+          nodeName: node.name,
+          status: 'success',
+          input: inputData,
+          output: result,
+          startTime,
+          endTime: Date.now(),
+        });
 
-    // Store node execution result
+        // Broadcast node execution finished with output data
+        this.broadcastFn?.({
+          type: "node.execution.finished",
+          executionId: additionalData.executionId || 'unknown',
+          nodeId: node.id || node.name,
+          nodeName: node.name,
+          timestamp: Date.now(),
+          duration: Date.now() - startTime,
+          output: result, // Include output data
+        });
+      } catch (error) {
+        executionError = error as Error;
+
+        // Update node state: error
+        this.executionStore.updateNodeState(additionalData.executionId || 'unknown', {
+          nodeId: node.id || node.name,
+          nodeName: node.name,
+          status: 'error',
+          input: inputData,
+          startTime,
+          endTime: Date.now(),
+          error: {
+            message: executionError.message,
+            stack: executionError.stack,
+          },
+        });
+
+        // Broadcast node execution error with input data
+        this.broadcastFn?.({
+          type: "node.execution.error",
+          executionId: additionalData.executionId || 'unknown',
+          nodeId: node.id || node.name,
+          nodeName: node.name,
+          timestamp: Date.now(),
+          error: {
+            message: executionError.message,
+            stack: executionError.stack,
+          },
+          input: inputData, // Include input data that caused the error
+        });
+
+        // Mark execution as error in database
+        const executionId = additionalData.executionId || 'unknown';
+        this.executionStore.completeExecution(executionId, 'error');
+        this.executionStore.deleteActiveExecution(executionId);
+
+        throw error;
+      }
+    } // End of else block (normal execution)
+
+    // Store node execution result (common for both pinData and normal execution)
     if (!runExecutionData.resultData) {
       runExecutionData.resultData = { runData: {} };
     }
@@ -454,7 +438,8 @@ export class WorkflowExecutor {
       params: Record<string, string>;
       query: Record<string, string>;
       request: Request;
-    }
+    },
+    testMode?: boolean
   ): Promise<any> {
     // Find webhook node
     const webhookNode = workflow.nodes.find((n) => n.name === webhookNodeName);
@@ -496,6 +481,7 @@ export class WorkflowExecutor {
     const additionalData: IWorkflowExecuteAdditionalData = {
       executionId,
       webhookWaitingBaseUrl: '',
+      testMode: testMode || false, // Pass testMode to additionalData
     };
 
     // Setup chunk handler for SSE streaming

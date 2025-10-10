@@ -28,6 +28,20 @@
   }
 }
 
+/* Pinned flash animation (purple) */
+@keyframes node-pinned-flash {
+  0% {
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(124, 58, 237, 0);
+  }
+  100% {
+    border-color: #7c3aed;
+  }
+}
+
 @media (prefers-color-scheme: light) {
   @keyframes node-pulse {
     0%, 100% {
@@ -50,6 +64,19 @@
     }
     100% {
       border-color: #22c55e;
+    }
+  }
+
+  @keyframes node-pinned-flash {
+    0% {
+      border-color: #a855f7;
+      box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.7);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(168, 85, 247, 0);
+    }
+    100% {
+      border-color: #a855f7;
     }
   }
 }
@@ -101,6 +128,14 @@
   box-shadow: 0 0 8px rgba(30, 64, 175, 0.3);
 }
 
+/* Pinned state - purple with flash */
+.node-pinned,
+.node-square.node-pinned,
+.ai-node-container.node-pinned {
+  border-color: #7c3aed;
+  animation: node-pinned-flash 0.6s ease-out;
+}
+
 @media (prefers-color-scheme: light) {
   .node-executing,
   .node-square.node-executing,
@@ -125,5 +160,11 @@
   .ai-node-container.node-paused {
     border-color: #3b82f6;
     box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
+  }
+
+  .node-pinned,
+  .node-square.node-pinned,
+  .ai-node-container.node-pinned {
+    border-color: #a855f7;
   }
 }

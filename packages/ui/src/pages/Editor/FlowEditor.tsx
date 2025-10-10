@@ -2913,7 +2913,12 @@ export const FlowEditor: React.FC = () => {
               const subNodeType = getSubNodeType(node.type, node.parameters);
               const isSubNode = !!subNodeType;
 
-              const status = getNodeStatus(nodeId);
+              let status = getNodeStatus(nodeId);
+
+              // If node has pinned data and no active execution status, show as pinned
+              if (status === "idle" && workflow?.pinData?.[node.name]) {
+                status = "pinned";
+              }
 
               // Get node variant using pure function (defined outside component)
               const variant = getNodeVariant(node.type);
@@ -3010,8 +3015,11 @@ export const FlowEditor: React.FC = () => {
                 const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
                 const httpMethod = node.parameters?.httpMethod || "POST";
 
+                console.log("Play button clicked!");
+
                 try {
-                  const response = await fetch(`http://localhost:7576/webhook/${cleanPath}`, {
+                  // Use /webhook-test/ for test mode (with pinData support)
+                  const response = await fetch(`http://localhost:7576/webhook-test/${cleanPath}`, {
                     method: httpMethod,
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ triggered: true, timestamp: Date.now() }),

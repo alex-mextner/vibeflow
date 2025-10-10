@@ -287,6 +287,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
 	const [jsonCollapsed, setJsonCollapsed] = useState(true); // Collapse JSON panel by default for non-code nodes
 	const [nodeName, setNodeName] = useState(node?.name || "");
+	const [workflow, setWorkflow] = useState<any>(null); // Store workflow to access pinData
 
 	// Detect system theme
 	const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -301,6 +302,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		// Load node data and defaults from config API
 		const loadNode = async () => {
 			try {
+				// Load workflow to access pinData
+				const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+				if (workflowRes.ok) {
+					const workflowData = await workflowRes.json();
+					setWorkflow(workflowData);
+				}
+
 				// Load node parameters
 				const nodeRes = await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`);
 				if (nodeRes.ok) {
@@ -513,22 +521,20 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		});
 	};
 
+	// Get display output - prefer node.output (from execution), fallback to pinData
+	const displayOutput = node?.output || (workflow?.pinData?.[node?.name || '']);
+
 	// Pin data handler
 	const handlePinData = useCallback(async () => {
-		if (!node || !node.output) return;
+		if (!node || !displayOutput) return;
 
 		const url = `${CONFIG_API}/configs/${workflowId}?partial=true`;
 
 		try {
-			// Get current workflow
-			const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
-			if (!workflowRes.ok) throw new Error("Failed to fetch workflow");
-			const workflow = await workflowRes.json();
-
-			// Update pinData
+			// Update pinData (use node.output if available, otherwise keep existing pinData)
 			const updatedPinData = {
-				...workflow.pinData,
-				[node.name]: node.output,
+				...workflow?.pinData,
+				[node.name]: node.output || displayOutput,
 			};
 
 			// Save to server with partial=true
@@ -540,12 +546,18 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
+			// Update local workflow state
+			setWorkflow((prev: any) => ({
+				...prev,
+				pinData: updatedPinData
+			}));
+
 			toast.success(`Pinned output data for "${node.name}"`);
 		} catch (err) {
 			console.error("Failed to pin data:", err);
 			toast.error(`Failed to pin data: ${err instanceof Error ? err.message : String(err)}`);
 		}
-	}, [node, workflowId]);
+	}, [node, workflow, displayOutput, workflowId]);
 
 	if (!node) return null;
 
@@ -736,11 +748,50 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 							<Panel defaultSize={20} minSize={15} maxSize={40}>
 								<PanelGroup direction="vertical">
 									{/* Output Panel */}
-									<Panel defaultSize={node.error || node.output?.[0]?.[0]?.json?.metadata?.parserError ? 50 : 100} minSize={30}>
+									<Panel defaultSize={node.error || displayOutput?.[0]?.[0]?.json?.metadata?.parserError ? 50 : 100} minSize={30}>
 										<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
 											<div className={`px-4 py-2 border-b flex items-center justify-between ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
-												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
-												{node.output && (
+												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+													OUTPUT
+													{!node.output && displayOutput && (
+														<span className={`ml-2 text-xs font-normal ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>(pinned)</span>
+													)}
+												</h3>
+												{displayOutput && workflow?.pinData?.[node?.name || ''] && (
+													<button
+														type="button"
+														onClick={async () => {
+															try {
+																const updatedPinData = { ...workflow?.pinData };
+																delete updatedPinData[node.name];
+
+																const response = await fetch(`${CONFIG_API}/configs/${workflowId}?partial=true`, {
+																	method: "PATCH",
+																	headers: { "Content-Type": "application/json" },
+																	body: JSON.stringify({ pinData: updatedPinData }),
+																});
+
+																if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+																setWorkflow((prev: any) => ({
+																	...prev,
+																	pinData: updatedPinData
+																}));
+
+																toast.success(`Unpinned data for "${node.name}"`);
+															} catch (err) {
+																console.error("Failed to unpin:", err);
+																toast.error(`Failed to unpin: ${err instanceof Error ? err.message : String(err)}`);
+															}
+														}}
+														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-red-400' : 'hover:bg-gray-200 text-gray-600 hover:text-red-600'}`}
+														title="Unpin this data"
+													>
+														<HiOutlineMapPin size={14} />
+														<span>Unpin</span>
+													</button>
+												)}
+												{displayOutput && !workflow?.pinData?.[node?.name || ''] && (
 													<button
 														type="button"
 														onClick={handlePinData}
@@ -756,7 +807,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 												<Editor
 													height="100%"
 													defaultLanguage="json"
-													value={node.output ? JSON.stringify(node.output, null, 2) : "// No output data"}
+													value={displayOutput ? JSON.stringify(displayOutput, null, 2) : "// No output data"}
 													theme={isDark ? "vs-dark" : "vs"}
 													options={{
 														readOnly: true,
@@ -772,7 +823,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 									</Panel>
 
 									{/* Errors Panel - show if there's a node error OR parser error */}
-									{(node.error || node.output?.[0]?.[0]?.json?.metadata?.parserError) && (
+									{(node.error || displayOutput?.[0]?.[0]?.json?.metadata?.parserError) && (
 										<>
 											<PanelResizeHandle className={`h-1 ${isDark ? 'bg-[#3e3e3e] hover:bg-[#505050]' : 'bg-gray-300 hover:bg-blue-500'} transition-colors`} />
 											<Panel defaultSize={50} minSize={20}>
@@ -798,15 +849,15 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 															)}
 
 															{/* Show parser error */}
-															{node.output?.[0]?.[0]?.json?.metadata?.parserError && (
+															{displayOutput?.[0]?.[0]?.json?.metadata?.parserError && (
 																<>
 																	{node.error && <hr className={`my-4 ${isDark ? 'border-red-900/50' : 'border-red-200'}`} />}
-																	<div className="font-semibold mb-2">{node.output[0][0].json.metadata.parserError.message}</div>
-																	{node.output[0][0].json.metadata.parserError.rawOutput && (
+																	<div className="font-semibold mb-2">{displayOutput[0][0].json.metadata.parserError.message}</div>
+																	{displayOutput[0][0].json.metadata.parserError.rawOutput && (
 																		<details className="mt-2" open>
 																			<summary className="text-xs cursor-pointer hover:underline">Raw output from agent</summary>
 																			<pre className={`mt-2 text-xs overflow-x-auto ${isDark ? 'text-red-400 bg-[#1a0000] p-2 rounded' : 'text-red-800 bg-red-100 p-2 rounded'}`}>
-																				{node.output[0][0].json.metadata.parserError.rawOutput}
+																				{displayOutput[0][0].json.metadata.parserError.rawOutput}
 																			</pre>
 																		</details>
 																	)}

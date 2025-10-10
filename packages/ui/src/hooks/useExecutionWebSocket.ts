@@ -23,6 +23,15 @@ export type ExecutionStatusMessage =
       output?: any;
     }
   | {
+      type: "node.execution.pinned";
+      executionId: string;
+      nodeId: string;
+      nodeName: string;
+      timestamp: number;
+      duration: number;
+      output?: any;
+    }
+  | {
       type: "node.execution.error";
       executionId: string;
       nodeId: string;
@@ -64,6 +73,7 @@ export type NodeExecutionStatus =
   | "idle"
   | "executing"
   | "success"
+  | "pinned"
   | "error"
   | "paused";
 
@@ -159,6 +169,9 @@ export function useExecutionWebSocket(
               case "node.execution.finished":
                 next.set(message.nodeId, "success");
                 break;
+              case "node.execution.pinned":
+                next.set(message.nodeId, "pinned");
+                break;
               case "node.execution.error":
                 next.set(message.nodeId, "error");
                 break;
@@ -194,6 +207,14 @@ export function useExecutionWebSocket(
                 }
                 break;
               case "node.execution.finished":
+                if (message.output) {
+                  next.set(message.nodeId, {
+                    input: prev.get(message.nodeId)?.input,
+                    output: message.output
+                  });
+                }
+                break;
+              case "node.execution.pinned":
                 if (message.output) {
                   next.set(message.nodeId, {
                     input: prev.get(message.nodeId)?.input,
