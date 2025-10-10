@@ -2958,6 +2958,7 @@ export const FlowEditor: React.FC = () => {
                   }
                   // Regular click - select this node and prepare to drag
                   setSelectedNodes(new Set([nodeId]));
+                  setSelectedConnections(new Set()); // Clear connection selection
                   nodesToDrag = [nodeId];
                 }
 
