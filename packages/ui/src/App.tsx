@@ -6,6 +6,7 @@ import { FlowsPage } from "./pages/FlowsPage";
 import { NewFlowPage } from "./pages/NewFlowPage";
 import { TriggersPage } from "./pages/TriggersPage";
 import { ExecutionsPage } from "./pages/ExecutionsPage";
+import { ExecutionViewer } from "./pages/ExecutionViewer";
 import { SecretsPage } from "./pages/SecretsPage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
@@ -23,7 +24,10 @@ export function App() {
             <Route path="new" element={<NewFlowPage />} />
             <Route path=":flowId" element={<FlowEditor />} />
           </Route>
-          <Route path="executions" element={<ExecutionsPage />} />
+          <Route path="executions">
+            <Route index element={<ExecutionsPage />} />
+            <Route path=":executionId" element={<ExecutionViewer />} />
+          </Route>
           <Route path="data-views" element={<div>Data Views Page</div>} />
           <Route path="triggers">
             <Route index element={<TriggersPage />} />

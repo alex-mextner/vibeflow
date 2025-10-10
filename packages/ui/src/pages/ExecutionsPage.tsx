@@ -328,6 +328,22 @@ export function ExecutionsPage() {
           </div>
         </button>
 
+        {/* View Button (for completed and error executions) */}
+        {(execution.status === "completed" || execution.status === "error") && (
+          <a
+            href={`/executions/${execution.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-[#08F] hover:text-[#0066CC] text-sm px-2 py-1 no-underline hover:underline"
+            style={{
+              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+              fontSize: "13px",
+              fontWeight: 400,
+            }}
+          >
+            View
+          </a>
+        )}
+
         {/* Stop Button (only for running executions) */}
         {isRunning && (
           <button

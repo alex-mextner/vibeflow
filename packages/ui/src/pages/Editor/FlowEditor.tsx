@@ -185,12 +185,30 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({ onOpenNodesPalette 
   );
 };
 
-export const FlowEditor: React.FC = () => {
+interface FlowEditorProps {
+  readonly?: boolean;
+  workflowData?: any; // Override workflow data (for execution viewer)
+  executionData?: {
+    nodeStates: Array<{
+      node_id: string;
+      node_name: string;
+      status: string;
+      input_data?: string;
+      output_data?: string;
+      error_message?: string;
+    }>;
+  };
+}
+
+export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workflowData, executionData }) => {
   const { flowId } = useParams<{ flowId: string }>();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
-  const { data: workflow } = useFlow(flowId || "");
+  const { data: loadedWorkflow } = useFlow(flowId || "");
   const { data: gitStatus } = useGitStatus(flowId);
+
+  // Use provided workflowData or loaded workflow
+  const workflow = workflowData || loadedWorkflow;
 
   // WebSocket for config updates (auto-reload workflow when changed)
   useConfigWebSocket({ workflowId: flowId });
@@ -2287,8 +2305,8 @@ export const FlowEditor: React.FC = () => {
         toast.error("Failed to undo");
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [localHistory, workflow, flowId, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [localHistory, workflow, flowId, selectedNode, readonly],
   );
 
   useHotkeys(
@@ -2398,8 +2416,8 @@ export const FlowEditor: React.FC = () => {
         toast.error("Failed to redo");
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [localHistory, workflow, flowId, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [localHistory, workflow, flowId, selectedNode, readonly],
   );
 
   // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
@@ -2438,20 +2456,25 @@ export const FlowEditor: React.FC = () => {
   useHotkeys(
     "s",
     () => {
-      handleCreateSticky();
+      if (!readonly) {
+        handleCreateSticky();
+      }
     },
-    { enableOnFormTags: false },
-    [handleCreateSticky],
+    { enableOnFormTags: false, enabled: !readonly },
+    [handleCreateSticky, readonly],
   );
 
   // Open nodes palette: A (Add node)
   useHotkeys(
     "a",
     (e) => {
-      e.preventDefault();
-      setNodesPaletteOpen(true);
+      if (!readonly) {
+        e.preventDefault();
+        setNodesPaletteOpen(true);
+      }
     },
-    { enableOnFormTags: false },
+    { enableOnFormTags: false, enabled: !readonly },
+    [readonly],
   );
 
   // Delete hotkeys: Backspace, Delete, Ctrl+D
@@ -2463,8 +2486,8 @@ export const FlowEditor: React.FC = () => {
         setShowDeleteDialog(true);
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [selectedNodes, selectedConnections, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [selectedNodes, selectedConnections, selectedNode, readonly],
   );
 
   // Instant delete: Cmd+Backspace (no dialog)
@@ -2480,8 +2503,8 @@ export const FlowEditor: React.FC = () => {
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: true, enabled: !selectedNode }, // Enable in dialog and everywhere, but not when NodeEditor is open
-    [showDeleteDialog, selectedNodes, selectedConnections, selectedNode], // Re-bind when state changes
+    { enableOnFormTags: true, enabled: !selectedNode && !readonly }, // Enable in dialog and everywhere, but not when NodeEditor is open or readonly
+    [showDeleteDialog, selectedNodes, selectedConnections, selectedNode, readonly], // Re-bind when state changes
   );
 
   // Save hotkey: Cmd+S (only when NodeEditor is closed)
@@ -2504,8 +2527,8 @@ export const FlowEditor: React.FC = () => {
       e.preventDefault();
       handleCopy();
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [handleCopy, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handleCopy, selectedNode, readonly],
   );
 
   // Cut hotkey: Cmd+X
@@ -2519,8 +2542,8 @@ export const FlowEditor: React.FC = () => {
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode, readonly],
   );
 
   // Paste hotkey: Cmd+V
@@ -2530,8 +2553,8 @@ export const FlowEditor: React.FC = () => {
       e.preventDefault();
       handlePaste();
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [handlePaste, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handlePaste, selectedNode, readonly],
   );
 
   // Select all hotkey: Cmd+A
@@ -2544,8 +2567,8 @@ export const FlowEditor: React.FC = () => {
         setSelectedNodes(allNodeIds);
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode },
-    [workflow, selectedNode],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [workflow, selectedNode, readonly],
   );
 
   // Helper to get node position with drag offset or optimistic position applied
@@ -2924,6 +2947,12 @@ export const FlowEditor: React.FC = () => {
               const variant = getNodeVariant(node.type);
 
               const handleNodeMouseDown = (e: React.MouseEvent) => {
+                // Don't allow drag in readonly mode
+                if (readonly) {
+                  e.stopPropagation();
+                  return;
+                }
+
                 // Don't start drag if clicking on port or resize handle
                 const target = e.target as HTMLElement;
                 if (target.closest(".connection-port") || target.closest(".resize-handle")) {
