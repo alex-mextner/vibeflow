@@ -1019,6 +1019,39 @@ export class VibeflowServer {
           );
         }
 
+        // Node defaults route: GET /nodes/{type}/defaults
+        if (req.method === "GET" && path.startsWith("/nodes/") && path.endsWith("/defaults")) {
+          const nodeType = decodeURIComponent(
+            path.slice("/nodes/".length, -"/defaults".length)
+          );
+
+          const nodeClass = this.nodeRegistry[nodeType];
+
+          if (!nodeClass) {
+            return jsonResponse({ error: `Node type '${nodeType}' not found` }, 404);
+          }
+
+          try {
+            const nodeInstance = new nodeClass();
+            const description = nodeInstance.description;
+
+            return jsonResponse({
+              defaults: description.defaults || {},
+              properties: description.properties || [],
+            });
+          } catch (error) {
+            console.error(`Failed to get node description for ${nodeType}:`, error);
+            return jsonResponse(
+              {
+                error: `Failed to load node description: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
         return new Response("Not Found", { status: 404 });
       },
 

@@ -62,6 +62,11 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 	};
 
 	const renderField = (key: string, value: any, path: string) => {
+		// Skip 'name' field - it's edited in the header
+		if (key === 'name' && !prefix) {
+			return null;
+		}
+
 		// Get default value for this field
 		const defaultValue = defaults[key];
 		const isModified = defaultValue !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValue);
@@ -283,7 +288,7 @@ interface NodeEditorProps {
 }
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
-const CORE_API = "http://localhost:7576";
+const CORE_API = import.meta.env.VITE_CORE_API || "http://localhost:7576";
 
 export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData, readonly = false, workflowData = null }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
@@ -335,12 +340,15 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 					setOriginalParameters(initialParams);
 				}
 
-				// Load node defaults and properties
-				const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+				// Load node defaults and properties from Core API
+				const defaultsRes = await fetch(`${CORE_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
 				if (defaultsRes.ok) {
 					const defaultsData = await defaultsRes.json();
-					setDefaults(defaultsData.defaults || {});
-					setProperties(defaultsData.properties || []);
+					const nodeDefaults = defaultsData.defaults || {};
+					const nodeProperties = defaultsData.properties || [];
+
+					setDefaults(nodeDefaults);
+					setProperties(nodeProperties);
 				}
 			} catch (err) {
 				console.error("Failed to load node:", err);
