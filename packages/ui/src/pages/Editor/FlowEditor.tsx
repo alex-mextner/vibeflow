@@ -2391,6 +2391,20 @@ export const FlowEditor: React.FC = () => {
     [handlePaste],
   );
 
+  // Select all hotkey: Cmd+A
+  useHotkeys(
+    "mod+a",
+    (e) => {
+      e.preventDefault();
+      if (workflow?.nodes) {
+        const allNodeIds = new Set(workflow.nodes.map((n) => n.id || n.name));
+        setSelectedNodes(allNodeIds);
+      }
+    },
+    { enableOnFormTags: false },
+    [workflow],
+  );
+
   // Helper to get node position with drag offset or optimistic position applied
   const getNodePosition = (nodeId: string, nodeName: string, baseX: number, baseY: number) => {
     // First, check for optimistic position (takes precedence)
