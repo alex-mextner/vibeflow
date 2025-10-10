@@ -36,21 +36,6 @@
 			"id": "22caaabb-35bf-41d1-9641-03f1f6388627"
 		},
 		{
-			"name": "Code 1",
-			"type": "n8n-nodes-base.code",
-			"position": [
-				1020,
-				-860
-			],
-			"parameters": {
-				"mode": "runOnceForAllItems",
-				"language": "javaScript",
-				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json\n  }\n}"
-			},
-			"typeVersion": 1,
-			"id": "f2871a4f-8c24-4e51-a4ea-00dcabfc885f"
-		},
-		{
 			"name": "Sticky Note",
 			"type": "n8n-nodes-base.stickyNote",
 			"position": [
@@ -81,6 +66,21 @@
 			},
 			"typeVersion": 1,
 			"id": "ca6878da-1622-438e-bba2-7365a08b00c2"
+		},
+		{
+			"name": "Code 1",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				980,
+				-860
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json,\n    addition: true,\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
 		}
 	],
 	"connections": {
@@ -402,5 +402,31 @@
 			}
 		],
 		"texts": []
+	},
+	"pinData": {
+		"Code 1": [
+			[
+				{
+					"json": {
+						"date": "2025-10-10T11:30:26.791Z",
+						"ts": 1760095826791,
+						"all": [
+							{
+								"json": {
+									"a": 1,
+									"b": 2,
+									"c": 3
+								}
+							}
+						],
+						"json": {
+							"a": 1,
+							"b": 2,
+							"c": 3
+						}
+					}
+				}
+			]
+		]
 	}
 }

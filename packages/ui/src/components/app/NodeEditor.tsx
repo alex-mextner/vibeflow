@@ -1,5 +1,6 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { HiOutlineMapPin } from "react-icons/hi2";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -7,6 +8,7 @@ import { Button } from "../ui/button";
 import { InlineEdit } from "../ui/inline-edit";
 import { createNodePatch } from "@/utils/patchWorkflow";
 import type { useLocalHistory } from "@/hooks/useLocalHistory";
+import { toast } from "sonner";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -511,6 +513,40 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 		});
 	};
 
+	// Pin data handler
+	const handlePinData = useCallback(async () => {
+		if (!node || !node.output) return;
+
+		const url = `${CONFIG_API}/configs/${workflowId}?partial=true`;
+
+		try {
+			// Get current workflow
+			const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+			if (!workflowRes.ok) throw new Error("Failed to fetch workflow");
+			const workflow = await workflowRes.json();
+
+			// Update pinData
+			const updatedPinData = {
+				...workflow.pinData,
+				[node.name]: node.output,
+			};
+
+			// Save to server with partial=true
+			const response = await fetch(url, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ pinData: updatedPinData }),
+			});
+
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+			toast.success(`Pinned output data for "${node.name}"`);
+		} catch (err) {
+			console.error("Failed to pin data:", err);
+			toast.error(`Failed to pin data: ${err instanceof Error ? err.message : String(err)}`);
+		}
+	}, [node, workflowId]);
+
 	if (!node) return null;
 
 	// Check if this is a code node (has jsCode parameter)
@@ -702,8 +738,19 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 									{/* Output Panel */}
 									<Panel defaultSize={node.error || node.output?.[0]?.[0]?.json?.metadata?.parserError ? 50 : 100} minSize={30}>
 										<div className={`h-full flex flex-col ${isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'}`}>
-											<div className={`px-4 py-2 border-b ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
+											<div className={`px-4 py-2 border-b flex items-center justify-between ${isDark ? 'border-[#3e3e3e] bg-[#252525]' : 'border-gray-200 bg-gray-100'}`}>
 												<h3 className={`text-xs font-semibold ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>OUTPUT</h3>
+												{node.output && (
+													<button
+														type="button"
+														onClick={handlePinData}
+														className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${isDark ? 'hover:bg-[#3e3e3e] text-gray-400 hover:text-blue-400' : 'hover:bg-gray-200 text-gray-600 hover:text-blue-600'}`}
+														title="Pin this output data for testing"
+													>
+														<HiOutlineMapPin size={14} />
+														<span>Pin</span>
+													</button>
+												)}
 											</div>
 											<div className="flex-1 overflow-auto">
 												<Editor

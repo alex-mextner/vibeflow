@@ -2287,8 +2287,8 @@ export const FlowEditor: React.FC = () => {
         toast.error("Failed to undo");
       }
     },
-    { enableOnFormTags: false },
-    [localHistory, workflow, flowId],
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [localHistory, workflow, flowId, selectedNode],
   );
 
   useHotkeys(
@@ -2398,8 +2398,8 @@ export const FlowEditor: React.FC = () => {
         toast.error("Failed to redo");
       }
     },
-    { enableOnFormTags: false },
-    [localHistory, workflow, flowId],
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [localHistory, workflow, flowId, selectedNode],
   );
 
   // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
@@ -2463,7 +2463,8 @@ export const FlowEditor: React.FC = () => {
         setShowDeleteDialog(true);
       }
     },
-    { enableOnFormTags: false },
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [selectedNodes, selectedConnections, selectedNode],
   );
 
   // Instant delete: Cmd+Backspace (no dialog)
@@ -2479,8 +2480,8 @@ export const FlowEditor: React.FC = () => {
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: true }, // Enable in dialog and everywhere
-    [showDeleteDialog, selectedNodes, selectedConnections], // Re-bind when state changes
+    { enableOnFormTags: true, enabled: !selectedNode }, // Enable in dialog and everywhere, but not when NodeEditor is open
+    [showDeleteDialog, selectedNodes, selectedConnections, selectedNode], // Re-bind when state changes
   );
 
   // Save hotkey: Cmd+S (only when NodeEditor is closed)
@@ -2503,8 +2504,23 @@ export const FlowEditor: React.FC = () => {
       e.preventDefault();
       handleCopy();
     },
-    { enableOnFormTags: false },
-    [handleCopy],
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [handleCopy, selectedNode],
+  );
+
+  // Cut hotkey: Cmd+X
+  useHotkeys(
+    "mod+x",
+    (e) => {
+      e.preventDefault();
+      handleCopy();
+      // Delete selected nodes after copying
+      if (selectedNodes.size > 0 || selectedConnections.size > 0) {
+        handleDeleteNodes();
+      }
+    },
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode],
   );
 
   // Paste hotkey: Cmd+V
@@ -2514,8 +2530,8 @@ export const FlowEditor: React.FC = () => {
       e.preventDefault();
       handlePaste();
     },
-    { enableOnFormTags: false },
-    [handlePaste],
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [handlePaste, selectedNode],
   );
 
   // Select all hotkey: Cmd+A
@@ -2528,8 +2544,8 @@ export const FlowEditor: React.FC = () => {
         setSelectedNodes(allNodeIds);
       }
     },
-    { enableOnFormTags: false },
-    [workflow],
+    { enableOnFormTags: false, enabled: !selectedNode },
+    [workflow, selectedNode],
   );
 
   // Helper to get node position with drag offset or optimistic position applied
@@ -3136,10 +3152,6 @@ export const FlowEditor: React.FC = () => {
                       isDragging={dragState.isDragging}
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
-                      isPinned={!!workflow?.pinData?.[node.name]}
-                      onPinClick={() => {
-                        toast.info(`Pin data editor for "${node.name}" coming soon`);
-                      }}
                     />
                   )}
                 </div>
