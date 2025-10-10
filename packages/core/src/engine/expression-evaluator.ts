@@ -103,6 +103,11 @@ export function createExpressionContext(
       console.log(`[expression] $fromAI ✗ not found in $json, returning empty`);
       return '';
     },
+    // Custom utility functions
+    $max: (...args: number[]) => Math.max(...args),
+    $min: (...args: number[]) => Math.min(...args),
+    $if: (condition: any, trueValue: any, falseValue: any) => condition ? trueValue : falseValue,
+    $ifEmpty: (value: any, defaultValue: any) => (!value || value === '') ? defaultValue : value,
   };
 }
 

@@ -302,4 +302,79 @@ describe('Expression Evaluator', () => {
         .toBe('Use {{variable}} in templates');
     });
   });
+
+  describe('Custom utility functions', () => {
+    test('$max - returns maximum value', () => {
+      const items: INodeExecutionData[] = [
+        { json: { score1: 85, score2: 92, score3: 78 } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      expect(resolveValue('={{$max(1, 2, 3)}}', context)).toBe(3);
+      expect(resolveValue('={{$max($json.score1, $json.score2, $json.score3)}}', context)).toBe(92);
+      expect(resolveValue('={{$max(-5, -10, -1)}}', context)).toBe(-1);
+    });
+
+    test('$min - returns minimum value', () => {
+      const items: INodeExecutionData[] = [
+        { json: { price1: 100, price2: 75, price3: 120 } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      expect(resolveValue('={{$min(1, 2, 3)}}', context)).toBe(1);
+      expect(resolveValue('={{$min($json.price1, $json.price2, $json.price3)}}', context)).toBe(75);
+      expect(resolveValue('={{$min(-5, -10, -1)}}', context)).toBe(-10);
+    });
+
+    test('$if - conditional function', () => {
+      const items: INodeExecutionData[] = [
+        { json: { age: 25, premium: true, count: 0 } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      expect(resolveValue('={{$if($json.age >= 18, "Adult", "Minor")}}', context)).toBe('Adult');
+      expect(resolveValue('={{$if($json.age < 18, "Adult", "Minor")}}', context)).toBe('Minor');
+      expect(resolveValue('={{$if($json.premium, "Pro", "Free")}}', context)).toBe('Pro');
+      expect(resolveValue('={{$if($json.count > 0, $json.count, "No items")}}', context)).toBe('No items');
+    });
+
+    test('$ifEmpty - default value for empty', () => {
+      const items: INodeExecutionData[] = [
+        { json: { name: 'Alice', description: '', email: null } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      expect(resolveValue('={{$ifEmpty($json.name, "Unknown")}}', context)).toBe('Alice');
+      expect(resolveValue('={{$ifEmpty($json.description, "No description")}}', context)).toBe('No description');
+      expect(resolveValue('={{$ifEmpty($json.email, "no-email@example.com")}}', context)).toBe('no-email@example.com');
+      expect(resolveValue('={{$ifEmpty($json.nonexistent, "default")}}', context)).toBe('default');
+    });
+
+    test('Custom functions in templates', () => {
+      const items: INodeExecutionData[] = [
+        { json: { score1: 85, score2: 92, name: '' } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      expect(resolveValue('=Best score: {{$max($json.score1, $json.score2)}}', context))
+        .toBe('Best score: 92');
+      expect(resolveValue('=User: {{$ifEmpty($json.name, "Anonymous")}}', context))
+        .toBe('User: Anonymous');
+    });
+
+    test('Combining custom functions', () => {
+      const items: INodeExecutionData[] = [
+        { json: { values: [10, 20, 30], threshold: 25 } },
+      ];
+      const context = createExpressionContext(items, 0);
+
+      // Use $max with $if
+      expect(resolveValue('={{$if($max(10, 20, 30) > $json.threshold, "High", "Low")}}', context))
+        .toBe('High');
+
+      // Use $min with $if
+      expect(resolveValue('={{$if($min(10, 20, 30) < $json.threshold, "Below", "Above")}}', context))
+        .toBe('Below');
+    });
+  });
 });

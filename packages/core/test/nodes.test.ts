@@ -102,6 +102,36 @@ describe('Code Node', () => {
 
     await expect(codeNode.execute(context)).rejects.toThrow();
   });
+
+  test('supports custom utility functions $max, $min, $if, $ifEmpty', async () => {
+    const items: INodeExecutionData[] = [
+      { json: { score1: 85, score2: 92, name: '', age: 25 } },
+    ];
+
+    const code = `
+      return [{
+        json: {
+          maxScore: $max($json.score1, $json.score2),
+          minScore: $min($json.score1, $json.score2),
+          ageGroup: $if($json.age >= 18, 'Adult', 'Minor'),
+          displayName: $ifEmpty($json.name, 'Anonymous')
+        }
+      }];
+    `;
+
+    const context = createCodeContext(code, items);
+    const codeNode = new Code();
+    const result = await codeNode.execute(context);
+
+    expect(result[0]).toEqual([{
+      json: {
+        maxScore: 92,
+        minScore: 85,
+        ageGroup: 'Adult',
+        displayName: 'Anonymous'
+      }
+    }]);
+  });
 });
 
 describe('IF Node', () => {

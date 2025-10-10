@@ -76,6 +76,11 @@ export const ExpressionEditor: React.FC<ExpressionEditorProps> = ({
       $nowTs: now.getTime(),
       $nowIso: now.toISOString(),
       $nowIsoDate: now.toISOString().split('T')[0],
+      // Custom utility functions
+      $max: (...args: number[]) => Math.max(...args),
+      $min: (...args: number[]) => Math.min(...args),
+      $if: (condition: any, trueValue: any, falseValue: any) => condition ? trueValue : falseValue,
+      $ifEmpty: (value: any, defaultValue: any) => (!value || value === '') ? defaultValue : value,
     };
   }, [executionContext]);
 

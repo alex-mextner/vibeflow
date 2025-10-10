@@ -2,13 +2,20 @@
  * ExpressionMonaco - Monaco editor with auto-height and {{ }} insertion
  */
 
-import React, { useRef, useState, useEffect } from 'react';
-import Editor, { type OnMount, type BeforeMount, loader } from '@monaco-editor/react';
-import { Code } from 'lucide-react';
-import { Button } from '../../ui/button';
-import { registerExpressionTheme, getExpressionTheme } from './ExpressionTheme';
-import { registerCompletionProvider, setModelContext, clearModelContext, getSuggestionsForContext, getDocumentationForLabel } from './ExpressionCompletionProvider';
-import type * as Monaco from 'monaco-editor';
+import React, { useRef, useState, useEffect } from "react";
+import Editor, { type OnMount, type BeforeMount, loader } from "@monaco-editor/react";
+import { Code } from "lucide-react";
+import { Button } from "../../ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../ui/tooltip";
+import { registerExpressionTheme, getExpressionTheme } from "./ExpressionTheme";
+import {
+  registerCompletionProvider,
+  setModelContext,
+  clearModelContext,
+  getSuggestionsForContext,
+  getDocumentationForLabel,
+} from "./ExpressionCompletionProvider";
+import type * as Monaco from "monaco-editor";
 
 interface Suggestion {
   label: string;
@@ -18,14 +25,14 @@ interface Suggestion {
 }
 
 // Disable workers - we only use custom completions without TypeScript IntelliSense
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   (window as any).MonacoEnvironment = {
     getWorker() {
       // Return a dummy worker to prevent errors
       return new Worker(
-        URL.createObjectURL(new Blob(['self.onmessage = () => {}'], { type: 'application/javascript' }))
+        URL.createObjectURL(new Blob(["self.onmessage = () => {}"], { type: "application/javascript" })),
       );
-    }
+    },
   };
 }
 
@@ -58,23 +65,23 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
   const monacoRef = useRef<typeof Monaco | null>(null);
   const [height, setHeight] = useState(MIN_HEIGHT);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [selectedSuggestionLabel, setSelectedSuggestionLabel] = useState<string>('');
+  const [selectedSuggestionLabel, setSelectedSuggestionLabel] = useState<string>("");
   const [keypressCount, setKeypressCount] = useState(0);
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
   const [totalLeftHeight, setTotalLeftHeight] = useState(MIN_HEIGHT + 60); // editor + preview
 
   // Random tips to show when no suggestions available
   const tips = [
-    '💡 Use $json to access data from the previous node',
+    "💡 Use $json to access data from the previous node",
     '🔗 Access other nodes with $node["Node Name"].json',
-    '📅 Get current time with $now or $today',
-    '🔢 Use Math.round() to round numbers',
-    '📋 Convert objects to JSON with JSON.stringify()',
-    '✂️ Split text with .split() method',
-    '🔍 Find text with .includes() method',
-    '📏 Get text length with .length property',
-    '🔄 Loop through arrays with .map() or .filter()',
-    '⚡ Chain methods together: $json.items.filter().map()',
+    "📅 Get current time with $now or $today",
+    "🔢 Use Math.round() to round numbers",
+    "📋 Convert objects to JSON with JSON.stringify()",
+    "✂️ Split text with .split() method",
+    "🔍 Find text with .includes() method",
+    "📏 Get text length with .length property",
+    "🔄 Loop through arrays with .map() or .filter()",
+    "⚡ Chain methods together: $json.items.filter().map()",
   ];
 
   // Register language and theme BEFORE editor is created
@@ -89,7 +96,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       esModuleInterop: true,
       jsx: monaco.languages.typescript.JsxEmit.React,
       allowJs: true,
-      typeRoots: ["node_modules/@types"]
+      typeRoots: ["node_modules/@types"],
     };
 
     const diagnosticsOptions = {
@@ -122,8 +129,8 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     const textBeforeCursor = lineContent.substring(0, position.column - 1);
 
     // Проверяем, находимся ли мы внутри {{ }}
-    const lastOpenBrace = textBeforeCursor.lastIndexOf('{{');
-    const lastCloseBrace = textBeforeCursor.lastIndexOf('}}');
+    const lastOpenBrace = textBeforeCursor.lastIndexOf("{{");
+    const lastCloseBrace = textBeforeCursor.lastIndexOf("}}");
     const isInsideExpression = lastOpenBrace !== -1 && (lastCloseBrace === -1 || lastOpenBrace > lastCloseBrace);
 
     if (!isInsideExpression) {
@@ -133,22 +140,17 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
     // Определяем контекст (что перед точкой)
     const dotMatch = textBeforeCursor.match(/([$\w]+)\.(\w*)$/);
-    const context = dotMatch ? dotMatch[1] : 'global';
+    const context = dotMatch ? dotMatch[1] : "global";
 
     // Получаем подсказки для контекста
     const modelUri = model.uri.toString();
     const getContext = onCompletionContext;
 
     try {
-      const contextSuggestions = getSuggestionsForContext(
-        context,
-        textBeforeCursor,
-        getContext,
-        monacoRef.current!
-      );
+      const contextSuggestions = getSuggestionsForContext(context, textBeforeCursor, getContext, monacoRef.current!);
       setSuggestions(contextSuggestions);
     } catch (error) {
-      console.error('[ExpressionMonaco] Error getting suggestions:', error);
+      console.error("[ExpressionMonaco] Error getting suggestions:", error);
       setSuggestions([]);
     }
   };
@@ -175,10 +177,10 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       updateSuggestions(editor);
 
       // Count keypresses and rotate tips every 50 keys
-      setKeypressCount(prev => {
+      setKeypressCount((prev) => {
         const newCount = prev + 1;
         if (newCount >= 50) {
-          setCurrentTipIndex(prevIndex => (prevIndex + 1) % tips.length);
+          setCurrentTipIndex((prevIndex) => (prevIndex + 1) % tips.length);
           return 0;
         }
         return newCount;
@@ -189,7 +191,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     // Using private API - this is a hack but works reliably
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const suggestController = (editor as any).getContribution('editor.contrib.suggestController');
+      const suggestController = (editor as any).getContribution("editor.contrib.suggestController");
       if (suggestController) {
         // Watch for suggest widget state changes
         const checkSuggestWidget = () => {
@@ -199,10 +201,10 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
           const selectedLabel = focusedItem?.item?.completion?.label;
 
           if (selectedLabel) {
-            console.log('[ExpressionMonaco] Selected suggestion:', selectedLabel);
+            console.log("[ExpressionMonaco] Selected suggestion:", selectedLabel);
             setSelectedSuggestionLabel(selectedLabel);
           } else {
-            setSelectedSuggestionLabel('');
+            setSelectedSuggestionLabel("");
           }
         };
 
@@ -214,14 +216,14 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
         (editor as any)._suggestWidgetInterval = interval;
       }
     } catch (error) {
-      console.warn('[ExpressionMonaco] Could not access suggest widget:', error);
+      console.warn("[ExpressionMonaco] Could not access suggest widget:", error);
     }
 
     // Check model language
     const model = editor.getModel();
     if (model) {
-      console.log('[ExpressionMonaco] Model language:', model.getLanguageId());
-      console.log('[ExpressionMonaco] Model URI:', model.uri.toString());
+      console.log("[ExpressionMonaco] Model language:", model.getLanguageId());
+      console.log("[ExpressionMonaco] Model URI:", model.uri.toString());
     }
 
     // Register context for this specific model
@@ -248,7 +250,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
           editor.setPosition(position);
           // Trigger autocomplete
           setTimeout(() => {
-            editor.trigger('keyboard', 'editor.action.triggerSuggest', {});
+            editor.trigger("keyboard", "editor.action.triggerSuggest", {});
           }, 100);
         }
       }
@@ -257,7 +259,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     // Keep suggest widget open by re-triggering when it closes
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const suggestController = (editor as any).getContribution('editor.contrib.suggestController');
+      const suggestController = (editor as any).getContribution("editor.contrib.suggestController");
       if (suggestController) {
         // Watch for widget state changes and re-open if closed inside {{ }}
         const keepSuggestOpen = () => {
@@ -276,14 +278,15 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
             const textBeforeCursor = lineContent.substring(0, position.column - 1);
 
             // Check if inside {{ }}
-            const lastOpenBrace = textBeforeCursor.lastIndexOf('{{');
-            const lastCloseBrace = textBeforeCursor.lastIndexOf('}}');
-            const isInsideExpression = lastOpenBrace !== -1 && (lastCloseBrace === -1 || lastOpenBrace > lastCloseBrace);
+            const lastOpenBrace = textBeforeCursor.lastIndexOf("{{");
+            const lastCloseBrace = textBeforeCursor.lastIndexOf("}}");
+            const isInsideExpression =
+              lastOpenBrace !== -1 && (lastCloseBrace === -1 || lastOpenBrace > lastCloseBrace);
 
             if (isInsideExpression) {
               // Re-trigger suggest
               setTimeout(() => {
-                editor.trigger('auto-suggest', 'editor.action.triggerSuggest', {});
+                editor.trigger("auto-suggest", "editor.action.triggerSuggest", {});
               }, 50);
             }
           }
@@ -295,7 +298,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
         (editor as any)._keepSuggestOpenInterval = keepOpenInterval;
       }
     } catch (error) {
-      console.warn('[ExpressionMonaco] Could not set up keep-suggest-open:', error);
+      console.warn("[ExpressionMonaco] Could not set up keep-suggest-open:", error);
     }
   };
 
@@ -348,10 +351,10 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       endColumn: position.column,
     };
 
-    editorRef.current.executeEdits('insert-expression', [
+    editorRef.current.executeEdits("insert-expression", [
       {
         range,
-        text: '{{  }}',
+        text: "{{  }}",
         forceMoveMarkers: true,
       },
     ]);
@@ -367,7 +370,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
     // Trigger autocomplete automatically
     setTimeout(() => {
-      editorRef.current?.trigger('keyboard', 'editor.action.triggerSuggest', {});
+      editorRef.current?.trigger("keyboard", "editor.action.triggerSuggest", {});
     }, 100);
   };
 
@@ -384,37 +387,37 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
               height="100%"
               language="expression-template"
               value={value}
-              onChange={(newValue) => onChange(newValue || '')}
+              onChange={(newValue) => onChange(newValue || "")}
               theme={getExpressionTheme(isDark)}
               beforeMount={handleBeforeMount}
               onMount={handleEditorDidMount}
               options={{
                 minimap: { enabled: false },
                 fontSize: 13,
-                lineNumbers: 'off',
+                lineNumbers: "off",
                 scrollBeyondLastLine: false,
                 automaticLayout: true,
                 tabSize: 2,
-                wordWrap: 'on',
-                wrappingIndent: 'same',
+                wordWrap: "on",
+                wrappingIndent: "same",
                 lineDecorationsWidth: 0,
                 lineNumbersMinChars: 0,
                 glyphMargin: false,
                 folding: false,
                 scrollbar: {
-                  vertical: height >= MAX_HEIGHT ? 'auto' : 'hidden',
-                  horizontal: 'hidden',
+                  vertical: height >= MAX_HEIGHT ? "auto" : "hidden",
+                  horizontal: "hidden",
                   verticalScrollbarSize: 8,
                 },
                 overviewRulerLanes: 0,
                 hideCursorInOverviewRuler: true,
                 overviewRulerBorder: false,
                 // Enable all suggestions
-                wordBasedSuggestions: 'currentDocument',
+                wordBasedSuggestions: "currentDocument",
                 quickSuggestions: true,
                 suggestOnTriggerCharacters: true,
-                acceptSuggestionOnEnter: 'on',
-                tabCompletion: 'on',
+                acceptSuggestionOnEnter: "on",
+                tabCompletion: "on",
                 parameterHints: {
                   enabled: true,
                 },
@@ -431,18 +434,25 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
               }}
             />
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleInsertExpression}
-            className={`absolute bottom-2 right-2 h-6 w-6 p-0 z-10 ${
-              isDark ? 'hover:bg-[#3e3e3e]' : 'hover:bg-gray-100'
-            }`}
-            title="Insert expression {{ }}"
-          >
-            <Code className="h-3 w-3" />
-          </Button>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleInsertExpression}
+                className={`absolute bottom-2 right-2 h-6 w-6 p-0 z-10 ${
+                  isDark ? "hover:bg-[#3e3e3e]" : "hover:bg-gray-100"
+                }`}
+              >
+                <Code className="h-3 w-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Insert expression {"{{  }}"}</p>
+            </TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Preview */}
@@ -452,9 +462,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       {/* Right column: Suggestions panel (1/3 width) */}
       <div
         className={`w-1/3 border-l overflow-y-scroll ${
-          isDark
-            ? 'border-[#3e3e3e] bg-[#1e1e1e] text-gray-300'
-            : 'border-gray-200 bg-white text-gray-700'
+          isDark ? "border-[#3e3e3e] bg-[#1e1e1e] text-gray-300" : "border-gray-200 bg-white text-gray-700"
         }`}
         style={{ maxHeight: `${totalLeftHeight}px` }}
       >
@@ -463,17 +471,19 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
             // If a suggestion is selected in Monaco widget, try to show its documentation
             if (selectedSuggestionLabel) {
               // First check if it's in our current suggestions
-              const matchingSuggestion = suggestions.find(s => s.label === selectedSuggestionLabel);
+              const matchingSuggestion = suggestions.find((s) => s.label === selectedSuggestionLabel);
               if (matchingSuggestion?.documentation) {
                 return (
                   <div className="p-3">
-                    <div className={`text-sm leading-relaxed ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                      {String(matchingSuggestion.documentation).split('\n').map((line, i) => (
-                        <React.Fragment key={`${matchingSuggestion.label}-line-${i}`}>
-                          {line}
-                          {i < String(matchingSuggestion.documentation).split('\n').length - 1 && <br />}
-                        </React.Fragment>
-                      ))}
+                    <div className={`text-sm leading-relaxed ${isDark ? "text-gray-200" : "text-gray-800"}`}>
+                      {String(matchingSuggestion.documentation)
+                        .split("\n")
+                        .map((line, i) => (
+                          <React.Fragment key={`${matchingSuggestion.label}-line-${i}`}>
+                            {line}
+                            {i < String(matchingSuggestion.documentation).split("\n").length - 1 && <br />}
+                          </React.Fragment>
+                        ))}
                     </div>
                   </div>
                 );
@@ -484,11 +494,11 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
               if (globalDoc) {
                 return (
                   <div className="p-3">
-                    <div className={`text-sm leading-relaxed ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
-                      {globalDoc.documentation.split('\n').map((line, i) => (
+                    <div className={`text-sm leading-relaxed ${isDark ? "text-gray-200" : "text-gray-800"}`}>
+                      {globalDoc.documentation.split("\n").map((line, i) => (
                         <React.Fragment key={`${globalDoc.label}-line-${i}`}>
                           {line}
-                          {i < globalDoc.documentation.split('\n').length - 1 && <br />}
+                          {i < globalDoc.documentation.split("\n").length - 1 && <br />}
                         </React.Fragment>
                       ))}
                     </div>
@@ -504,13 +514,15 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
                   <div key={`${suggestion.label}-${index}`} className="p-2">
                     <div className="font-mono font-medium text-sm mb-1">{suggestion.label}</div>
                     {suggestion.documentation && (
-                      <div className={`text-xs leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                        {String(suggestion.documentation).split('\n').map((line, i) => (
-                          <React.Fragment key={`${suggestion.label}-line-${i}`}>
-                            {line}
-                            {i < String(suggestion.documentation).split('\n').length - 1 && <br />}
-                          </React.Fragment>
-                        ))}
+                      <div className={`text-xs leading-relaxed ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+                        {String(suggestion.documentation)
+                          .split("\n")
+                          .map((line, i) => (
+                            <React.Fragment key={`${suggestion.label}-line-${i}`}>
+                              {line}
+                              {i < String(suggestion.documentation).split("\n").length - 1 && <br />}
+                            </React.Fragment>
+                          ))}
                       </div>
                     )}
                   </div>
@@ -518,7 +530,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
               </div>
             ) : (
               <div className="p-3">
-                <div className={`text-sm leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                <div className={`text-sm leading-relaxed ${isDark ? "text-gray-400" : "text-gray-600"}`}>
                   {tips[currentTipIndex]}
                 </div>
               </div>

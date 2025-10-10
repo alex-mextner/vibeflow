@@ -231,6 +231,11 @@ export class Code extends Node {
           }
         }
       },
+      // Custom utility functions
+      $max: (...args: number[]) => Math.max(...args),
+      $min: (...args: number[]) => Math.min(...args),
+      $if: (condition: any, trueValue: any, falseValue: any) => condition ? trueValue : falseValue,
+      $ifEmpty: (value: any, defaultValue: any) => (!value || value === '') ? defaultValue : value,
     });
 
     try {
