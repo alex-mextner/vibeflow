@@ -8,6 +8,7 @@ import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { useLocalHistory } from "@/hooks/useLocalHistory";
 import { revertPatch, applyPatch, createNodePatch, createRootPatch } from "@/utils/patchWorkflow";
+import { generateUniqueNodeName, generateUniqueNodeNameFromExisting } from "@/utils/nodeNames";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -266,6 +267,9 @@ export const FlowEditor: React.FC = () => {
   // Selected connections (edges) - stored as "fromNode->toNode" strings
   const [selectedConnections, setSelectedConnections] = useState<Set<string>>(new Set());
 
+  // Last mouse position in canvas coordinates (for paste)
+  const [lastMouseCanvasPos, setLastMouseCanvasPos] = useState<{ x: number; y: number } | null>(null);
+
   // Hovered connection for hover effect
   const [hoveredConnection, setHoveredConnection] = useState<string | null>(null);
 
@@ -486,32 +490,6 @@ export const FlowEditor: React.FC = () => {
     [drawings, saveDrawings],
   );
 
-  // Generate unique node name
-  const generateUniqueNodeName = useCallback((nodeType: string, existingNodes: any[]) => {
-    // Extract base name from node type
-    const parts = nodeType.split(".");
-    let baseName = parts[parts.length - 1];
-
-    // Convert to Title Case
-    baseName = baseName
-      .replace(/([A-Z])/g, " $1")
-      .replace(/^./, (str) => str.toUpperCase())
-      .trim();
-
-    // Check if name is unique
-    const existingNames = new Set(existingNodes.map((n) => n.name));
-    if (!existingNames.has(baseName)) {
-      return baseName;
-    }
-
-    // Find next available number
-    let counter = 1;
-    while (existingNames.has(`${baseName} ${counter}`)) {
-      counter++;
-    }
-
-    return `${baseName} ${counter}`;
-  }, []);
 
   // Create sticky note at viewport center
   const handleCreateSticky = useCallback(async () => {
@@ -875,6 +853,14 @@ export const FlowEditor: React.FC = () => {
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    // Always track last mouse position in canvas coordinates
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    if (canvasRect) {
+      const canvasX = (e.clientX - canvasRect.left - pan.x) / zoom;
+      const canvasY = (e.clientY - canvasRect.top - pan.y) / zoom;
+      setLastMouseCanvasPos({ x: canvasX, y: canvasY });
+    }
+
     if (nodeDragState?.isDragging) {
       // Node dragging - update all selected nodes' positions
       const dx = (e.clientX - nodeDragState.dragStart.x) / zoom;
@@ -895,7 +881,6 @@ export const FlowEditor: React.FC = () => {
       });
     } else if (dragState.isDragging) {
       // Update dragging connection position
-      const canvasRect = canvasRef.current?.getBoundingClientRect();
       if (!canvasRect || !workflow) return;
 
       const canvasX = (e.clientX - canvasRect.left - pan.x) / zoom;
@@ -1887,6 +1872,123 @@ export const FlowEditor: React.FC = () => {
     }
   };
 
+  // Copy selected nodes to clipboard
+  const handleCopy = useCallback(async () => {
+    if (!workflow || selectedNodes.size === 0) return;
+
+    try {
+      // Get selected nodes data
+      const nodesToCopy = workflow.nodes.filter((node) => selectedNodes.has(node.id || node.name));
+
+      if (nodesToCopy.length === 0) return;
+
+      // Remove id field (will be generated on paste)
+      const cleanedNodes = nodesToCopy.map((node) => {
+        const { id, ...rest } = node;
+        return rest;
+      });
+
+      // Serialize to JSON
+      const jsonData = cleanedNodes.length === 1 ? JSON.stringify(cleanedNodes[0], null, 2) : JSON.stringify(cleanedNodes, null, 2);
+
+      // Copy to clipboard
+      await navigator.clipboard.writeText(jsonData);
+
+      toast.success(`Copied ${cleanedNodes.length} node${cleanedNodes.length > 1 ? 's' : ''}`);
+    } catch (error) {
+      console.error("Failed to copy nodes:", error);
+      toast.error("Failed to copy to clipboard");
+    }
+  }, [workflow, selectedNodes]);
+
+  // Paste nodes from clipboard
+  const handlePaste = useCallback(async () => {
+    if (!workflow || !flowId) return;
+
+    try {
+      // Read from clipboard
+      const clipboardText = await navigator.clipboard.readText();
+      if (!clipboardText.trim()) return;
+
+      // Parse JSON
+      let nodesToPaste: any[];
+      try {
+        const parsed = JSON.parse(clipboardText);
+        nodesToPaste = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        // Not valid JSON - ignore
+        return;
+      }
+
+      // Validate that all items have required node fields
+      const isValidNodes = nodesToPaste.every((node) => node.type && node.name);
+      if (!isValidNodes) return;
+
+      // Determine paste position
+      let baseX: number;
+      let baseY: number;
+
+      if (lastMouseCanvasPos) {
+        // Use last mouse position, snapped to 20px grid
+        baseX = Math.round(lastMouseCanvasPos.x / 20) * 20;
+        baseY = Math.round(lastMouseCanvasPos.y / 20) * 20;
+      } else {
+        // Fallback to viewport center, snapped to 20px grid
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        if (canvasRect) {
+          const centerX = (canvasRect.width / 2 - pan.x) / zoom;
+          const centerY = (canvasRect.height / 2 - pan.y) / zoom;
+          baseX = Math.round(centerX / 20) * 20;
+          baseY = Math.round(centerY / 20) * 20;
+        } else {
+          baseX = 0;
+          baseY = 0;
+        }
+      }
+
+      // Paste nodes with offset for multiple nodes
+      const pastePromises = nodesToPaste.map(async (node, index) => {
+        // Use original name for copy-paste to preserve numbering (Status 01 -> Status 02)
+        const uniqueName = generateUniqueNodeNameFromExisting(node.name, workflow.nodes);
+        const offsetX = index * 20; // Small offset for multiple nodes
+        const offsetY = index * 20;
+
+        // Load default parameters from config API
+        let defaultParameters: Record<string, unknown> = {};
+        try {
+          const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+          if (defaultsRes.ok) {
+            const defaultsData = await defaultsRes.json();
+            defaultParameters = defaultsData.defaults || {};
+          }
+        } catch (error) {
+          console.warn("Failed to load node defaults:", error);
+        }
+
+        // Merge defaults with copied parameters
+        const mergedParameters = { ...defaultParameters, ...(node.parameters || {}) };
+
+        await addNodeMutation.mutateAsync({
+          workflowId: flowId,
+          nodeData: {
+            name: uniqueName,
+            type: node.type,
+            position: [Math.round(baseX + offsetX), Math.round(baseY + offsetY)],
+            parameters: mergedParameters,
+            typeVersion: node.typeVersion || 1,
+          },
+        });
+      });
+
+      await Promise.all(pastePromises);
+
+      toast.success(`Pasted ${nodesToPaste.length} node${nodesToPaste.length > 1 ? 's' : ''}`);
+    } catch (error) {
+      console.error("Failed to paste nodes:", error);
+      toast.error("Failed to paste from clipboard");
+    }
+  }, [workflow, flowId, lastMouseCanvasPos, pan, zoom, canvasRef, generateUniqueNodeNameFromExisting, addNodeMutation]);
+
   // Keyboard shortcuts
   useHotkeys("shift+0", () => {
     setZoom(1);
@@ -2125,6 +2227,28 @@ export const FlowEditor: React.FC = () => {
     },
     { enableOnFormTags: false },
     [selectedNode, commitState, commitMessage, gitStatus],
+  );
+
+  // Copy hotkey: Cmd+C
+  useHotkeys(
+    "mod+c",
+    (e) => {
+      e.preventDefault();
+      handleCopy();
+    },
+    { enableOnFormTags: false },
+    [handleCopy],
+  );
+
+  // Paste hotkey: Cmd+V
+  useHotkeys(
+    "mod+v",
+    (e) => {
+      e.preventDefault();
+      handlePaste();
+    },
+    { enableOnFormTags: false },
+    [handlePaste],
   );
 
   // Helper to get node position with drag offset or optimistic position applied
