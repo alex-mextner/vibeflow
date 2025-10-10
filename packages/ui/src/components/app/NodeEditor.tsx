@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
+import { InlineEdit } from "../ui/inline-edit";
 import { createNodePatch } from "@/utils/patchWorkflow";
 import type { useLocalHistory } from "@/hooks/useLocalHistory";
 import {
@@ -283,6 +284,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 	const [errorMessage, setErrorMessage] = useState("");
 	const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
 	const [jsonCollapsed, setJsonCollapsed] = useState(true); // Collapse JSON panel by default for non-code nodes
+	const [nodeName, setNodeName] = useState(node?.name || "");
 
 	// Detect system theme
 	const isDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -292,6 +294,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 	useEffect(() => {
 		if (!node) return;
+		setNodeName(node.name);
 
 		// Load node data and defaults from config API
 		const loadNode = async () => {
@@ -321,6 +324,46 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 
 		loadNode();
 	}, [node, workflowId]);
+
+	// Rename handler
+	const handleRename = useCallback(async (newName: string) => {
+		if (!node || newName === node.name || !newName.trim()) return;
+
+		const trimmedName = newName.trim();
+		const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
+		const payload = { name: trimmedName };
+
+		console.log("Renaming node:", { url, payload });
+
+		try {
+			const response = await fetch(url, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+
+			if (!response.ok) {
+				const errorText = await response.text();
+				throw new Error(`HTTP ${response.status}: ${errorText}`);
+			}
+
+			// Update local state
+			setNodeName(trimmedName);
+
+			// Record patch to history
+			if (localHistory) {
+				const patch = createNodePatch(node.id, "name", node.name, trimmedName);
+				console.log('[NodeEditor] Creating name patch:', patch);
+				localHistory.addPatch(patch);
+			}
+		} catch (err) {
+			console.error("Failed to rename node:", err);
+			setErrorMessage(`Ошибка переименования: ${err instanceof Error ? err.message : String(err)}`);
+			setErrorDialogOpen(true);
+			// Revert to original name on error
+			setNodeName(node.name);
+		}
+	}, [node, workflowId, localHistory]);
 
 	// Save handler
 	const handleSave = useCallback(async () => {
@@ -482,7 +525,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 				{/* Header */}
 				<div className={`flex items-center justify-between px-6 py-4 border-b ${isDark ? 'border-[#3e3e3e]' : 'border-gray-200'}`}>
 					<div>
-						<h2 className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{node.name}</h2>
+						<InlineEdit
+							value={nodeName}
+							onChange={handleRename}
+							className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}
+							minWidth={100}
+							maxWidth={600}
+						/>
 						<p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{node.type}</p>
 					</div>
 					<div className="flex gap-2">

@@ -348,6 +348,77 @@ export class ConfigManager {
 		return newNode;
 	}
 
+	/**
+	 * Rename all references to a node in connections and all string parameters
+	 * @private
+	 */
+	private renameNodeReferences(workflow: N8nWorkflow, oldName: string, newName: string): void {
+		// 1. Rename connections keys
+		if (workflow.connections[oldName]) {
+			workflow.connections[newName] = workflow.connections[oldName];
+			delete workflow.connections[oldName];
+		}
+
+		// 2. Rename connections values (conn.node)
+		for (const [, conns] of Object.entries(workflow.connections)) {
+			if (conns.main) {
+				for (const group of conns.main) {
+					for (const conn of group) {
+						if (conn.node === oldName) {
+							conn.node = newName;
+						}
+					}
+				}
+			}
+		}
+
+		// 3. Rename references in all string parameters (jsCode, url, text, etc.)
+		// Escape special regex characters in node names
+		const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const oldNameEscaped = escapeRegex(oldName);
+		const patterns = [
+			// $node['oldName'] -> $node['newName']
+			{ regex: new RegExp(`\\$node\\['${oldNameEscaped}'\\]`, 'g'), replacement: `$node['${newName}']` },
+			// $node["oldName"] -> $node["newName"]
+			{ regex: new RegExp(`\\$node\\["${oldNameEscaped}"\\]`, 'g'), replacement: `$node["${newName}"]` },
+			// $('oldName') -> $('newName')
+			{ regex: new RegExp(`\\$\\('${oldNameEscaped}'\\)`, 'g'), replacement: `$('${newName}')` },
+			// $("oldName") -> $("newName")
+			{ regex: new RegExp(`\\$\\("${oldNameEscaped}"\\)`, 'g'), replacement: `$("${newName}")` },
+		];
+
+		// Recursively process all parameters
+		const processValue = (value: any, path: string): any => {
+			if (typeof value === 'string') {
+				let updated = value;
+				for (const { regex, replacement } of patterns) {
+					updated = updated.replace(regex, replacement);
+				}
+				if (updated !== value) {
+					console.log(`  ↳ Updated references in ${path}: ${value.substring(0, 50)}...`);
+				}
+				return updated;
+			}
+			if (Array.isArray(value)) {
+				return value.map((item, i) => processValue(item, `${path}[${i}]`));
+			}
+			if (value && typeof value === 'object') {
+				const result: any = {};
+				for (const [key, val] of Object.entries(value)) {
+					result[key] = processValue(val, `${path}.${key}`);
+				}
+				return result;
+			}
+			return value;
+		};
+
+		for (const node of workflow.nodes) {
+			if (node.parameters) {
+				node.parameters = processValue(node.parameters, `${node.name}.parameters`);
+			}
+		}
+	}
+
 	async updateNode(workflowId: string, nodeId: string, updates: Partial<N8nWorkflow['nodes'][0]>) {
 		const workflow = this.workflows.get(workflowId);
 		if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
@@ -357,6 +428,22 @@ export class ConfigManager {
 
 		const currentNode = workflow.nodes[index];
 		console.log(`🔄 Updating node: ${nodeId} (${currentNode.name}) in workflow ${workflowId}`);
+
+		// Handle name change - validate uniqueness and update references
+		if (updates.name && updates.name !== currentNode.name) {
+			const newName = updates.name;
+
+			// Validate uniqueness
+			const existingNode = workflow.nodes.find((n) => n.name === newName && n.id !== nodeId);
+			if (existingNode) {
+				throw new Error(`Node with name "${newName}" already exists`);
+			}
+
+			console.log(`  ↳ Renaming node from "${currentNode.name}" to "${newName}"`);
+
+			// Update all references before updating the node
+			this.renameNodeReferences(workflow, currentNode.name, newName);
+		}
 
 		// Deep merge parameters to avoid overwriting other parameter fields
 		workflow.nodes[index] = {

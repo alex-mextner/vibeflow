@@ -245,6 +245,30 @@ const server = Bun.serve({
       return jsonResponse(result);
     }
 
+    // Name validation: /configs/:workflowId/nodes/validate-name?name=X&excludeId=Y
+    const validateNameMatch = url.pathname.match(/^\/configs\/([^/]+)\/nodes\/validate-name$/);
+    if (validateNameMatch && method === "GET") {
+      const workflowId = validateNameMatch[1];
+      const name = url.searchParams.get("name");
+      const excludeId = url.searchParams.get("excludeId") || undefined;
+
+      if (!name) {
+        return jsonResponse({ valid: false, error: "Name is required" }, 400);
+      }
+
+      const workflow = manager.getWorkflow(workflowId);
+      if (!workflow) {
+        return jsonResponse({ valid: false, error: `Workflow ${workflowId} not found` }, 404);
+      }
+
+      const existingNode = workflow.nodes.find((n) => n.name === name && n.id !== excludeId);
+      if (existingNode) {
+        return jsonResponse({ valid: false, error: `Node with name "${name}" already exists` });
+      }
+
+      return jsonResponse({ valid: true });
+    }
+
     // Node operations: /configs/:workflowId/nodes/:nodeId
     const nodeMatch = url.pathname.match(/^\/configs\/([^/]+)\/nodes\/([^/]+)$/);
     if (nodeMatch) {
@@ -257,9 +281,13 @@ const server = Bun.serve({
       }
 
       if (method === "PATCH") {
-        const updates = await req.json();
-        const node = await manager.updateNode(workflowId, nodeId, updates);
-        return jsonResponse(node);
+        try {
+          const updates = await req.json();
+          const node = await manager.updateNode(workflowId, nodeId, updates);
+          return jsonResponse(node);
+        } catch (error) {
+          return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
+        }
       }
 
       if (method === "DELETE") {
