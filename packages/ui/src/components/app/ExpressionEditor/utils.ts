@@ -157,7 +157,7 @@ export function parseTemplate(template: string): TemplatePart[] {
 export function isCursorInsideExpression(text: string, cursorPosition: number): boolean {
   const parts = parseTemplate(text);
   return parts.some(
-    part => part.isExpression && cursorPosition >= part.start && cursorPosition <= part.end
+    part => part.isExpression && cursorPosition > part.start + 1 && cursorPosition < part.end - 1
   );
 }
 

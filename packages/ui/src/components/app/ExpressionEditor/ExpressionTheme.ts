@@ -14,6 +14,34 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
   }
 
   monaco.languages.register({ id: 'expression-template' });
+
+  // Set language configuration - CRITICAL for autocomplete to work
+  monaco.languages.setLanguageConfiguration('expression-template', {
+    brackets: [
+      ['{{', '}}'],
+      ['{', '}'],
+      ['[', ']'],
+      ['(', ')'],
+    ],
+    autoClosingPairs: [
+      { open: '{{', close: '}}' },
+      { open: '{', close: '}' },
+      { open: '[', close: ']' },
+      { open: '(', close: ')' },
+      { open: '"', close: '"' },
+      { open: "'", close: "'" },
+    ],
+    surroundingPairs: [
+      { open: '{{', close: '}}' },
+      { open: '{', close: '}' },
+      { open: '[', close: ']' },
+      { open: '(', close: ')' },
+      { open: '"', close: '"' },
+      { open: "'", close: "'" },
+    ],
+    wordPattern: /(-?\d*\.\d\w*)|([^\`\~\!\@\#\%\^\&\*\(\)\-\=\+\[\{\]\}\\\|\;\:\'\"\,\.\<\>\/\?\s]+)/g,
+  });
+
   monaco.languages.setMonarchTokensProvider('expression-template', {
     defaultToken: 'static-text',
     tokenPostfix: '.expression',
@@ -22,27 +50,37 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
       { open: '{{', close: '}}', token: 'delimiter.curly' },
     ],
 
+    // TypeScript keywords for embedded language
     keywords: [
-      'true', 'false', 'null', 'undefined',
+      'break', 'case', 'catch', 'class', 'continue', 'const',
+      'constructor', 'debugger', 'declare', 'default', 'delete', 'do',
+      'else', 'enum', 'export', 'extends', 'false', 'finally', 'for',
+      'from', 'function', 'get', 'if', 'implements', 'import', 'in',
+      'instanceof', 'interface', 'let', 'module', 'new', 'null', 'package',
+      'private', 'protected', 'public', 'return', 'set', 'static', 'super',
+      'switch', 'this', 'throw', 'true', 'try', 'typeof', 'undefined', 'var',
+      'void', 'while', 'with', 'yield', 'async', 'await', 'of'
     ],
 
     operators: [
       '<=', '>=', '==', '!=', '===', '!==',
-      '+', '-', '*', '/', '%',
-      '&&', '||', '!',
-      '?', ':',
+      '=>', '+', '-', '**', '*', '/', '%', '++', '--',
+      '<<', '>>', '>>>', '&', '|', '^', '!', '~',
+      '&&', '||', '??', '?', ':', '=',
+      '+=', '-=', '*=', '**=', '/=', '%=',
+      '<<=', '>>=', '>>>=', '&=', '|=', '^=', '&&=', '||=', '??='
     ],
 
     tokenizer: {
       root: [
-        // Opening {{ - switch to expression mode
-        [/\{\{/, { token: 'expression.bracket', next: '@expression' }],
+        // Opening {{ - switch to embedded TypeScript
+        [/\{\{/, { token: 'expression.bracket', next: '@typescript' }],
 
         // Everything else is static text (match char by char to avoid greedy matching)
         [/./, 'static-text'],
       ],
 
-      expression: [
+      typescript: [
         // Closing }} - back to root
         [/\}\}/, { token: 'expression.bracket', next: '@pop' }],
 
@@ -52,19 +90,29 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
         // Special variables starting with $
         [/\$[a-zA-Z_][\w]*/, 'variable.special'],
 
+        // Comments
+        [/\/\/.*$/, 'comment'],
+        [/\/\*/, 'comment', '@comment'],
+
         // Strings (must come before operators to avoid conflicts)
-        [/"([^"\\]|\\.)*$/, 'string.invalid'],  // unclosed string
-        [/'([^'\\]|\\.)*$/, 'string.invalid'],  // unclosed string
+        [/"([^"\\]|\\.)*$/, 'string.invalid'],
+        [/'([^'\\]|\\.)*$/, 'string.invalid'],
+        [/`/, { token: 'string.quote', next: '@string_backtick' }],
         [/"/, { token: 'string.quote', next: '@string_double' }],
         [/'/, { token: 'string.quote', next: '@string_single' }],
 
-        // Numbers (must come before operators)
+        // Regular expressions
+        [/\/(?=([^\/\\]|\\.)+\/([gimsuy]*)(\s*)(\.|;|,|\)|\]|\}|$))/, { token: 'regexp', next: '@regexp' }],
+
+        // Numbers
         [/\d*\.\d+([eE][-+]?\d+)?/, 'number.float'],
         [/0[xX][0-9a-fA-F]+/, 'number.hex'],
-        [/\d+/, 'number'],
+        [/0[oO][0-7]+/, 'number.octal'],
+        [/0[bB][01]+/, 'number.binary'],
+        [/\d+n?/, 'number'],
 
         // Keywords and identifiers
-        [/[a-zA-Z_]\w*/, {
+        [/[a-zA-Z_$][\w$]*/, {
           cases: {
             '@keywords': 'keyword',
             '@default': 'identifier'
@@ -74,18 +122,39 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
         // Operators (order matters - longer operators first)
         [/===/, 'operator'],
         [/!==/, 'operator'],
+        [/=>/, 'operator'],
+        [/\*\*=/, 'operator'],
+        [/\*\*/, 'operator'],
+        [/>>=/, 'operator'],
+        [/<<=/, 'operator'],
+        [/>>>=/, 'operator'],
+        [/>>>/, 'operator'],
+        [/>>/, 'operator'],
+        [/<</, 'operator'],
+        [/\?\?=/, 'operator'],
+        [/\?\?/, 'operator'],
+        [/&&=/, 'operator'],
+        [/\|\|=/, 'operator'],
         [/==/, 'operator'],
         [/!=/, 'operator'],
         [/<=/, 'operator'],
         [/>=/, 'operator'],
         [/&&/, 'operator'],
         [/\|\|/, 'operator'],
+        [/\+\+/, 'operator'],
+        [/--/, 'operator'],
         [/[+\-*/%&|^~!<>=]=?/, 'operator'],
         [/[?:]/, 'operator'],
 
         // Delimiters
         [/[{}()\[\]]/, 'delimiter.bracket'],
         [/[;,.]/, 'delimiter'],
+      ],
+
+      comment: [
+        [/[^\/*]+/, 'comment'],
+        [/\*\//, 'comment', '@pop'],
+        [/[\/*]/, 'comment']
       ],
 
       string_double: [
@@ -99,7 +168,42 @@ export function registerExpressionLanguage(monaco: typeof Monaco) {
         [/\\./, 'string.escape'],
         [/'/, { token: 'string.quote', next: '@pop' }],
       ],
+
+      string_backtick: [
+        [/\$\{/, { token: 'delimiter.bracket', next: '@typescript_nested' }],
+        [/[^\\`$]+/, 'string'],
+        [/\\./, 'string.escape'],
+        [/`/, { token: 'string.quote', next: '@pop' }],
+      ],
+
+      typescript_nested: [
+        [/\}/, { token: 'delimiter.bracket', next: '@pop' }],
+        { include: '@typescript' }
+      ],
+
+      regexp: [
+        [/(\{)(\d+(?:,\d*)?)(\})/, ['regexp.escape.control', 'regexp.escape.control', 'regexp.escape.control']],
+        [/(\[)(\^?)/, ['regexp.escape.control', { token: 'regexp.escape.control', next: '@regexrange' }]],
+        [/(\()(\?:|\?=|\?!)/, ['regexp.escape.control', 'regexp.escape.control']],
+        [/[()]/, 'regexp.escape.control'],
+        [/@regexpctl/, 'regexp.escape.control'],
+        [/[^\\\/]/, 'regexp'],
+        [/@regexpesc/, 'regexp.escape'],
+        [/\\\./, 'regexp.invalid'],
+        [/\/([gimsuy]*)/, { token: 'regexp', next: '@pop' }],
+      ],
+
+      regexrange: [
+        [/-/, 'regexp.escape.control'],
+        [/\^/, 'regexp.invalid'],
+        [/@regexpesc/, 'regexp.escape'],
+        [/[^\]]/, 'regexp'],
+        [/\]/, { token: 'regexp.escape.control', next: '@pop' }],
+      ],
     },
+
+    regexpctl: /[(){}\[\]\$\^|\-*+?\.]/,
+    regexpesc: /\\(?:[bBdDfnrstvwWn0\\\/]|@regexpctl|c[A-Z]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/,
   });
 
   languageRegistered = true;

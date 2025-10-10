@@ -3,12 +3,24 @@
  */
 
 import React, { useRef, useState, useEffect } from 'react';
-import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react';
+import Editor, { type OnMount, type BeforeMount, loader } from '@monaco-editor/react';
 import { Code } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { registerExpressionTheme, getExpressionTheme } from './ExpressionTheme';
 import { registerCompletionProvider, setModelContext, clearModelContext } from './ExpressionCompletionProvider';
 import type * as Monaco from 'monaco-editor';
+
+// Disable workers - we only use custom completions without TypeScript IntelliSense
+if (typeof window !== 'undefined') {
+  (window as any).MonacoEnvironment = {
+    getWorker() {
+      // Return a dummy worker to prevent errors
+      return new Worker(
+        URL.createObjectURL(new Blob(['self.onmessage = () => {}'], { type: 'application/javascript' }))
+      );
+    }
+  };
+}
 
 interface ExpressionMonacoProps {
   value: string;
@@ -39,7 +51,36 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
   // Register language and theme BEFORE editor is created
   const handleBeforeMount: BeforeMount = (monaco) => {
+    // Configure TypeScript/JavaScript compiler options for IntelliSense
+    const compilerOptions = {
+      target: monaco.languages.typescript.ScriptTarget.ES2020,
+      allowNonTsExtensions: true,
+      moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+      module: monaco.languages.typescript.ModuleKind.CommonJS,
+      noEmit: true,
+      esModuleInterop: true,
+      jsx: monaco.languages.typescript.JsxEmit.React,
+      allowJs: true,
+      typeRoots: ["node_modules/@types"]
+    };
+
+    const diagnosticsOptions = {
+      noSemanticValidation: false,
+      noSyntaxValidation: false,
+    };
+
+    // Configure both TypeScript and JavaScript defaults
+    monaco.languages.typescript.typescriptDefaults.setCompilerOptions(compilerOptions);
+    monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+
+    monaco.languages.typescript.javascriptDefaults.setCompilerOptions(compilerOptions);
+    monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+
+    // IMPORTANT: Register language first, then completion provider
     registerExpressionTheme(monaco, isDark);
+
+    // Register completion provider AFTER language is registered (pass same monaco instance)
+    registerCompletionProvider(monaco);
   };
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
@@ -54,11 +95,14 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       updateHeight(editor);
     });
 
-    // Register completion provider once (globally)
-    registerCompletionProvider();
+    // Check model language
+    const model = editor.getModel();
+    if (model) {
+      console.log('[ExpressionMonaco] Model language:', model.getLanguageId());
+      console.log('[ExpressionMonaco] Model URI:', model.uri.toString());
+    }
 
     // Register context for this specific model
-    const model = editor.getModel();
     if (model && onCompletionContext) {
       setModelContext(model.uri.toString(), onCompletionContext);
     }
@@ -99,18 +143,24 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     editorRef.current.executeEdits('insert-expression', [
       {
         range,
-        text: '{{ }}',
+        text: '{{  }}',
         forceMoveMarkers: true,
       },
     ]);
 
-    // Move cursor inside {{ }}
-    editorRef.current.setPosition({
+    // Move cursor inside {{ }} (between the two spaces)
+    const newPosition = {
       lineNumber: position.lineNumber,
       column: position.column + 3, // Position after "{{ "
-    });
+    };
 
+    editorRef.current.setPosition(newPosition);
     editorRef.current.focus();
+
+    // Trigger autocomplete automatically
+    setTimeout(() => {
+      editorRef.current?.trigger('keyboard', 'editor.action.triggerSuggest', {});
+    }, 100);
   };
 
   return (
@@ -145,13 +195,24 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
             overviewRulerLanes: 0,
             hideCursorInOverviewRuler: true,
             overviewRulerBorder: false,
+            // Enable all suggestions
+            wordBasedSuggestions: 'currentDocument',
             quickSuggestions: true,
             suggestOnTriggerCharacters: true,
             acceptSuggestionOnEnter: 'on',
             tabCompletion: 'on',
+            parameterHints: {
+              enabled: true,
+            },
             suggest: {
-              showWords: false,
-              showSnippets: false,
+              showWords: true,
+              showSnippets: true,
+              snippetsPreventQuickSuggestions: false,
+              showMethods: true,
+              showFunctions: true,
+              showVariables: true,
+              showClasses: true,
+              showConstants: true,
             },
           }}
         />
