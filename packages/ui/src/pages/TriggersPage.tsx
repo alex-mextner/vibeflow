@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import { BottomToolbar } from "./Editor/components/BottomToolbar";
+import "./TriggersPage.css";
 import {
   webhooks,
   triggerSections,
@@ -119,15 +120,7 @@ export function TriggersPage() {
     <>
       <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
 
-      <div
-        className="flex flex-col items-start gap-6"
-        style={{
-          position: "absolute",
-          left: "226px",
-          top: "90px",
-          width: "766px",
-        }}
-      >
+      <div className="triggers-container flex flex-col items-start gap-6">
         {triggerSections.value.map((section) => (
           <div key={section.id} className="w-full">
             <button

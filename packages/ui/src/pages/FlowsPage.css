@@ -1,3 +1,10 @@
+/* Flows page container */
+.flows-container {
+  margin-left: var(--sidebar-width);
+  padding: 24px 32px;
+  transition: margin-left 0.3s ease;
+}
+
 .flow-delete-button {
   flex-shrink: 0;
   background: transparent;

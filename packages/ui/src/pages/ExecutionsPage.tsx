@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
-import { BottomToolbar } from "./Editor/components/BottomToolbar";
 import {
   executions,
   selectedExecution,
@@ -28,7 +27,7 @@ import {
 import "./ExecutionsPage.css";
 
 export function ExecutionsPage() {
-  const { sidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
   const [executionDetails, setExecutionDetails] = useState<ExecutionWithDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const logContainerRef = useRef<HTMLDivElement>(null);
@@ -658,8 +657,6 @@ export function ExecutionsPage() {
 
   return (
     <>
-      <BottomToolbar sidebarCollapsed={sidebarCollapsed} />
-
       {/* Stop Execution Dialog */}
       <AlertDialog open={stopDialogOpen} onOpenChange={setStopDialogOpen}>
         <AlertDialogContent>
@@ -708,126 +705,124 @@ export function ExecutionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Left Panel - Executions List */}
-      <div
-        className="flex flex-col items-start gap-2"
-        style={{
-          position: "absolute",
-          left: "226px",
-          top: "90px",
-          width: selectedExecution.value ? "550px" : "900px",
-          transition: "width 0.2s ease",
-        }}
-      >
-        {/* Column Headers */}
+      {/* Main Container with Scroll */}
+      <div className="executions-container flex gap-6 overflow-auto">
+        {/* Left Panel - Executions List */}
         <div
-          className="flex items-center gap-4 w-full"
+          className="flex flex-col items-start gap-2 flex-shrink-0"
           style={{
-            padding: "8px 16px",
+            width: selectedExecution.value ? "550px" : "900px",
+            transition: "width 0.2s ease",
           }}
         >
+          {/* Column Headers */}
           <div
-            className="w-[90px] text-[#8C8C8C]"
+            className="flex items-center gap-4 w-full"
             style={{
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "13px",
-              fontWeight: 500,
-              lineHeight: "18px",
-              letterSpacing: "-0.08px",
+              padding: "8px 16px",
             }}
           >
-            STATUS
+            <div
+              className="w-[90px] text-[#8C8C8C]"
+              style={{
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "13px",
+                fontWeight: 500,
+                lineHeight: "18px",
+                letterSpacing: "-0.08px",
+              }}
+            >
+              STATUS
+            </div>
+            <div
+              className="w-[150px] text-[#8C8C8C]"
+              style={{
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "13px",
+                fontWeight: 500,
+                lineHeight: "18px",
+                letterSpacing: "-0.08px",
+              }}
+            >
+              WORKFLOW
+            </div>
+            <div
+              className="w-[80px] text-[#8C8C8C]"
+              style={{
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "13px",
+                fontWeight: 500,
+                lineHeight: "18px",
+                letterSpacing: "-0.08px",
+              }}
+            >
+              DURATION
+            </div>
+            <div
+              className="text-[#8C8C8C] flex-1"
+              style={{
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "13px",
+                fontWeight: 500,
+                lineHeight: "18px",
+                letterSpacing: "-0.08px",
+              }}
+            >
+              STARTED
+            </div>
           </div>
-          <div
-            className="w-[150px] text-[#8C8C8C]"
-            style={{
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "13px",
-              fontWeight: 500,
-              lineHeight: "18px",
-              letterSpacing: "-0.08px",
-            }}
-          >
-            WORKFLOW
-          </div>
-          <div
-            className="w-[80px] text-[#8C8C8C]"
-            style={{
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "13px",
-              fontWeight: 500,
-              lineHeight: "18px",
-              letterSpacing: "-0.08px",
-            }}
-          >
-            DURATION
-          </div>
-          <div
-            className="text-[#8C8C8C] flex-1"
-            style={{
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "13px",
-              fontWeight: 500,
-              lineHeight: "18px",
-              letterSpacing: "-0.08px",
-            }}
-          >
-            STARTED
-          </div>
+
+          {/* Execution Rows */}
+          {isLoading.value && executions.value.length === 0 ? (
+            <div
+              className="text-[#8C8C8C] w-full text-center"
+              style={{
+                padding: "40px 0",
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "15px",
+                fontWeight: 400,
+                lineHeight: "20px",
+              }}
+            >
+              Loading executions...
+            </div>
+          ) : executions.value.length === 0 ? (
+            <div
+              className="text-[#8C8C8C] w-full text-center"
+              style={{
+                padding: "40px 0",
+                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
+                fontSize: "15px",
+                fontWeight: 400,
+                lineHeight: "20px",
+              }}
+            >
+              No executions yet
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1 w-full">
+              {executions.value.map((execution) => renderExecutionRow(execution))}
+            </div>
+          )}
         </div>
 
-        {/* Execution Rows */}
-        {isLoading.value && executions.value.length === 0 ? (
+        {/* Right Panel - Execution Details */}
+        {selectedExecution.value && (
           <div
-            className="text-[#8C8C8C] w-full text-center"
+            className="bg-white flex-shrink-0"
             style={{
-              padding: "40px 0",
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "15px",
-              fontWeight: 400,
-              lineHeight: "20px",
+              width: "450px",
+              height: "fit-content",
+              maxHeight: "calc(100vh - 112px)", // AppBar + padding
+              borderRadius: "12px",
+              border: "1px solid #E5E5E5",
+              overflow: "hidden",
             }}
           >
-            Loading executions...
-          </div>
-        ) : executions.value.length === 0 ? (
-          <div
-            className="text-[#8C8C8C] w-full text-center"
-            style={{
-              padding: "40px 0",
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "15px",
-              fontWeight: 400,
-              lineHeight: "20px",
-            }}
-          >
-            No executions yet
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1 w-full">
-            {executions.value.map((execution) => renderExecutionRow(execution))}
+            {renderDetailsPanel()}
           </div>
         )}
       </div>
-
-      {/* Right Panel - Execution Details */}
-      {selectedExecution.value && (
-        <div
-          className="bg-white"
-          style={{
-            position: "absolute",
-            left: "700px",
-            top: "90px",
-            width: "450px",
-            height: "calc(100vh - 180px)",
-            borderRadius: "12px",
-            border: "1px solid #E5E5E5",
-            overflow: "hidden",
-          }}
-        >
-          {renderDetailsPanel()}
-        </div>
-      )}
     </>
   );
 }

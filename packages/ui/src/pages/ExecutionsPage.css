@@ -1,3 +1,11 @@
+/* Executions page container */
+.executions-container {
+  margin-left: var(--sidebar-width);
+  padding: 24px 32px;
+  height: 100vh;
+  transition: margin-left 0.3s ease;
+}
+
 .execution-stop-button {
   flex-shrink: 0;
   background: transparent;

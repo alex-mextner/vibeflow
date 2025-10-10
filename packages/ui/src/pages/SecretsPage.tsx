@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useSecrets, useCreateSecret, useDeleteSecret, type Secret } from "@/store/secrets";
 import { toast } from "sonner";
 import { HiOutlineTrash, HiOutlinePlus } from "react-icons/hi2";
+import "./SecretsPage.css";
 
 const PREDEFINED_KEYS = [
   { key: "TELEGRAM_BOT_TOKEN", label: "Telegram Bot Token" },
@@ -160,15 +161,7 @@ export function SecretsPage() {
 
   return (
     <>
-      <div
-        className="flex flex-col items-start gap-6"
-        style={{
-          position: "absolute",
-          left: "226px",
-          top: "90px",
-          width: "766px",
-        }}
-      >
+      <div className="secrets-container flex flex-col items-start gap-6">
         {/* Predefined Secrets */}
         <div className="w-full">
           <h2

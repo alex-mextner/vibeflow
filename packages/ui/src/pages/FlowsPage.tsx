@@ -313,16 +313,7 @@ export function FlowsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div
-        className="flex flex-col items-start gap-6"
-        style={{
-          position: "absolute",
-          left: "226px",
-          top: "90px",
-          width: "766px",
-          height: "418px",
-        }}
-      >
+      <div className="flows-container flex flex-col items-start gap-6">
         {groupBy === "status" ? (
           // Grouped by status (vertical layout)
           <>

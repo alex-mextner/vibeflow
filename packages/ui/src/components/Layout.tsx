@@ -20,7 +20,14 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="vibeflow-container">
+    <div
+      className="vibeflow-container"
+      style={
+        {
+          "--sidebar-width": sidebarCollapsed ? "0px" : "194px",
+        } as React.CSSProperties
+      }
+    >
       {!sidebarCollapsed && (
         <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       )}
