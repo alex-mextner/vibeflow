@@ -77,7 +77,12 @@ export function getPrevNodeOutput(
   workflow: Workflow,
   executionData?: any
 ): Record<string, any> | undefined {
-  if (!workflow?.connections) return undefined;
+  console.log('[getPrevNodeOutput] Called for node:', currentNode.name);
+
+  if (!workflow?.connections) {
+    console.log('[getPrevNodeOutput] No workflow connections');
+    return undefined;
+  }
 
   // Find first node that connects to current node
   let prevNodeName: string | undefined;
@@ -97,13 +102,21 @@ export function getPrevNodeOutput(
     });
   });
 
-  if (!prevNodeName) return undefined;
+  if (!prevNodeName) {
+    console.log('[getPrevNodeOutput] No previous node found for:', currentNode.name);
+    return undefined;
+  }
+
+  console.log('[getPrevNodeOutput] Previous node:', prevNodeName);
 
   // Try to get from pinData first
   if (workflow.pinData?.[prevNodeName]) {
     const pinData = workflow.pinData[prevNodeName];
+    console.log('[getPrevNodeOutput] Found pinData for', prevNodeName, ':', pinData);
     if (Array.isArray(pinData) && pinData.length > 0) {
-      return pinData[0]?.json;
+      const result = pinData[0]?.json;
+      console.log('[getPrevNodeOutput] Returning from pinData:', result);
+      return result;
     }
   }
 
@@ -117,11 +130,13 @@ export function getPrevNodeOutput(
         const output = JSON.parse(nodeState.output_data);
         if (Array.isArray(output) && output.length > 0) {
           if (Array.isArray(output[0]) && output[0].length > 0) {
-            return output[0][0]?.json;
+            const result = output[0][0]?.json;
+            console.log('[getPrevNodeOutput] Returning from executionData:', result);
+            return result;
           }
         }
       } catch (err) {
-        console.error('Failed to parse execution output:', err);
+        console.error('[getPrevNodeOutput] Failed to parse execution output:', err);
       }
     }
   }
@@ -129,13 +144,17 @@ export function getPrevNodeOutput(
   // Try to get from node.output (real-time)
   const prevNode = workflow.nodes.find(n => n.name === prevNodeName);
   if (prevNode?.output) {
+    console.log('[getPrevNodeOutput] Found node.output for', prevNodeName, ':', prevNode.output);
     if (Array.isArray(prevNode.output) && prevNode.output.length > 0) {
       if (Array.isArray(prevNode.output[0]) && prevNode.output[0].length > 0) {
-        return prevNode.output[0][0]?.json;
+        const result = prevNode.output[0][0]?.json;
+        console.log('[getPrevNodeOutput] Returning from node.output:', result);
+        return result;
       }
     }
   }
 
+  console.log('[getPrevNodeOutput] No output found, returning undefined');
   return undefined;
 }
 

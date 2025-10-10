@@ -6,8 +6,9 @@ import * as monaco from 'monaco-editor';
 
 export interface CompletionContext {
   executedNodes: string[];
-  prevNodeOutput?: Record<string, any>;
-  workflow?: any;
+  prevNodeOutput?: Record<string, unknown>;
+  workflow?: Record<string, unknown>;
+  allNodeOutputs?: Record<string, Record<string, unknown>>; // All outputs from executed nodes
 }
 
 let providerRegistered = false;
@@ -19,7 +20,9 @@ const contextGetters = new Map<string, () => CompletionContext>();
  * Register context getter for a specific model
  */
 export function setModelContext(modelUri: string, getContext: () => CompletionContext) {
+  console.log('[setModelContext] Registering context for URI:', modelUri);
   contextGetters.set(modelUri, getContext);
+  console.log('[setModelContext] Total registered contexts:', contextGetters.size);
 }
 
 /**
@@ -406,350 +409,170 @@ function getMethodsForContext(
     ];
   }
 
-  // $workflow methods
-  if (context === '$workflow') {
-    return [
-      {
-        label: 'id',
-        kind: monacoLib.languages.CompletionItemKind.Property,
-        insertText: 'id',
-        range,
-        documentation: '⚙️ Workflow ID',
-      },
-      {
-        label: 'name',
-        kind: monacoLib.languages.CompletionItemKind.Property,
-        insertText: 'name',
-        range,
-        documentation: '⚙️ Workflow name',
-      },
-      {
-        label: 'active',
-        kind: monacoLib.languages.CompletionItemKind.Property,
-        insertText: 'active',
-        range,
-        documentation: '⚙️ Workflow active status',
-      },
-    ];
-  }
-
-  // Inferred string type (from literals or method returns)
-  if (context === 'string') {
-    return [
-      {
-        label: 'length',
-        kind: monacoLib.languages.CompletionItemKind.Property,
-        insertText: 'length',
-        range,
-        documentation: '📏 String length',
-      },
-      {
-        label: 'toLowerCase',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toLowerCase()',
-        range,
-        documentation: '🔤 Convert to lowercase',
-      },
-      {
-        label: 'toUpperCase',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toUpperCase()',
-        range,
-        documentation: '🔤 Convert to uppercase',
-      },
-      {
-        label: 'trim',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'trim()',
-        range,
-        documentation: '✨ Remove whitespace from ends',
-      },
-      {
-        label: 'slice',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'slice($' + '{1:start}, $' + '{2:end})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✂️ Extract substring',
-      },
-      {
-        label: 'split',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'split($' + '{1:separator})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✂️ Split string into array',
-      },
-      {
-        label: 'replace',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'replace($' + '{1:search}, $' + '{2:replacement})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔄 Replace first occurrence',
-      },
-      {
-        label: 'replaceAll',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'replaceAll($' + '{1:search}, $' + '{2:replacement})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔄 Replace all occurrences',
-      },
-      {
-        label: 'includes',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'includes($' + '{1:substring})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Check if contains substring',
-      },
-      {
-        label: 'startsWith',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'startsWith($' + '{1:prefix})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Check if starts with prefix',
-      },
-      {
-        label: 'endsWith',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'endsWith($' + '{1:suffix})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Check if ends with suffix',
-      },
-      {
-        label: 'indexOf',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'indexOf($' + '{1:substring})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Find index of substring (-1 if not found)',
-      },
-      {
-        label: 'substring',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'substring($' + '{1:start}, $' + '{2:end})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✂️ Extract substring (alternative to slice)',
-      },
-      {
-        label: 'charAt',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'charAt($' + '{1:index})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔤 Get character at index',
-      },
-      {
-        label: 'repeat',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'repeat($' + '{1:count})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔁 Repeat string N times',
-      },
-      {
-        label: 'padStart',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'padStart($' + '{1:length}, $' + '{2:padString})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '⬅️ Pad string at start',
-      },
-      {
-        label: 'padEnd',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'padEnd($' + '{1:length}, $' + '{2:padString})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '➡️ Pad string at end',
-      },
-    ];
-  }
-
-  // Inferred array type
-  if (context === 'array') {
-    return [
-      {
-        label: 'length',
-        kind: monacoLib.languages.CompletionItemKind.Property,
-        insertText: 'length',
-        range,
-        documentation: '📏 Array length',
-      },
-      {
-        label: 'map',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'map(item => $' + '{1:item})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔄 Transform array items',
-      },
-      {
-        label: 'filter',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'filter(item => $' + '{1:condition})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Filter array by condition',
-      },
-      {
-        label: 'find',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'find(item => $' + '{1:condition})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Find first matching item',
-      },
-      {
-        label: 'findIndex',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'findIndex(item => $' + '{1:condition})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Find index of first matching item',
-      },
-      {
-        label: 'some',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'some(item => $' + '{1:condition})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✅ Check if any item matches',
-      },
-      {
-        label: 'every',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'every(item => $' + '{1:condition})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✅ Check if all items match',
-      },
-      {
-        label: 'reduce',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'reduce((acc, item) => $' + '{1:acc}, $' + '{2:initial})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔄 Reduce array to single value',
-      },
-      {
-        label: 'join',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'join($' + '{1:separator})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔗 Join array into string',
-      },
-      {
-        label: 'slice',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'slice($' + '{1:start}, $' + '{2:end})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '✂️ Extract portion of array',
-      },
-      {
-        label: 'concat',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'concat($' + '{1:array})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔗 Concatenate arrays',
-      },
-      {
-        label: 'includes',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'includes($' + '{1:item})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Check if array contains item',
-      },
-      {
-        label: 'indexOf',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'indexOf($' + '{1:item})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔍 Find index of item',
-      },
-      {
-        label: 'reverse',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'reverse()',
-        range,
-        documentation: '🔄 Reverse array order',
-      },
-      {
-        label: 'sort',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'sort()',
-        range,
-        documentation: '🔄 Sort array',
-      },
-      {
-        label: 'flat',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'flat($' + '{1:depth})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '📦 Flatten nested arrays',
-      },
-      {
-        label: 'flatMap',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'flatMap(item => $' + '{1:item})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔄 Map and flatten result',
-      },
-    ];
-  }
-
-  // Inferred number type
-  if (context === 'number') {
-    return [
-      {
-        label: 'toFixed',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toFixed($' + '{1:decimals})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔢 Format with fixed decimals',
-      },
-      {
-        label: 'toPrecision',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toPrecision($' + '{1:precision})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔢 Format with precision',
-      },
-      {
-        label: 'toExponential',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toExponential($' + '{1:decimals})',
-        insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-        range,
-        documentation: '🔢 Format as exponential notation',
-      },
-      {
-        label: 'toString',
-        kind: monacoLib.languages.CompletionItemKind.Method,
-        insertText: 'toString()',
-        range,
-        documentation: '🔤 Convert to string',
-      },
-    ];
-  }
-
   // Default: return empty array
   return [];
 }
+
+/**
+ * Get object properties from runtime data (for $json, $input.item, etc.)
+ */
+function getObjectProperties(
+  obj: any,
+  monacoLib: typeof monaco,
+  range: monaco.IRange
+): monaco.languages.CompletionItem[] {
+  console.log('[getObjectProperties] Called with obj:', obj, 'type:', typeof obj);
+
+  if (!obj || typeof obj !== 'object') {
+    console.log('[getObjectProperties] Not an object, returning empty');
+    return [];
+  }
+
+  const properties: monaco.languages.CompletionItem[] = [];
+  const keys = Object.keys(obj);
+  console.log('[getObjectProperties] Found', keys.length, 'keys:', keys);
+
+  for (const key of keys) {
+    const value = obj[key];
+    const valueType = Array.isArray(value) ? 'array' : typeof value;
+
+    let icon = '📦';
+    if (valueType === 'string') icon = '🔤';
+    else if (valueType === 'number') icon = '🔢';
+    else if (valueType === 'boolean') icon = '✅';
+    else if (valueType === 'array') icon = '📚';
+    else if (valueType === 'object') icon = '🎯';
+
+    properties.push({
+      label: key,
+      kind: monacoLib.languages.CompletionItemKind.Property,
+      insertText: key,
+      range,
+      documentation: `${icon} ${key}: ${valueType}`,
+      sortText: `0_${key}`,
+    });
+  }
+
+  console.log('[getObjectProperties] Returning', properties.length, 'properties');
+  return properties;
+}
+
+/**
+ * Recursively navigate object path and get properties
+ */
+function getNestedProperties(
+  obj: any,
+  path: string[],
+  monacoLib: typeof monaco,
+  range: monaco.IRange
+): monaco.languages.CompletionItem[] {
+  console.log('[getNestedProperties] Called with path:', path);
+  let current = obj;
+
+  for (const key of path) {
+    console.log('[getNestedProperties] Navigating to key:', key, 'current:', current);
+    if (!current || typeof current !== 'object') {
+      console.log('[getNestedProperties] Cannot navigate further, returning empty');
+      return [];
+    }
+    current = current[key];
+  }
+
+  console.log('[getNestedProperties] Final object:', current);
+  return getObjectProperties(current, monacoLib, range);
+}
+
+/**
+ * Get methods for a specific object context (e.g., Math, JSON, etc.)
+ * Now also handles dynamic object properties from runtime data
+ */
+function getMethodsForContextWithData(
+  context: string,
+  textBeforeCursor: string,
+  getContext: (() => CompletionContext) | undefined,
+  monacoLib: typeof monaco,
+  range: monaco.IRange
+): monaco.languages.CompletionItem[] {
+  // First try static methods
+  const staticMethods = getMethodsForContext(context, monacoLib, range);
+  if (staticMethods.length > 0) {
+    return staticMethods;
+  }
+
+  // Try to get dynamic properties from runtime data
+  if (!getContext) {
+    return [];
+  }
+
+  const ctx = getContext();
+
+  // Parse the expression path to get nested properties
+  // e.g., "$json.address.city" -> ["$json", "address", "city"]
+  const pathMatch = textBeforeCursor.match(/([$\w]+(?:\.\w+)*)\.(\w*)$/);
+  if (!pathMatch) {
+    console.log('[getMethodsForContextWithData] No path match for:', textBeforeCursor);
+    return [];
+  }
+
+  const fullPath = pathMatch[1];
+  const pathParts = fullPath.split('.');
+  const rootVar = pathParts[0];
+  console.log('[getMethodsForContextWithData] Path analysis:', { fullPath, pathParts, rootVar });
+
+  // Get the data source
+  let sourceData: any = null;
+  let nestedPath: string[] = [];
+
+  if (rootVar === '$json') {
+    sourceData = ctx.prevNodeOutput;
+    nestedPath = pathParts.slice(1);
+  } else if (rootVar === '$input') {
+    sourceData = ctx.prevNodeOutput; // Same as $json for now
+    nestedPath = pathParts.slice(1);
+  } else if (rootVar === '$node' && pathParts.length >= 2) {
+    // Handle $node['NodeName'].json.field or $node["NodeName"].json.field
+    // pathParts would be like: ["$node['NodeName']", "json", "field"]
+    // We need to extract the node name and get its output
+    const nodeAccessMatch = rootVar.match(/\$node\[["']([^"']+)["']\]/);
+    if (nodeAccessMatch) {
+      const nodeName = nodeAccessMatch[1];
+      console.log('[getMethodsForContextWithData] Looking for node output:', nodeName);
+
+      const nodeOutput = ctx.allNodeOutputs?.[nodeName];
+      if (nodeOutput) {
+        console.log('[getMethodsForContextWithData] Found node output:', nodeOutput);
+
+        // Extract json from the output structure: [{ json: {...} }]
+        if (Array.isArray(nodeOutput) && nodeOutput.length > 0 && nodeOutput[0]?.json) {
+          sourceData = nodeOutput[0].json;
+          console.log('[getMethodsForContextWithData] Extracted json:', sourceData);
+        } else {
+          sourceData = nodeOutput;
+        }
+
+        // If next part is 'json', skip it and use what's after
+        if (pathParts[1] === 'json') {
+          nestedPath = pathParts.slice(2);
+        } else {
+          nestedPath = pathParts.slice(1);
+        }
+      }
+    }
+  }
+
+  if (!sourceData) {
+    console.log('[getMethodsForContextWithData] No source data for root var:', rootVar);
+    return [];
+  }
+
+  console.log('[getMethodsForContextWithData] Source data:', sourceData);
+
+  // Navigate to nested property
+  const properties = getNestedProperties(sourceData, nestedPath, monacoLib, range);
+  console.log('[getMethodsForContextWithData] Returning', properties.length, 'dynamic properties');
+  return properties;
+}
+
 
 /**
  * Register Monaco completion provider once (global)
@@ -914,8 +737,21 @@ export function registerCompletionProvider(monacoInstance?: typeof monaco) {
           objectContext = 'string';
         }
 
-        const contextSuggestions = getMethodsForContext(objectContext, monacoLib, range);
-        console.log('[CompletionProvider] Returning', contextSuggestions.length, 'context methods for', objectContext);
+        // Try to get context-aware suggestions (with runtime data)
+        const modelUri = model.uri.toString();
+        console.log('[CompletionProvider] ===== ABOUT TO CALL getMethodsForContextWithData =====');
+        console.log('[CompletionProvider] Model URI:', modelUri);
+        console.log('[CompletionProvider] Available context getters:', Array.from(contextGetters.keys()));
+        const getContext = contextGetters.get(modelUri);
+        console.log('[CompletionProvider] Context getter found:', !!getContext);
+        console.log('[CompletionProvider] Calling getMethodsForContextWithData with context:', objectContext);
+        let contextSuggestions: monaco.languages.CompletionItem[] = [];
+        try {
+          contextSuggestions = getMethodsForContextWithData(objectContext, textBeforeCursor, getContext, monacoLib, range);
+          console.log('[CompletionProvider] Returned from getMethodsForContextWithData:', contextSuggestions.length, 'suggestions');
+        } catch (error) {
+          console.error('[CompletionProvider] ERROR in getMethodsForContextWithData:', error);
+        }
         return {
           suggestions: addDetailToSuggestions(contextSuggestions),
         };

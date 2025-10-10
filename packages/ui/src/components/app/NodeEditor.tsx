@@ -564,7 +564,80 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     });
   };
 
-  // Get display output
+  // Build execution context for ExpressionEditor
+  const expressionExecutionContext: ExecutionContextData | undefined = useMemo(() => {
+    if (!node || !workflow) return undefined;
+
+    // Get display output INSIDE useMemo to ensure reactivity
+    // Priority: node.output (real-time) > executionData (viewing execution) > pinData (pinned)
+    let displayOutput = node?.output;
+
+    // If in execution mode and no real-time output, load from executionData
+    if (!displayOutput && executionMode && executionData && node) {
+      const nodeState = executionData.nodeStates.find((state) => state.node_name === node.name);
+      if (nodeState?.output_data) {
+        try {
+          displayOutput = JSON.parse(nodeState.output_data);
+        } catch (err) {
+          console.error("Failed to parse execution output:", err);
+        }
+      }
+    }
+
+    // Fallback to pinData
+    if (!displayOutput) {
+      displayOutput = workflow?.pinData?.[node?.name || ""];
+    }
+
+    // Use displayOutput (INPUT of current node = OUTPUT of previous node) as prevNodeOutput
+    let prevNodeOutput: Record<string, any> | undefined = undefined;
+
+    console.log('[NodeEditor] displayOutput:', displayOutput);
+
+    if (displayOutput && Array.isArray(displayOutput) && displayOutput.length > 0) {
+      console.log('[NodeEditor] displayOutput is array, length:', displayOutput.length);
+      console.log('[NodeEditor] displayOutput[0]:', displayOutput[0]);
+
+      if (Array.isArray(displayOutput[0]) && displayOutput[0].length > 0) {
+        const firstOutput = displayOutput[0]?.[0];
+        console.log('[NodeEditor] displayOutput[0][0]:', firstOutput);
+
+        // Check if it's another nested array (from execution viewer)
+        if (Array.isArray(firstOutput) && firstOutput.length > 0) {
+          console.log('[NodeEditor] displayOutput[0][0][0]:', firstOutput[0]);
+          prevNodeOutput = firstOutput[0]?.json;
+        } else {
+          // Direct item structure
+          prevNodeOutput = firstOutput?.json;
+        }
+        console.log('[NodeEditor] Extracted prevNodeOutput:', prevNodeOutput);
+      }
+    }
+
+    // Fallback to getPrevNodeOutput if displayOutput not available
+    if (!prevNodeOutput) {
+      console.log('[NodeEditor] No prevNodeOutput from displayOutput, trying getPrevNodeOutput');
+      prevNodeOutput = getPrevNodeOutput(node, workflow, executionData);
+      console.log('[NodeEditor] getPrevNodeOutput returned:', prevNodeOutput);
+    }
+
+    // Get all node outputs for $node['Name'] access
+    const allNodeOutputs = getAllNodeOutputs(workflow, executionData);
+    console.log('[NodeEditor] allNodeOutputs:', allNodeOutputs);
+
+    console.log('[NodeEditor] FINAL prevNodeOutput:', prevNodeOutput);
+
+    return {
+      workflow,
+      currentNode: node,
+      prevNodeOutput,
+      executedNodes: getExecutedNodes(node, workflow),
+      pinData: workflow.pinData,
+      allNodeOutputs,
+    };
+  }, [node, workflow, executionData, executionMode]);
+
+  // Get display output for UI (outside useMemo for rendering)
   // Priority: node.output (real-time) > executionData (viewing execution) > pinData (pinned)
   let displayOutput = node?.output;
 
@@ -584,19 +657,6 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   if (!displayOutput) {
     displayOutput = workflow?.pinData?.[node?.name || ""];
   }
-
-  // Build execution context for ExpressionEditor
-  const expressionExecutionContext: ExecutionContextData | undefined = useMemo(() => {
-    if (!node || !workflow) return undefined;
-
-    return {
-      workflow,
-      currentNode: node,
-      prevNodeOutput: getPrevNodeOutput(node, workflow, executionData),
-      executedNodes: getExecutedNodes(node, workflow),
-      pinData: workflow.pinData,
-    };
-  }, [node, workflow, executionData]);
 
   // Pin data handler
   const handlePinData = useCallback(async () => {

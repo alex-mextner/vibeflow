@@ -83,15 +83,18 @@
 			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
 		},
 		{
-			"name": "Brave Search Tool",
-			"type": "@brave/n8n-nodes-brave-search.braveSearchTool",
+			"name": "If",
+			"type": "n8n-nodes-base.if",
 			"position": [
-				1210,
-				-791
+				1300,
+				-840
 			],
-			"parameters": {},
+			"parameters": {
+				"conditions": {},
+				"options": {}
+			},
 			"typeVersion": 1,
-			"id": "450d1019-addb-4121-8eea-f53cfc062649"
+			"id": "9ff99dad-b1d8-4f54-8877-a22259f11ef6"
 		}
 	],
 	"connections": {
@@ -112,6 +115,17 @@
 				[
 					{
 						"node": "Code",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Code 1": {
+			"main": [
+				[
+					{
+						"node": "If",
 						"type": "main",
 						"index": 0
 					}

@@ -20,6 +20,7 @@ export interface ExecutionContextData {
   prevNodeOutput?: Record<string, any>;
   executedNodes?: string[];
   pinData?: Record<string, any>;
+  allNodeOutputs?: Record<string, any>; // All outputs from executed nodes
 }
 
 interface ExpressionEditorProps {
@@ -46,6 +47,7 @@ export const ExpressionEditor: React.FC<ExpressionEditorProps> = ({
       executedNodes: executionContext?.executedNodes || [],
       prevNodeOutput: executionContext?.prevNodeOutput,
       workflow: executionContext?.workflow,
+      allNodeOutputs: executionContext?.allNodeOutputs,
     };
   };
 
