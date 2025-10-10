@@ -594,6 +594,20 @@ export function getDocumentationForLabel(
     'String': '📝 String constructor\n\nProvides methods for working with strings.\n\nExamples:\nString.fromCharCode(65)\n"hello".toUpperCase()',
     'Number': '🔢 Number tools\n\nCollection of utilities for converting and validating numbers. Type "Number." to see available methods.\n\nCommon uses:\nNumber.parseInt("42") - convert text to whole number\nNumber.parseFloat("3.14") - convert text to decimal\nNumber.isNaN(value) - check if value is invalid number',
     'Date': '📅 Date constructor\n\nCreates and manipulates date/time values.\n\nExamples:\nnew Date()\nDate.now()\nDate.parse("2024-01-01")',
+    // Operators
+    '+': '➕ Addition or concatenation\n\nFor numbers: adds values together\nFor strings: joins them together\n\nExamples:\n5 + 3 = 8\n"Hello" + " World" = "Hello World"\n$json.count + 1',
+    '-': '➖ Subtraction\n\nSubtracts one number from another.\n\nExamples:\n10 - 3 = 7\n$json.total - $json.discount\n$json.count - 1',
+    '*': '✖️ Multiplication\n\nMultiplies two numbers together.\n\nExamples:\n5 * 3 = 15\n$json.price * $json.quantity\n$json.hours * 60',
+    '/': '➗ Division\n\nDivides one number by another.\n\nExamples:\n10 / 2 = 5\n$json.total / $json.count\n$json.percentage / 100',
+    '&&': '🔗 Logical AND\n\nReturns true only if BOTH conditions are true.\n\nExamples:\n$json.age > 18 && $json.verified\n$json.status === "active" && $json.count > 0\n$json.premium && $json.expires > Date.now()',
+    '||': '🔗 Logical OR\n\nReturns true if AT LEAST ONE condition is true.\n\nExamples:\n$json.role === "admin" || $json.role === "moderator"\n$json.count > 100 || $json.premium\n!$json.email || $json.email.length > 0',
+    '===': '✅ Strict equality\n\nChecks if two values are exactly equal (same type and value).\n\nExamples:\n$json.status === "active"\n$json.count === 0\n$json.role === "admin"',
+    '!==': '❌ Strict inequality\n\nChecks if two values are NOT equal (different type or value).\n\nExamples:\n$json.status !== "deleted"\n$json.count !== 0\n$json.error !== undefined',
+    '>': '▶️ Greater than\n\nChecks if left value is greater than right value.\n\nExamples:\n$json.age > 18\n$json.count > 100\n$json.score > $json.threshold',
+    '<': '◀️ Less than\n\nChecks if left value is less than right value.\n\nExamples:\n$json.age < 65\n$json.price < 100\n$json.remaining < 10',
+    '>=': '▶️ Greater than or equal\n\nChecks if left value is greater than or equal to right value.\n\nExamples:\n$json.age >= 18\n$json.count >= 1\n$json.score >= 80',
+    '<=': '◀️ Less than or equal\n\nChecks if left value is less than or equal to right value.\n\nExamples:\n$json.age <= 65\n$json.count <= 10\n$json.temperature <= 100',
+    '?': '❓ Ternary conditional operator\n\nShorthand for if-else statement. Returns one value if condition is true, another if false.\n\nSyntax: condition ? valueIfTrue : valueIfFalse\n\nExamples:\n$json.age >= 18 ? "Adult" : "Minor"\n$json.count > 0 ? $json.items : []\n$json.premium ? "Pro" : "Free"',
   };
 
   if (globalDocs[label]) {
@@ -814,6 +828,125 @@ export function registerCompletionProvider(monacoInstance?: typeof monaco) {
         }
         return {
           suggestions: addDetailToSuggestions(contextSuggestions),
+        };
+      }
+
+      // Check if we're after a complete expression (suggest operators)
+      // Match patterns like: $json.count, "hello", 123, variable, func()
+      // But NOT single words without dot like "Math" or "$json" alone (those need global/method suggestions)
+      const afterExpressionMatch = textBeforeCursor.match(/([$\w]+\.\w+(?:\.[.\w[\]"']+)*|\d+|"[^"]*"|'[^']*'|\w+\([^)]*\))\s*$/);
+      const isSingleIdentifier = textBeforeCursor.trim().match(/^[$\w]+$/);
+      if (afterExpressionMatch && !textBeforeCursor.endsWith('.') && !isSingleIdentifier) {
+        console.log('[CompletionProvider] After complete expression, suggesting operators');
+        const operatorSuggestions: monaco.languages.CompletionItem[] = [
+          {
+            label: '+',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' + ',
+            range,
+            documentation: '➕ Addition (numbers) or concatenation (strings)\n\nExamples:\n5 + 3 = 8\n"Hello" + " World" = "Hello World"',
+            sortText: '0_plus',
+          },
+          {
+            label: '-',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' - ',
+            range,
+            documentation: '➖ Subtraction (numbers only)\n\nExamples:\n10 - 3 = 7\n$json.count - 1',
+            sortText: '0_minus',
+          },
+          {
+            label: '*',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' * ',
+            range,
+            documentation: '✖️ Multiplication (numbers only)\n\nExamples:\n5 * 3 = 15\n$json.price * $json.quantity',
+            sortText: '0_multiply',
+          },
+          {
+            label: '/',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' / ',
+            range,
+            documentation: '➗ Division (numbers only)\n\nExamples:\n10 / 2 = 5\n$json.total / $json.count',
+            sortText: '0_divide',
+          },
+          {
+            label: '&&',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' && ',
+            range,
+            documentation: '🔗 Logical AND\n\nReturns true if both conditions are true.\n\nExamples:\n$json.age > 18 && $json.verified\n$json.status === "active" && $json.count > 0',
+            sortText: '0_and',
+          },
+          {
+            label: '||',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' || ',
+            range,
+            documentation: '🔗 Logical OR\n\nReturns true if at least one condition is true.\n\nExamples:\n$json.role === "admin" || $json.role === "moderator"\n$json.count > 100 || $json.premium',
+            sortText: '0_or',
+          },
+          {
+            label: '===',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' === ',
+            range,
+            documentation: '✅ Strict equality\n\nChecks if values are exactly equal (type and value).\n\nExamples:\n$json.status === "active"\n$json.count === 0',
+            sortText: '0_equals',
+          },
+          {
+            label: '!==',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' !== ',
+            range,
+            documentation: '❌ Strict inequality\n\nChecks if values are not equal (type or value).\n\nExamples:\n$json.status !== "deleted"\n$json.count !== 0',
+            sortText: '0_notequals',
+          },
+          {
+            label: '>',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' > ',
+            range,
+            documentation: '▶️ Greater than\n\nExamples:\n$json.age > 18\n$json.count > 100',
+            sortText: '0_greater',
+          },
+          {
+            label: '<',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' < ',
+            range,
+            documentation: '◀️ Less than\n\nExamples:\n$json.age < 65\n$json.price < 100',
+            sortText: '0_less',
+          },
+          {
+            label: '>=',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' >= ',
+            range,
+            documentation: '▶️ Greater than or equal\n\nExamples:\n$json.age >= 18\n$json.count >= 1',
+            sortText: '0_greaterequal',
+          },
+          {
+            label: '<=',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' <= ',
+            range,
+            documentation: '◀️ Less than or equal\n\nExamples:\n$json.age <= 65\n$json.count <= 10',
+            sortText: '0_lessequal',
+          },
+          {
+            label: '?',
+            kind: monacoLib.languages.CompletionItemKind.Operator,
+            insertText: ' ? $' + '{1:true} : $' + '{2:false}',
+            insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+            documentation: '❓ Ternary operator (conditional)\n\nShorthand for if-else. Returns one value if condition is true, another if false.\n\nExample:\n$json.age >= 18 ? "Adult" : "Minor"\n$json.count > 0 ? $json.items : []',
+            sortText: '0_ternary',
+          },
+        ];
+        return {
+          suggestions: addDetailToSuggestions(operatorSuggestions),
         };
       }
 
