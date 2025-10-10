@@ -882,6 +882,80 @@ export class VibeflowServer {
           });
         }
 
+        // API: POST /api/executions/:id/pin-node - Pin node output from execution
+        if (req.method === "POST" && path.match(/^\/api\/executions\/[^\/]+\/pin-node$/)) {
+          const executionId = path.slice("/api/executions/".length, -"/pin-node".length);
+
+          if (!executionId) {
+            return jsonResponse({ error: "Missing execution ID" }, 400);
+          }
+
+          const body = await req.json();
+          const { nodeName, workflowId } = body;
+
+          if (!nodeName) {
+            return jsonResponse({ error: "Missing nodeName" }, 400);
+          }
+
+          if (!workflowId) {
+            return jsonResponse({ error: "Missing workflowId" }, 400);
+          }
+
+          // Get execution data
+          const execution = this.database.getExecution(executionId);
+
+          if (!execution) {
+            return jsonResponse({ error: "Execution not found" }, 404);
+          }
+
+          // Get node states to find output data
+          const nodeStates = this.database.getNodeStates(executionId);
+          const nodeState = nodeStates.find(
+            (state) => state.node_name === nodeName
+          );
+
+          if (!nodeState || !nodeState.output_data) {
+            return jsonResponse({ error: "Node output not found" }, 404);
+          }
+
+          // Parse output data
+          let outputData;
+          try {
+            outputData = JSON.parse(nodeState.output_data);
+          } catch (e) {
+            return jsonResponse({ error: "Failed to parse output data" }, 500);
+          }
+
+          // Update workflow pinData in config server
+          const configApiUrl = process.env.CONFIG_API || "http://localhost:7575";
+          const configResponse = await fetch(
+            `${configApiUrl}/configs/${workflowId}?partial=true`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                pinData: {
+                  [nodeName]: outputData,
+                },
+              }),
+            }
+          );
+
+          if (!configResponse.ok) {
+            return jsonResponse(
+              { error: "Failed to update workflow pinData" },
+              500
+            );
+          }
+
+          return jsonResponse({
+            success: true,
+            message: `Pinned output for node "${nodeName}"`,
+            nodeName,
+            workflowId,
+          });
+        }
+
         // Triggers route: GET /triggers - List activation webhooks
         if (req.method === "GET" && path === "/triggers") {
           const activationWebhooks = Array.from(
