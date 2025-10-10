@@ -3124,13 +3124,15 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                     position: "absolute",
                     left: `${x}px`,
                     top: `${y}px`,
-                    cursor: nodeDragState?.isDragging
-                      ? "move"
-                      : isSelected || selectedNodes.size > 0
+                    cursor: readonly
+                      ? "default"
+                      : nodeDragState?.isDragging
                         ? "move"
-                        : status && status !== "idle"
-                          ? "pointer"
-                          : "default",
+                        : isSelected || selectedNodes.size > 0
+                          ? "move"
+                          : status && status !== "idle"
+                            ? "pointer"
+                            : "default",
                     pointerEvents: "auto", // Ensure node can receive events
                   }}
                   onMouseDown={handleNodeMouseDown}
@@ -3334,6 +3336,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         localHistory={localHistory}
         executionMode={executionMode}
         executionData={executionData}
+        readonly={readonly}
       />
 
       {/* Delete Confirmation Dialog */}

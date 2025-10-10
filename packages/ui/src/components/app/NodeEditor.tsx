@@ -284,12 +284,13 @@ interface NodeEditorProps {
 			error_message?: string;
 		}>;
 	};
+	readonly?: boolean;
 }
 
 const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 const CORE_API = "http://localhost:7576";
 
-export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData }) => {
+export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClose, localHistory, executionMode, executionData, readonly = false }) => {
 	const [parameters, setParameters] = useState<Record<string, any>>({});
 	const [originalParameters, setOriginalParameters] = useState<Record<string, any>>({});
 	const [defaults, setDefaults] = useState<Record<string, any>>({});
@@ -637,13 +638,19 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({ node, workflowId, onClos
 				{/* Header */}
 				<div className={`flex items-center justify-between px-6 py-4 border-b ${isDark ? 'border-[#3e3e3e]' : 'border-gray-200'}`}>
 					<div>
-						<InlineEdit
-							value={nodeName}
-							onChange={handleRename}
-							className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}
-							minWidth={100}
-							maxWidth={600}
-						/>
+						{readonly ? (
+							<h1 className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+								{nodeName}
+							</h1>
+						) : (
+							<InlineEdit
+								value={nodeName}
+								onChange={handleRename}
+								className={`text-xl font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}
+								minWidth={100}
+								maxWidth={600}
+							/>
+						)}
 						<p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{node.type}</p>
 					</div>
 					<div className="flex gap-2">
