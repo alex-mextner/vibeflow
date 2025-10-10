@@ -69,6 +69,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
   const [keypressCount, setKeypressCount] = useState(0);
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
   const [totalLeftHeight, setTotalLeftHeight] = useState(MIN_HEIGHT + 60); // editor + preview
+  const suggestManuallyClosedRef = useRef(false); // Flag to prevent auto-reopen after manual close
 
   // Random tips to show when no suggestions available
   const tips = [
@@ -126,7 +127,15 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     if (!model) return;
 
     const lineContent = model.getLineContent(position.lineNumber);
-    const textBeforeCursor = lineContent.substring(0, position.column - 1);
+    const selection = editor.getSelection();
+    const hasSelection = selection && !selection.isEmpty();
+
+    // Try with selection start first (if there's selection)
+    const effectiveColumn = hasSelection
+      ? Math.min(selection.startColumn, selection.endColumn)
+      : position.column;
+
+    const textBeforeCursor = lineContent.substring(0, effectiveColumn - 1);
 
     // Проверяем, находимся ли мы внутри {{ }}
     const lastOpenBrace = textBeforeCursor.lastIndexOf("{{");
@@ -138,16 +147,35 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
       return;
     }
 
+    // Get text inside expression (after {{)
+    let textInsideExpression = textBeforeCursor.substring(lastOpenBrace + 2);
+
+    // If there's a selection, check if we're inside function parentheses
+    if (hasSelection) {
+      const textBeforeCursorNoSelection = lineContent.substring(0, position.column - 1);
+      const lastOpenBraceNoSelection = textBeforeCursorNoSelection.lastIndexOf("{{");
+      const textInsideExpressionNoSelection = textBeforeCursorNoSelection.substring(lastOpenBraceNoSelection + 2);
+
+      // Count open/close parens to detect if we're inside function call
+      const openParens = (textInsideExpressionNoSelection.match(/\(/g) || []).length;
+      const closeParens = (textInsideExpressionNoSelection.match(/\)/g) || []).length;
+
+      // If inside parens (e.g., "$max(number1|"), use position without selection
+      if (openParens > closeParens) {
+        textInsideExpression = textInsideExpressionNoSelection;
+      }
+    }
+
     // Определяем контекст (что перед точкой)
-    const dotMatch = textBeforeCursor.match(/([$\w]+)\.(\w*)$/);
+    const dotMatch = textInsideExpression.match(/([$\w]+)\.(\w*)$/);
     const context = dotMatch ? dotMatch[1] : "global";
 
     // Получаем подсказки для контекста
-    const modelUri = model.uri.toString();
     const getContext = onCompletionContext;
 
     try {
-      const contextSuggestions = getSuggestionsForContext(context, textBeforeCursor, getContext, monacoRef.current!);
+      const contextSuggestions = getSuggestionsForContext(context, textInsideExpression, getContext, monacoRef.current ?? undefined);
+
       setSuggestions(contextSuggestions);
     } catch (error) {
       console.error("[ExpressionMonaco] Error getting suggestions:", error);
@@ -174,6 +202,9 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
 
     // Update suggestions on content change
     editor.onDidChangeModelContent(() => {
+      // Reset flag when user types - allow auto-suggest again
+      suggestManuallyClosedRef.current = false;
+
       updateSuggestions(editor);
 
       // Count keypresses and rotate tips every 50 keys
@@ -218,6 +249,55 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     } catch (error) {
       console.warn("[ExpressionMonaco] Could not access suggest widget:", error);
     }
+
+    // Close suggest widget on Esc or click outside
+    const closeSuggest = () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const suggestController = (editor as any).getContribution("editor.contrib.suggestController");
+
+        if (suggestController) {
+          suggestController.cancelSuggestWidget();
+          suggestManuallyClosedRef.current = true; // Set flag to prevent auto-reopen
+        }
+      } catch (error) {
+        console.warn("[ExpressionMonaco] Could not close suggest widget:", error);
+      }
+    };
+
+    // Handle Esc key via keyboard event
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeSuggest();
+      }
+      // Reset flag on Ctrl+Space to allow reopening
+      if (e.ctrlKey && e.key === ' ') {
+        suggestManuallyClosedRef.current = false;
+      }
+    };
+
+    // Handle click outside editor (including suggest widget which is in Portal)
+    const handleClickOutside = (event: MouseEvent) => {
+      const editorDomNode = editor.getDomNode();
+      const target = event.target as HTMLElement;
+
+      // Check if click is outside editor and not on suggest widget
+      const isSuggestWidget = target.closest('.monaco-editor .suggest-widget');
+
+      if (editorDomNode && !editorDomNode.contains(target) && !isSuggestWidget) {
+        closeSuggest();
+      }
+    };
+
+    editor.getDomNode()?.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+
+    // Cleanup on unmount
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (editor as any)._clickOutsideCleanup = () => {
+      editor.getDomNode()?.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
 
     // Check model language
     const model = editor.getModel();
@@ -283,8 +363,8 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
             const isInsideExpression =
               lastOpenBrace !== -1 && (lastCloseBrace === -1 || lastOpenBrace > lastCloseBrace);
 
-            if (isInsideExpression) {
-              // Re-trigger suggest
+            if (isInsideExpression && !suggestManuallyClosedRef.current) {
+              // Re-trigger suggest only if not manually closed
               setTimeout(() => {
                 editor.trigger("auto-suggest", "editor.action.triggerSuggest", {});
               }, 50);
@@ -549,9 +629,12 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="p-3">
+              <div className="p-3 space-y-3">
                 <div className={`text-sm leading-relaxed ${isDark ? "text-gray-400" : "text-gray-600"}`}>
                   {tips[currentTipIndex]}
+                </div>
+                <div className={`text-xs ${isDark ? "text-gray-500" : "text-gray-400"} border-t pt-2 ${isDark ? "border-gray-700" : "border-gray-200"}`}>
+                  Press <kbd className="px-1.5 py-0.5 text-xs font-mono bg-gray-200 dark:bg-gray-700 rounded">Ctrl+Space</kbd> to see suggestions
                 </div>
               </div>
             );
