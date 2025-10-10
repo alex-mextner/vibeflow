@@ -1,8 +1,80 @@
 {
 	"id": "untitled-flow",
-	"name": "Untitled flow",
-	"nodes": [],
-	"connections": {},
+	"name": "Test pins",
+	"nodes": [
+		{
+			"name": "Code",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				420,
+				-1000
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    a: 1,\n    b: 2,\n    c: 3\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "9425af49-3046-4523-a334-2b0b73700ddd"
+		},
+		{
+			"name": "Code 1",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				580,
+				-1000
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "66938c76-2ee8-4295-a233-9b8a48197ddb"
+		},
+		{
+			"name": "Webhook",
+			"type": "n8n-nodes-base.webhook",
+			"position": [
+				280,
+				-1000
+			],
+			"parameters": {
+				"httpMethod": "POST",
+				"path": "/untitles-flow",
+				"responseMode": "onReceived",
+				"responseCode": 200,
+				"responseData": "allEntries",
+				"options": {}
+			},
+			"typeVersion": 1,
+			"id": "22caaabb-35bf-41d1-9641-03f1f6388627"
+		}
+	],
+	"connections": {
+		"Code": {
+			"main": [
+				[
+					{
+						"node": "Code 1",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Webhook": {
+			"main": [
+				[
+					{
+						"node": "Code",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
 	"active": true,
 	"settings": {}
 }
