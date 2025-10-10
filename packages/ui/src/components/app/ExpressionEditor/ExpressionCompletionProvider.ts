@@ -777,16 +777,16 @@ export function getSuggestionsForContext(
     // If no suggestions for "global" context, return basic global variables
     if (suggestions.length === 0 && context === "global") {
       console.log("[getSuggestionsForContext] Returning basic globals for empty global context");
-      return [
-        { label: "$json", detail: "Current item data", documentation: "📦 Current item data", insertText: "$json" },
-        { label: "$input", detail: "Input from previous node", documentation: "📥 Input data", insertText: "$input" },
-        { label: "$node", detail: "Access other nodes", documentation: "🔗 Other node outputs", insertText: "$node" },
-        { label: "$now", detail: "Current date/time", documentation: "🕐 Current date/time", insertText: "$now" },
-        { label: "$today", detail: "Today at midnight", documentation: "📅 Today at midnight", insertText: "$today" },
-        { label: "$workflow", detail: "Workflow metadata", documentation: "⚙️ Workflow info", insertText: "$workflow" },
-        { label: "$item", detail: "Current item index", documentation: "📌 Item index", insertText: "$item" },
-        { label: "$runIndex", detail: "Current run index", documentation: "🔄 Run number", insertText: "$runIndex" },
-      ];
+      const basicGlobals = ["$json", "$input", "$node", "$now", "$today", "$workflow", "$item", "$runIndex"];
+      return basicGlobals.map((label) => {
+        const doc = getDocumentationForLabel(label);
+        return {
+          label,
+          detail: doc?.documentation.split("\n")[0] || label,
+          documentation: doc?.documentation || label,
+          insertText: label,
+        };
+      });
     }
 
     console.log("[getSuggestionsForContext] Returning", suggestions.length, "suggestions");
