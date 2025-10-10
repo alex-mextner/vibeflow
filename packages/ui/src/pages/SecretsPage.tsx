@@ -26,6 +26,16 @@ interface SecretInputProps {
 
 function SecretInput({ secretKey, label, existing, onCreate, onDelete, isDeleting, isCreating }: SecretInputProps) {
   const [value, setValue] = useState("");
+  const [isFocused, setIsFocused] = useState(false);
+
+  const handleSubmit = () => {
+    if (value.trim()) {
+      onCreate(secretKey, value);
+      setValue("");
+    }
+  };
+
+  const shouldBlink = value.trim() && !isFocused;
 
   return (
     <div className="flex items-center gap-4 w-full">
@@ -72,15 +82,21 @@ function SecretInput({ secretKey, label, existing, onCreate, onDelete, isDeletin
             type="password"
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             placeholder="Enter secret value"
             className="flex-1"
           />
           <Button
-            onClick={() => {
-              onCreate(secretKey, value);
-              setValue("");
-            }}
+            onClick={handleSubmit}
             disabled={isCreating || !value.trim()}
+            className={shouldBlink ? "blink-button" : ""}
           >
             <HiOutlinePlus className="w-4 h-4" />
             <span>Add</span>
@@ -100,6 +116,8 @@ export function SecretsPage() {
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [isKeyFocused, setIsKeyFocused] = useState(false);
+  const [isValueFocused, setIsValueFocused] = useState(false);
 
   useEffect(() => {
     setAppBarLeftContent(
@@ -141,6 +159,14 @@ export function SecretsPage() {
       toast.error(error instanceof Error ? error.message : "Failed to create secret");
     }
   };
+
+  const handleCustomSubmit = () => {
+    if (newKey.trim() && newValue.trim()) {
+      handleCreate(newKey, newValue);
+    }
+  };
+
+  const shouldBlinkCustom = newKey.trim() && newValue.trim() && !isKeyFocused && !isValueFocused;
 
   const handleDelete = async (key: string) => {
     try {
@@ -264,6 +290,14 @@ export function SecretsPage() {
               <Input
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleCustomSubmit();
+                  }
+                }}
+                onFocus={() => setIsKeyFocused(true)}
+                onBlur={() => setIsKeyFocused(false)}
                 placeholder="SECRET_KEY_NAME"
                 className="w-[200px]"
               />
@@ -271,14 +305,24 @@ export function SecretsPage() {
                 type="password"
                 value={newValue}
                 onChange={(e) => setNewValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleCustomSubmit();
+                  }
+                }}
+                onFocus={() => setIsValueFocused(true)}
+                onBlur={() => setIsValueFocused(false)}
                 placeholder="secret value"
                 className="flex-1"
               />
               <Button
-                onClick={() => handleCreate(newKey, newValue)}
+                onClick={handleCustomSubmit}
                 disabled={createSecret.isPending || !newKey.trim() || !newValue.trim()}
+                className={shouldBlinkCustom ? "blink-button" : ""}
               >
-                Add
+                <HiOutlinePlus className="w-4 h-4" />
+                <span>Add</span>
               </Button>
               <Button variant="ghost" onClick={() => setShowCustomForm(false)}>
                 Cancel
