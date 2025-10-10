@@ -49,6 +49,54 @@
 			},
 			"typeVersion": 1,
 			"id": "22caaabb-35bf-41d1-9641-03f1f6388627"
+		},
+		{
+			"name": "Webhook 1",
+			"type": "n8n-nodes-base.webhook",
+			"position": [
+				760,
+				-780
+			],
+			"parameters": {
+				"httpMethod": "POST",
+				"path": "/untitles-flow",
+				"responseMode": "onReceived",
+				"responseCode": 200,
+				"responseData": "allEntries",
+				"options": {}
+			},
+			"typeVersion": 1,
+			"id": "8e923ba1-4c52-473b-9447-d704251e69a9"
+		},
+		{
+			"name": "Code 2",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				900,
+				-780
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    a: 1,\n    b: 2,\n    c: 3\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "8bc96f29-f4ff-4f99-95a7-d5f4801197d3"
+		},
+		{
+			"name": "Code 3",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				1060,
+				-780
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "6223c940-e257-41c9-a610-7c994a2f62c4"
 		}
 	],
 	"connections": {
@@ -68,6 +116,28 @@
 				[
 					{
 						"node": "Code",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Code 2": {
+			"main": [
+				[
+					{
+						"node": "Code 3",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Webhook 1": {
+			"main": [
+				[
+					{
+						"node": "Code 2",
 						"type": "main",
 						"index": 0
 					}

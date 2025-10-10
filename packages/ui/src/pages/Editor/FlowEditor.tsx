@@ -1872,7 +1872,7 @@ export const FlowEditor: React.FC = () => {
     }
   };
 
-  // Copy selected nodes to clipboard
+  // Copy selected nodes to clipboard (as workflow subgraph)
   const handleCopy = useCallback(async () => {
     if (!workflow || selectedNodes.size === 0) return;
 
@@ -1882,26 +1882,64 @@ export const FlowEditor: React.FC = () => {
 
       if (nodesToCopy.length === 0) return;
 
-      // Remove id field (will be generated on paste)
-      const cleanedNodes = nodesToCopy.map((node) => {
-        const { id, ...rest } = node;
-        return rest;
-      });
+      // Build set of selected node names for connection filtering
+      const selectedNodeNames = new Set(nodesToCopy.map((n) => n.name));
+
+      // Filter connections: only include connections where both source and target are selected
+      const filteredConnections: Record<string, any> = {};
+      for (const [sourceName, sourceConnections] of Object.entries(workflow.connections || {})) {
+        if (!selectedNodeNames.has(sourceName)) continue;
+
+        const filteredSourceConnections: Record<string, any> = {};
+        for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+          const filteredOutputConnections = outputConnections
+            .map((connectionGroup: any[]) =>
+              connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node))
+            )
+            .filter((group: any[]) => group.length > 0);
+
+          if (filteredOutputConnections.length > 0) {
+            filteredSourceConnections[outputType] = filteredOutputConnections;
+          }
+        }
+
+        if (Object.keys(filteredSourceConnections).length > 0) {
+          filteredConnections[sourceName] = filteredSourceConnections;
+        }
+      }
+
+      // Filter pinData: only include data for selected nodes
+      const filteredPinData: Record<string, any> = {};
+      if (workflow.pinData) {
+        for (const nodeName of selectedNodeNames) {
+          if (workflow.pinData[nodeName]) {
+            filteredPinData[nodeName] = workflow.pinData[nodeName];
+          }
+        }
+      }
+
+      // Build workflow subgraph structure
+      const workflowSubgraph = {
+        nodes: nodesToCopy,
+        connections: filteredConnections,
+        ...(Object.keys(filteredPinData).length > 0 && { pinData: filteredPinData }),
+        meta: workflow.meta || {},
+      };
 
       // Serialize to JSON
-      const jsonData = cleanedNodes.length === 1 ? JSON.stringify(cleanedNodes[0], null, 2) : JSON.stringify(cleanedNodes, null, 2);
+      const jsonData = JSON.stringify(workflowSubgraph, null, 2);
 
       // Copy to clipboard
       await navigator.clipboard.writeText(jsonData);
 
-      toast.success(`Copied ${cleanedNodes.length} node${cleanedNodes.length > 1 ? 's' : ''}`);
+      toast.success(`Copied ${nodesToCopy.length} node${nodesToCopy.length > 1 ? 's' : ''}`);
     } catch (error) {
       console.error("Failed to copy nodes:", error);
       toast.error("Failed to copy to clipboard");
     }
   }, [workflow, selectedNodes]);
 
-  // Paste nodes from clipboard
+  // Paste nodes from clipboard (supports workflow subgraph format)
   const handlePaste = useCallback(async () => {
     if (!workflow || !flowId) return;
 
@@ -1911,18 +1949,38 @@ export const FlowEditor: React.FC = () => {
       if (!clipboardText.trim()) return;
 
       // Parse JSON
-      let nodesToPaste: any[];
+      let parsed: any;
       try {
-        const parsed = JSON.parse(clipboardText);
-        nodesToPaste = Array.isArray(parsed) ? parsed : [parsed];
+        parsed = JSON.parse(clipboardText);
       } catch {
         // Not valid JSON - ignore
         return;
       }
 
-      // Validate that all items have required node fields
+      // Determine format: new workflow subgraph format or legacy array format
+      let nodesToPaste: any[];
+      let connectionsToPaste: Record<string, any> = {};
+      let pinDataToPaste: Record<string, any> = {};
+
+      if (parsed.nodes && Array.isArray(parsed.nodes)) {
+        // New format: workflow subgraph
+        nodesToPaste = parsed.nodes;
+        connectionsToPaste = parsed.connections || {};
+        pinDataToPaste = parsed.pinData || {};
+      } else if (Array.isArray(parsed)) {
+        // Legacy format: array of nodes
+        nodesToPaste = parsed;
+      } else if (parsed.type && parsed.name) {
+        // Legacy format: single node
+        nodesToPaste = [parsed];
+      } else {
+        // Unknown format
+        return;
+      }
+
+      // Validate nodes
       const isValidNodes = nodesToPaste.every((node) => node.type && node.name);
-      if (!isValidNodes) return;
+      if (!isValidNodes || nodesToPaste.length === 0) return;
 
       // Determine paste position
       let baseX: number;
@@ -1946,12 +2004,44 @@ export const FlowEditor: React.FC = () => {
         }
       }
 
-      // Paste nodes with offset for multiple nodes
-      const pastePromises = nodesToPaste.map(async (node, index) => {
-        // Use original name for copy-paste to preserve numbering (Status 01 -> Status 02)
+      // Calculate bounding box of nodes to paste (find leftmost/topmost position)
+      let minX = Infinity;
+      let minY = Infinity;
+      for (const node of nodesToPaste) {
+        if (node.position && node.position.length >= 2) {
+          minX = Math.min(minX, node.position[0]);
+          minY = Math.min(minY, node.position[1]);
+        }
+      }
+
+      // If no positions found, default to 0
+      if (minX === Infinity) minX = 0;
+      if (minY === Infinity) minY = 0;
+
+      // Build name mapping: old name -> new name
+      const nameMapping: Record<string, string> = {};
+
+      // Pre-generate unique names (synchronously) to avoid race conditions
+      for (const node of nodesToPaste) {
         const uniqueName = generateUniqueNodeNameFromExisting(node.name, workflow.nodes);
-        const offsetX = index * 20; // Small offset for multiple nodes
-        const offsetY = index * 20;
+        nameMapping[node.name] = uniqueName;
+        // Update workflow.nodes in-memory so next iteration sees the new name
+        workflow.nodes.push({ ...node, name: uniqueName } as any);
+      }
+
+      // Create nodes with preserved relative positions
+      const pastePromises = nodesToPaste.map(async (node) => {
+        const uniqueName = nameMapping[node.name];
+
+        // Calculate relative offset from bounding box origin
+        const nodeX = node.position?.[0] ?? 0;
+        const nodeY = node.position?.[1] ?? 0;
+        const relativeX = nodeX - minX;
+        const relativeY = nodeY - minY;
+
+        // Final position: cursor/center + relative offset, snapped to grid
+        const finalX = Math.round((baseX + relativeX) / 20) * 20;
+        const finalY = Math.round((baseY + relativeY) / 20) * 20;
 
         // Load default parameters from config API
         let defaultParameters: Record<string, unknown> = {};
@@ -1968,19 +2058,69 @@ export const FlowEditor: React.FC = () => {
         // Merge defaults with copied parameters
         const mergedParameters = { ...defaultParameters, ...(node.parameters || {}) };
 
-        await addNodeMutation.mutateAsync({
+        const result = await addNodeMutation.mutateAsync({
           workflowId: flowId,
           nodeData: {
             name: uniqueName,
             type: node.type,
-            position: [Math.round(baseX + offsetX), Math.round(baseY + offsetY)],
+            position: [finalX, finalY],
             parameters: mergedParameters,
             typeVersion: node.typeVersion || 1,
           },
         });
+
+        return { oldName: node.name, newName: uniqueName, nodeId: result.id };
       });
 
       await Promise.all(pastePromises);
+
+      // Wait a bit for WebSocket to update workflow state
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Fetch fresh workflow to get updated connections
+      const freshWorkflow = await configApi.getWorkflow(flowId);
+
+      // Update workflow with connections if present
+      if (Object.keys(connectionsToPaste).length > 0) {
+        const updatedWorkflow = { ...freshWorkflow };
+
+        // Remap connections to new node names
+        for (const [oldSourceName, sourceConnections] of Object.entries(connectionsToPaste)) {
+          const newSourceName = nameMapping[oldSourceName];
+          if (!newSourceName) continue;
+
+          updatedWorkflow.connections[newSourceName] = updatedWorkflow.connections[newSourceName] || {};
+
+          for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+            const remappedConnections = outputConnections.map((connectionGroup: any[]) =>
+              connectionGroup.map((conn: any) => ({
+                ...conn,
+                node: nameMapping[conn.node] || conn.node,
+              }))
+            );
+
+            updatedWorkflow.connections[newSourceName][outputType] = remappedConnections;
+          }
+        }
+
+        await configApi.updateWorkflow(flowId, updatedWorkflow);
+      }
+
+      // Update workflow with pinData if present
+      if (Object.keys(pinDataToPaste).length > 0) {
+        const freshWorkflowForPinData = await configApi.getWorkflow(flowId);
+        const updatedWorkflow = { ...freshWorkflowForPinData };
+        updatedWorkflow.pinData = updatedWorkflow.pinData || {};
+
+        for (const [oldNodeName, pinData] of Object.entries(pinDataToPaste)) {
+          const newNodeName = nameMapping[oldNodeName];
+          if (newNodeName) {
+            updatedWorkflow.pinData[newNodeName] = pinData;
+          }
+        }
+
+        await configApi.updateWorkflow(flowId, updatedWorkflow);
+      }
 
       toast.success(`Pasted ${nodesToPaste.length} node${nodesToPaste.length > 1 ? 's' : ''}`);
     } catch (error) {
