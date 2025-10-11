@@ -38,7 +38,7 @@ function SecretInput({ secretKey, label, existing, onCreate, onDelete, isDeletin
   const shouldBlink = value.trim() && !isFocused;
 
   return (
-    <div className="flex items-center gap-4 w-full">
+    <div className="flex items-center gap-3 w-full">
       <div
         style={{
           width: "200px",
@@ -69,9 +69,10 @@ function SecretInput({ secretKey, label, existing, onCreate, onDelete, isDeletin
           </div>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => onDelete(secretKey)}
             disabled={isDeleting}
+            className="h-8 w-8 shrink-0"
           >
             <HiOutlineTrash className="w-4 h-4" />
           </Button>
@@ -187,7 +188,7 @@ export function SecretsPage() {
 
   return (
     <>
-      <div className="secrets-container flex flex-col items-start gap-6">
+      <div className="secrets-container flex flex-col items-start gap-6" style={{ maxWidth: "900px" }}>
         {/* Predefined Secrets */}
         <div className="w-full">
           <h2
@@ -240,7 +241,7 @@ export function SecretsPage() {
             {secrets
               .filter((s) => !PREDEFINED_KEYS.some((p) => p.key === s.key))
               .map((secret) => (
-                <div key={secret.key} className="flex items-center gap-4 w-full">
+                <div key={secret.key} className="flex items-center gap-3 w-full">
                   <div
                     style={{
                       width: "200px",
@@ -269,9 +270,10 @@ export function SecretsPage() {
                   </div>
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => handleDelete(secret.key)}
                     disabled={deleteSecret.isPending}
+                    className="h-8 w-8 shrink-0"
                   >
                     <HiOutlineTrash className="w-4 h-4" />
                   </Button>
