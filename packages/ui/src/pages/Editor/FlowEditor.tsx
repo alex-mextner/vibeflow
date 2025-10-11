@@ -3147,6 +3147,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               handlePaste();
             }
           }}
+          onSelectAll={() => {
+            if (!readonly && workflow?.nodes) {
+              const allNodeIds = new Set(workflow.nodes.map((n) => n.id || n.name));
+              setSelectedNodes(allNodeIds);
+            }
+          }}
           onAddNode={() => {
             if (!readonly) {
               setNodesPaletteOpen(true);

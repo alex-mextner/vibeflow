@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, memo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Scissors, Trash2, Files, Plus, ClipboardPaste } from "lucide-react";
+import { Copy, Scissors, Trash2, Files, Plus, ClipboardPaste, CheckSquare } from "lucide-react";
 
 /**
  * SimpleContextMenu - Custom context menu implementation without Radix UI
@@ -44,6 +44,7 @@ export interface SimpleContextMenuProps {
   onDuplicate?: () => void;
   onPaste?: () => void;
   onAddNode?: () => void;
+  onSelectAll?: () => void;
   onDeleteConnection?: () => void;
   onOpenChange?: (open: boolean) => void;
   hasSelection?: boolean;
@@ -67,6 +68,7 @@ export const SimpleContextMenu = memo(function SimpleContextMenu({
   onDuplicate,
   onPaste,
   onAddNode,
+  onSelectAll,
   onDeleteConnection,
   onOpenChange,
   canPaste = false,
@@ -257,6 +259,14 @@ export const SimpleContextMenu = memo(function SimpleContextMenu({
                   <div className="h-px bg-border -mx-1 my-1" />
                 </>
               )}
+              <button
+                onClick={() => handleItemClick(onSelectAll)}
+                className="relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground"
+              >
+                <CheckSquare className="w-4 h-4" />
+                <span>Select all</span>
+                <span className="ml-auto text-xs text-muted-foreground">⌘A</span>
+              </button>
               <button
                 onClick={() => handleItemClick(onAddNode)}
                 className="relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground"
