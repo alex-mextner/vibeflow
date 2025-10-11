@@ -90,6 +90,17 @@ export function FlowsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingFlowId, setPendingFlowId] = useState<string | null>(null);
 
+  // Force re-render every minute to update relative timestamps
+  const [, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, 60000); // Update every minute
+
+    return () => clearInterval(interval);
+  }, []);
+
   // Expand/collapse state for tree view
   const [expandedFlows, setExpandedFlows] = useState<Set<string>>(() => {
     // Load from localStorage
@@ -331,7 +342,7 @@ export function FlowsPage() {
     const isSubflow = !!flow.belongsTo;
 
     return (
-      <div key={flow.id} className="flex items-start gap-2 w-full" style={{ paddingLeft: `${depth * 24}px` }}>
+      <div key={flow.id} className="flex items-start gap-3 w-full" style={{ paddingLeft: `${depth * 24}px` }}>
         {hasChildren ? (
           <button
             type="button"
@@ -402,7 +413,7 @@ export function FlowsPage() {
         <button
           type="button"
           onClick={(e) => handleDeleteFlow(e, flow.id)}
-          className="flow-delete-button"
+          className="flow-delete-button shrink-0"
           title="Delete flow"
         >
           ✕
@@ -429,7 +440,7 @@ export function FlowsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="flows-container flex flex-col items-start gap-6">
+      <div className="flows-container flex flex-col items-start gap-6" style={{ maxWidth: "900px" }}>
         {groupBy === "status" ? (
           // Grouped by status (vertical layout)
           <>
