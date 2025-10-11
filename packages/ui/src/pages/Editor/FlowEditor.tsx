@@ -1,7 +1,7 @@
 /** biome-ignore-all lint/a11y/noStaticElementInteractions: does not matter here */
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useLocalStorage } from "react-use";
 import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
@@ -214,6 +214,7 @@ interface FlowEditorProps {
 
 export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workflowData, executionData, executionMode }) => {
   const { flowId } = useParams<{ flowId: string }>();
+  const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
 
   const { data: loadedWorkflow } = useFlow(flowId || "");
@@ -528,6 +529,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
   // Hovered webhook node for play button
   const [hoveredWebhook, setHoveredWebhook] = useState<string | null>(null);
+
+  // Hovered executeWorkflow node for "go to subflow" button
+  const [hoveredExecuteWorkflow, setHoveredExecuteWorkflow] = useState<string | null>(null);
 
   // Pan/zoom state
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -3423,6 +3427,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               const { x, y } = getNodePosition(nodeId, node.name, baseX, baseY);
 
               const isWebhook = node.type.includes("webhook");
+              const isExecuteWorkflow = node.type === "n8n-nodes-base.executeWorkflow";
               const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
               const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
@@ -3566,6 +3571,20 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                 }
               };
 
+              const handleGoToSubflow = (e: React.MouseEvent) => {
+                e.stopPropagation();
+                const subflowId = node.parameters?.workflowId;
+                if (subflowId && flowId) {
+                  // Pass parent workflow info in navigation state
+                  navigate(`/flows/${subflowId}`, {
+                    state: {
+                      parentWorkflowId: flowId,
+                      parentWorkflowName: workflow?.name,
+                    },
+                  });
+                }
+              };
+
               const handlePortMouseDown = (nodeId: string, portId: string, portType: PortType, e: React.MouseEvent) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -3679,8 +3698,14 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       pointerEvents: "auto", // Ensure node can receive events
                     }}
                     onMouseDown={handleNodeMouseDown}
-                    onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
-                    onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
+                    onMouseEnter={() => {
+                      if (isWebhook) setHoveredWebhook(nodeId);
+                      if (isExecuteWorkflow) setHoveredExecuteWorkflow(nodeId);
+                    }}
+                    onMouseLeave={() => {
+                      if (isWebhook) setHoveredWebhook(null);
+                      if (isExecuteWorkflow) setHoveredExecuteWorkflow(null);
+                    }}
                   >
                   {isStickyNote ? (
                     <StickyNote
@@ -3749,6 +3774,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       dragSourceNodeId={dragState.sourceNodeId}
                       readonly={readonly}
                       outputCount={nodeMetadata[node.type]?.outputs?.length || 1}
+                      showGoToSubflow={isExecuteWorkflow && hoveredExecuteWorkflow === nodeId && !!node.parameters?.workflowId}
+                      onGoToSubflow={handleGoToSubflow}
                     />
                   )}
                   </div>

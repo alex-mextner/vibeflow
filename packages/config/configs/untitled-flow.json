@@ -79,7 +79,7 @@
 		},
 		{
 			"id": "1111b2df-8b26-416b-8816-eb438f0484db",
-			"name": "New Subflow",
+			"name": "Subflow",
 			"type": "n8n-nodes-base.executeWorkflow",
 			"typeVersion": 1,
 			"position": [
@@ -101,18 +101,7 @@
 			"main": [
 				[
 					{
-						"node": "New Subflow",
-						"type": "main",
-						"index": 0
-					}
-				]
-			]
-		},
-		"New Subflow": {
-			"main": [
-				[
-					{
-						"node": "If",
+						"node": "Subflow",
 						"type": "main",
 						"index": 0
 					}
@@ -124,6 +113,17 @@
 				[
 					{
 						"node": "Execute Workflow",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Subflow": {
+			"main": [
+				[
+					{
+						"node": "If",
 						"type": "main",
 						"index": 0
 					}

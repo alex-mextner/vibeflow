@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { HiOutlineCheck } from "react-icons/hi2";
 import { Loader2 } from "lucide-react";
@@ -39,9 +39,15 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
   onCancelCommit,
 }) => {
   const { flowId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { data: workflow } = useFlow(flowId || "");
   const updateFlowMutation = useUpdateFlow();
   const { data: gitStatus } = useGitStatus(flowId);
+
+  // Get parent workflow info from navigation state
+  const parentWorkflowId = (location.state as any)?.parentWorkflowId;
+  const parentWorkflowName = (location.state as any)?.parentWorkflowName;
 
   const [showCancelDialog, setShowCancelDialog] = useState(false);
 
@@ -87,6 +93,20 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
 
     return (
       <>
+        {/* Show back button if we have parent workflow info from navigation */}
+        {parentWorkflowId && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/flows/${parentWorkflowId}`)}
+              className="text-sm"
+            >
+              ← Back to {parentWorkflowName || "parent workflow"}
+            </Button>
+            <div className="h-4 w-px bg-gray-300 dark:bg-gray-600" />
+          </>
+        )}
         {!isSubflow && (
           <Toggle checked={workflow?.active ?? false} onChange={handleToggleActive} />
         )}

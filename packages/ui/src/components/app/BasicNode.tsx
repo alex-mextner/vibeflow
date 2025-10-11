@@ -25,6 +25,8 @@ interface BasicNodeProps {
   dragSourceNodeId?: string | null; // ID of node being dragged from
   readonly?: boolean; // Readonly mode - disable port interactions
   outputCount?: number; // Number of output ports (default: 1)
+  showGoToSubflow?: boolean; // Show "Go to subflow" button (for executeWorkflow nodes)
+  onGoToSubflow?: (e: React.MouseEvent) => void; // Handler for "Go to subflow" button
 }
 
 const NodeIcon: React.FC<{ variant: string }> = ({ variant }) => {
@@ -176,6 +178,8 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   dragSourceNodeId = null,
   readonly = false,
   outputCount = 1,
+  showGoToSubflow = false,
+  onGoToSubflow,
 }) => {
   const handlePortMouseDown = (portId: string, portType: "input" | "output") => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -261,6 +265,18 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
               <title>Play</title>
               <path d="M8 5v14l11-7z" />
             </svg>
+          </button>
+        ) : showGoToSubflow ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onGoToSubflow?.(e);
+            }}
+            className="absolute inset-0 m-auto w-12 h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white transition-colors rounded-full pointer-events-auto cursor-pointer z-10"
+            title="Go to subflow"
+          >
+            <span className="text-2xl font-bold">→</span>
           </button>
         ) : (
           <NodeIcon variant={variant} />
@@ -356,6 +372,7 @@ export const BasicNode = memo(BasicNodeComponent, (prevProps, nextProps) => {
     prevProps.dragSourceNodeId === nextProps.dragSourceNodeId &&
     prevProps.readonly === nextProps.readonly &&
     prevProps.outputCount === nextProps.outputCount &&
+    prevProps.showGoToSubflow === nextProps.showGoToSubflow &&
     prevProps.connectedPorts === nextProps.connectedPorts // Set reference comparison is fine
   );
 });

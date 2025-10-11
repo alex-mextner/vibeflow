@@ -32,9 +32,12 @@ interface WorkflowSelectorProps {
   value: string;
   onChange: (value: string) => void;
   isDark?: boolean;
+  onNavigate?: () => void; // Called before navigating to close the NodeEditor
+  currentWorkflowId?: string; // For passing parent workflow info
+  currentWorkflowName?: string;
 }
 
-const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, isDark }) => {
+const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, isDark, onNavigate, currentWorkflowId, currentWorkflowName }) => {
   const [workflows, setWorkflows] = useState<N8nWorkflow[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -57,10 +60,16 @@ const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, is
   const handleGoToSubflow = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (value) {
-      navigate(`/flows/${value}`);
+    if (value && currentWorkflowId) {
+      onNavigate?.(); // Close NodeEditor before navigating
+      navigate(`/flows/${value}`, {
+        state: {
+          parentWorkflowId: currentWorkflowId,
+          parentWorkflowName: currentWorkflowName,
+        },
+      });
     }
-  }, [value, navigate]);
+  }, [value, navigate, onNavigate, currentWorkflowId, currentWorkflowName]);
 
   if (loading) {
     return (
@@ -88,7 +97,7 @@ const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, is
         <button
           type="button"
           onClick={handleGoToSubflow}
-          className="flex-shrink-0 w-8 h-8 rounded border border-gray-300 hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800 flex items-center justify-center transition-colors"
+          className="flex-shrink-0 w-8 h-8 rounded bg-blue-500 hover:bg-blue-600 text-white flex items-center justify-center transition-colors font-bold text-lg"
           title="Go to subflow"
         >
           →
@@ -113,6 +122,9 @@ interface ParameterFormProps {
   prefix?: string;
   isDark?: boolean;
   executionContext?: ExecutionContextData;
+  onNavigateToSubflow?: () => void; // For WorkflowSelector to close NodeEditor before navigating
+  workflowId?: string; // Current workflow ID for navigation state
+  workflowName?: string; // Current workflow name for navigation state
 }
 
 const ParameterForm: React.FC<ParameterFormProps> = ({
@@ -123,6 +135,9 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
   prefix = "",
   isDark = false,
   executionContext,
+  onNavigateToSubflow,
+  workflowId,
+  workflowName,
 }) => {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -255,6 +270,9 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
                 prefix={path}
                 isDark={isDark}
                 executionContext={executionContext}
+                onNavigateToSubflow={onNavigateToSubflow}
+                workflowId={workflowId}
+                workflowName={workflowName}
               />
             </div>
           )}
@@ -358,6 +376,9 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
                       value={value}
                       onChange={(newValue) => onChange(path, newValue)}
                       isDark={isDark}
+                      onNavigate={onNavigateToSubflow}
+                      currentWorkflowId={workflowId}
+                      currentWorkflowName={workflowName}
                     />
                   );
                 }
@@ -1021,6 +1042,9 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                             onChange={handleFormChange}
                             isDark={isDark}
                             executionContext={expressionExecutionContext}
+                            onNavigateToSubflow={onClose}
+                            workflowId={workflowId}
+                            workflowName={workflow?.name}
                           />
                         </div>
                       </div>
@@ -1089,6 +1113,9 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                           onChange={handleFormChange}
                           isDark={isDark}
                           executionContext={expressionExecutionContext}
+                          onNavigateToSubflow={onClose}
+                          workflowId={workflowId}
+                          workflowName={workflow?.name}
                         />
                       </div>
                     </div>
