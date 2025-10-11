@@ -71,7 +71,7 @@ export function ExecutionViewer() {
           </Button>
           <div className="h-4 w-px bg-gray-300" />
           <h1
-            className="text-black"
+            className="text-black dark:text-white"
             style={{
               fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "22px",

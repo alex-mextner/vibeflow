@@ -40,7 +40,7 @@ export function ExecutionsPage() {
     setAppBarLeftContent(
       <div className="flex items-center gap-4">
         <h1
-          className="text-black"
+          className="text-black dark:text-white"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "22px",
@@ -485,7 +485,7 @@ export function ExecutionsPage() {
                 </span>
               </div>
               <span
-                className="text-black"
+                className="text-black dark:text-white"
                 style={{
                   fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "17px",
@@ -548,7 +548,7 @@ export function ExecutionsPage() {
                 Started
               </span>
               <span
-                className="text-black"
+                className="text-black dark:text-white"
                 style={{
                   fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                   fontSize: "13px",
@@ -571,7 +571,7 @@ export function ExecutionsPage() {
                   Ended
                 </span>
                 <span
-                  className="text-black"
+                  className="text-black dark:text-white"
                   style={{
                     fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                     fontSize: "13px",
@@ -588,7 +588,7 @@ export function ExecutionsPage() {
         {/* Chunks Log */}
         <div ref={logContainerRef} className="flex-1 overflow-y-auto" style={{ padding: "16px 20px" }}>
           <h3
-            className="text-black mb-3"
+            className="text-black dark:text-white mb-3"
             style={{
               fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
               fontSize: "15px",
@@ -649,7 +649,7 @@ export function ExecutionsPage() {
                   </div>
                   {chunk.content && (
                     <pre
-                      className="text-black m-0"
+                      className="text-black dark:text-white m-0"
                       style={{
                         fontFamily: "SF Mono, Monaco, monospace",
                         fontSize: "12px",

@@ -38,7 +38,7 @@ export function TriggersPage() {
       <div className="flex items-center gap-4">
         <Toggle checked={triggersEnabled.value} onChange={toggleTriggersEnabled} />
         <h1
-          className="text-black"
+          className="text-black dark:text-white"
           style={{
             fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
             fontSize: "22px",
@@ -76,11 +76,11 @@ export function TriggersPage() {
         <div className="webhook-name webhook-text">
           {isWebhookGrayed && firstName ? (
             <>
-              <span className="text-black">{firstName}</span>
+              <span className="text-black dark:text-white">{firstName}</span>
               <span className="text-[#8C8C8C]"> {lastName}</span>
             </>
           ) : (
-            <span className="text-black">{webhook.name}</span>
+            <span className="text-black dark:text-white">{webhook.name}</span>
           )}
         </div>
         <button
@@ -116,7 +116,7 @@ export function TriggersPage() {
           <div key={section.id} className="w-full">
             <button
               onClick={() => toggleSection(section.id)}
-              className="text-black mb-6 bg-transparent border-none cursor-pointer p-0"
+              className="text-black dark:text-white mb-6 bg-transparent border-none cursor-pointer p-0"
               style={{
                 fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
                 fontSize: "20px",
