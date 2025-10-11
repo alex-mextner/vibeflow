@@ -5,7 +5,7 @@ import { FileIcon } from "@/components/ui/icons/FileIcon";
 import { PaintbrushIcon } from "@/components/ui/icons/PaintbrushIcon";
 import { HiOutlineHandRaised, HiOutlineCursorArrowRays } from "react-icons/hi2";
 import { cn } from "@/lib/utils";
-import { useDrawingTool, DRAWING_COLORS, COLOR_TO_STICKY_INDEX } from "@/hooks/useDrawingTool";
+import { useDrawingTool, DRAWING_COLORS } from "@/hooks/useDrawingTool";
 import type { DrawingTool } from "@/types/drawings";
 
 interface BottomToolbarProps {
@@ -26,11 +26,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const colorPickerRef = useRef<HTMLDivElement>(null);
 
-  // Filter colors: hide black (#000000) if pen/eraser not active
-  const isPenOrEraserActive = activeTool === "pen" || activeTool === "eraser";
-  const availableColors = isPenOrEraserActive
-    ? DRAWING_COLORS
-    : DRAWING_COLORS.filter((c) => c !== "#000000");
+  // All colors always available
+  const availableColors = DRAWING_COLORS;
 
   const handleToolClick = (tool: DrawingTool) => {
     // Close color picker when switching tools
@@ -63,13 +60,15 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
 
   // Hotkey to toggle color picker
   useHotkeys("c", () => {
-    setShowColorPicker(!showColorPicker);
     if (!showColorPicker) {
       // When opening, set selected index to current color
-      const currentIndex = availableColors.indexOf(drawingColor);
-      setSelectedColorIndex(currentIndex >= 0 ? currentIndex : 0);
+      const currentIndex = DRAWING_COLORS.indexOf(drawingColor);
+      if (currentIndex >= 0) {
+        setSelectedColorIndex(currentIndex);
+      }
     }
-  }, { enableOnFormTags: false }, [showColorPicker, availableColors, drawingColor]);
+    setShowColorPicker(!showColorPicker);
+  }, { enableOnFormTags: false }, [showColorPicker, drawingColor]);
 
   // Arrow navigation in color picker
   useHotkeys("left", () => {
@@ -149,7 +148,16 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             <span className="sf-symbol">􁚜</span>
           </ToolbarButton>
           <div style={{ position: "relative" }} ref={colorPickerRef}>
-            <ToolbarButton onClick={() => setShowColorPicker(!showColorPicker)}>
+            <ToolbarButton onClick={() => {
+              if (!showColorPicker) {
+                // When opening, set selected index to current color
+                const currentIndex = DRAWING_COLORS.indexOf(drawingColor);
+                if (currentIndex >= 0) {
+                  setSelectedColorIndex(currentIndex);
+                }
+              }
+              setShowColorPicker(!showColorPicker);
+            }}>
               <div
                 style={{
                   width: "16px",
