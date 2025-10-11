@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll, mock } from 'bun:test';
 import { ParameterManager } from '../src/ParameterManager';
-import type { NodeDefaults } from '@vibeflow/mcp-shared';
+import type { NodeDefaults } from '@vibeflowapp/mcp-shared';
 
 describe('ParameterManager', () => {
   let parameterManager: ParameterManager;

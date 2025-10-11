@@ -1,11 +1,20 @@
 {
   "name": "@vibeflowapp/mcp-shared",
   "version": "0.1.0",
+  "description": "Shared types and utilities for VibeFlow MCP servers",
   "type": "module",
+  "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./utils": "./src/utils.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "echo 'No tests for shared package'"
   },
   "dependencies": {
     "zod": "^3.22.4"
@@ -13,5 +22,21 @@
   "devDependencies": {
     "@types/bun": "latest",
     "bun-types": "latest"
+  },
+  "keywords": [
+    "mcp",
+    "workflow",
+    "n8n",
+    "types",
+    "utilities"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/vibeflow.git",
+    "directory": "packages/mcp/shared"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

@@ -5,52 +5,59 @@ MCP (Model Context Protocol) серверы для AI-assisted управлен�
 ## Архитектура
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         AI Client                               │
-│                   (Claude, Claude Code, etc.)                   │
-└────────────────┬────────────────────────┬───────────────────────┘
-                 │                        │
-                 │ MCP Protocol          │ MCP Protocol
-                 │ (STDIO/SSE)           │ (STDIO/SSE)
-                 ▼                        ▼
-    ┌────────────────────────┐  ┌────────────────────────┐
-    │  FlowEditor MCP        │  │  NodeEditor MCP        │
-    │  - Workflow structure  │  │  - Node parameters     │
-    │  - Nodes & Connections │  │  - Code & Content      │
-    │  - Layout              │  │  - Pin Data            │
-    └────────┬───────────────┘  └───────┬────────────────┘
-             │                          │
-             │  HTTP API               │  HTTP API
-             ▼                          ▼
-    ┌────────────────────────────────────────────────────┐
-    │              @repo/config (Port 7575)              │
-    │          Workflow Configuration Server             │
-    └────────────────────────────────────────────────────┘
-                             │
-                             │  HTTP API
-                             ▼
-    ┌────────────────────────────────────────────────────┐
-    │               @repo/core (Port 7576)               │
-    │           Workflow Execution Engine                │
-    └────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              AI Client                                      │
+│                        (Claude, Claude Code, etc.)                          │
+└──────────────┬────────────────────────┬─────────────────────┬───────────────┘
+               │                        │                     │
+               │ MCP Protocol          │ MCP Protocol        │ MCP Protocol
+               │ (STDIO/SSE)           │ (STDIO/SSE)         │ (STDIO/SSE)
+               ▼                        ▼                     ▼
+  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
+  │  FlowEditor MCP    │  │  NodeEditor MCP    │  │  Executor MCP      │
+  │  - Workflow struct │  │  - Node params     │  │  - Execute control │
+  │  - Nodes & Connect │  │  - Code & Content  │  │  - Monitoring      │
+  │  - Layout          │  │  - Pin Data        │  │  - Node Registry   │
+  └─────────┬──────────┘  └─────────┬──────────┘  └─────────┬──────────┘
+            │                       │                        │
+            │  HTTP API            │  HTTP API             │  HTTP API
+            ▼                       ▼                        │
+  ┌─────────────────────────────────────────────┐           │
+  │     @repo/config (Port 7575)                │←──────────┘
+  │     Workflow Configuration Server           │
+  └──────────────────┬──────────────────────────┘
+                     │
+                     │  HTTP API
+                     ▼
+  ┌─────────────────────────────────────────────┐
+  │      @repo/core (Port 7576)                 │←──────────┐
+  │      Workflow Execution Engine              │           │
+  └─────────────────────────────────────────────┘           │
+                                                  HTTP API ──┘
 ```
 
 ## Пакеты
 
-### 1. [@vibeflow/mcp-shared](./shared/)
+### 1. [@vibeflowapp/mcp-shared](./shared/)
 Общие типы и утилиты для всех MCP серверов.
 
-### 2. [@vibeflow/mcp-flow-editor](./flow-editor/)
+### 2. [@vibeflowapp/mcp-flow-editor](./flow-editor/)
 **FlowEditor MCP Server** - управление структурой workflow:
 - 15 Tools: create/update workflow, add/delete nodes, connections, layout
 - 2 Resources: workflows list, workflow details
 - 4 Prompts: create_http_workflow, add_code_node_after, connect_nodes, organize_workflow
 
-### 3. [@vibeflow/mcp-node-editor](./node-editor/)
+### 3. [@vibeflowapp/mcp-node-editor](./node-editor/)
 **NodeEditor MCP Server** - управление параметрами и содержимым нод:
-- 10+ Tools: get/update parameters, code, content, pin data, validation
-- Resources: node schemas, parameters, pinned data
-- Prompts: update_code, set_parameter, validate_workflow
+- 16 Tools: get/update parameters, code, content, pin data, expressions, validation
+- 1 Resource: node defaults
+- 4 Prompts: update_code_node, set_node_parameter, validate_workflow_nodes, create_test_data
+
+### 4. [@vibeflowapp/mcp-executor](./executor/)
+**Executor MCP Server** - выполнение и мониторинг workflow:
+- 14 Tools: execute workflow/node, stop/resume, status/result/logs, test, validate, node registry
+- 3 Resources: executions list, execution details, available nodes
+- 4 Prompts: run_workflow, test_node, debug_execution, validate_workflow
 
 ## Быстрый старт
 
@@ -93,6 +100,13 @@ bun test  # Запустить тесты
 bun run dev  # Запустить сервер в dev mode
 ```
 
+**Executor:**
+```bash
+cd packages/mcp/executor
+bun test  # Запустить тесты
+bun run dev  # Запустить сервер в dev mode
+```
+
 ### 4. Сборка для production
 
 ```bash
@@ -100,6 +114,9 @@ cd packages/mcp/flow-editor
 bun run build  # → build/index.js
 
 cd packages/mcp/node-editor
+bun run build  # → build/index.js
+
+cd packages/mcp/executor
 bun run build  # → build/index.js
 ```
 
@@ -144,6 +161,17 @@ code $env:AppData\Claude\claude_desktop_config.json
         "CONFIG_API_URL": "http://localhost:7575",
         "CORE_API_URL": "http://localhost:7576"
       }
+    },
+    "vibeflow-executor": {
+      "command": "bun",
+      "args": [
+        "run",
+        "/Users/ultra/xp/vibeflow/packages/mcp/executor/src/index.ts"
+      ],
+      "env": {
+        "CORE_API_URL": "http://localhost:7576",
+        "CONFIG_API_URL": "http://localhost:7575"
+      }
     }
   }
 }
@@ -171,6 +199,16 @@ code $env:AppData\Claude\claude_desktop_config.json
       "env": {
         "CONFIG_API_URL": "http://localhost:7575",
         "CORE_API_URL": "http://localhost:7576"
+      }
+    },
+    "vibeflow-executor": {
+      "command": "node",
+      "args": [
+        "/Users/ultra/xp/vibeflow/packages/mcp/executor/build/index.js"
+      ],
+      "env": {
+        "CORE_API_URL": "http://localhost:7576",
+        "CONFIG_API_URL": "http://localhost:7575"
       }
     }
   }
@@ -223,6 +261,33 @@ return items.map(item => ({
 Validate all parameters in node "HTTP Request" in workflow "workflow-123"
 ```
 
+### Примеры с Executor
+
+**Выполнить workflow:**
+```
+Execute workflow "workflow-123" and monitor its progress
+```
+
+**Использовать промпт:**
+```
+Use the "run_workflow" prompt to execute workflow "abc123" and monitor it until completion
+```
+
+**Тестировать ноду:**
+```
+Test the Code node in workflow "workflow-123" with input data: [{"json": {"value": 100}}]
+```
+
+**Отладить failed execution:**
+```
+Use the "debug_execution" prompt to analyze what went wrong in execution "exec-456"
+```
+
+**Валидировать перед запуском:**
+```
+Validate workflow "workflow-123" before executing it
+```
+
 ## Тестирование
 
 ### Запуск всех тестов
@@ -231,6 +296,7 @@ Validate all parameters in node "HTTP Request" in workflow "workflow-123"
 # Все MCP пакеты
 cd packages/mcp/flow-editor && bun test
 cd packages/mcp/node-editor && bun test
+cd packages/mcp/executor && bun test
 
 # Или из корня (если настроен workspace script)
 bun test:mcp
@@ -248,6 +314,11 @@ bun test:mcp
 - ✅ ExpressionEvaluator: 18 тестов (evaluate, validate, suggest, edge cases)
 - **Total: 33 теста, все проходят**
 
+**Executor:**
+- ✅ ExecutionManager: 17 tests (execute, stop, resume, status, result, logs, test, validate, registry)
+
+**Total: 54 tests (4 + 33 + 17), all passing ✅**
+
 ### Ручное тестирование через MCP Inspector
 
 ```bash
@@ -259,6 +330,9 @@ mcp-inspector bun run /Users/ultra/xp/vibeflow/packages/mcp/flow-editor/src/inde
 
 # Запустить с NodeEditor
 mcp-inspector bun run /Users/ultra/xp/vibeflow/packages/mcp/node-editor/src/index.ts
+
+# Запустить с Executor
+mcp-inspector bun run /Users/ultra/xp/vibeflow/packages/mcp/executor/src/index.ts
 ```
 
 ## Отладка
@@ -405,24 +479,137 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 });
 ```
 
+## Publishing to npm
+
+All MCP servers can be published to npm and used with `bunx` or `npx`.
+
+### Prepare for Publishing
+
+1. **Update repository URL** in all `package.json` files:
+   ```json
+   "repository": {
+     "type": "git",
+     "url": "https://github.com/YOUR_USERNAME/vibeflow.git",
+     "directory": "packages/mcp/PACKAGE_NAME"
+   }
+   ```
+
+2. **Build all packages**:
+   ```bash
+   cd packages/mcp/flow-editor && bun run build
+   cd packages/mcp/node-editor && bun run build
+   cd packages/mcp/executor && bun run build
+   ```
+
+3. **Run tests**:
+   ```bash
+   cd packages/mcp/flow-editor && bun test
+   cd packages/mcp/node-editor && bun test
+   cd packages/mcp/executor && bun test
+   ```
+
+### Publish to npm
+
+**Important:** Publish `@vibeflowapp/mcp-shared` first, then the other packages.
+
+```bash
+# 1. Login to npm
+npm login
+
+# 2. Publish shared package
+cd packages/mcp/shared
+npm publish --access public
+
+# 3. Publish MCP servers
+cd ../flow-editor
+npm publish --access public
+
+cd ../node-editor
+npm publish --access public
+
+cd ../executor
+npm publish --access public
+```
+
+### Using Published Packages
+
+After publishing, users can run MCP servers with `bunx` or `npx`:
+
+**With bunx (recommended, faster):**
+```bash
+bunx @vibeflowapp/mcp-flow-editor
+bunx @vibeflowapp/mcp-node-editor
+bunx @vibeflowapp/mcp-executor
+```
+
+**With npx:**
+```bash
+npx @vibeflowapp/mcp-flow-editor
+npx @vibeflowapp/mcp-node-editor
+npx @vibeflowapp/mcp-executor
+```
+
+**Local testing (before publishing):**
+
+You can test locally with `npx` which will use the local workspace packages:
+```bash
+cd packages/mcp
+npx @vibeflowapp/mcp-flow-editor
+```
+
+Note: `bunx` requires packages to be published to npm, while `npx` can run local packages.
+
+**Claude Desktop config with bunx:**
+```json
+{
+  "mcpServers": {
+    "vibeflow-flow-editor": {
+      "command": "bunx",
+      "args": ["@vibeflowapp/mcp-flow-editor"],
+      "env": {
+        "CONFIG_API_URL": "http://localhost:7575"
+      }
+    },
+    "vibeflow-node-editor": {
+      "command": "bunx",
+      "args": ["@vibeflowapp/mcp-node-editor"],
+      "env": {
+        "CONFIG_API_URL": "http://localhost:7575",
+        "CORE_API_URL": "http://localhost:7576"
+      }
+    },
+    "vibeflow-executor": {
+      "command": "bunx",
+      "args": ["@vibeflowapp/mcp-executor"],
+      "env": {
+        "CORE_API_URL": "http://localhost:7576",
+        "CONFIG_API_URL": "http://localhost:7575"
+      }
+    }
+  }
+}
+```
+
 ## Roadmap
 
-### Ближайшие планы
-- [ ] Executor MCP Server (execution monitoring и control)
+### Near-term
+- [x] Executor MCP Server (execution monitoring and control) ✅
 - [ ] Subflow extraction tools
 - [ ] Advanced validation rules
 - [ ] Expression suggestions with AI
+- [ ] Real-time execution updates via WebSocket
 
-### Долгосрочные
-- [ ] SSE transport support (для web clients)
+### Long-term
+- [ ] SSE transport support (for web clients)
 - [ ] Real-time collaboration tools
 - [ ] Workflow templates library
 - [ ] Visual diff for workflow changes
 
 ## Документация
 
-- [FlowEditor README](./flow-editor/README.md)
-- [NodeEditor README](./node-editor/README.md)
+- [FlowEditor README](./flow-editor/README.md) - Управление структурой workflow
+- [NodeEditor README](./node-editor/README.md) - Управление параметрами нод
+- [Executor README](./executor/README.md) - Выполнение и мониторинг
 - [MCP Protocol Specification](https://spec.modelcontextprotocol.io/)
 - [VibeFlow Core Docs](../../packages/core/README.md)
 

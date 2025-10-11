@@ -329,6 +329,10 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helveti
 
 This implementation provides a solid foundation for building a production-ready workflow automation platform with modern web technologies and AI capabilities.
 
+## Language
+
+**IMPORTANT:** All documentation, code comments, and UI text must be in **English only**. Russian is only allowed in direct communication with the user (chat messages).
+
 ## Development Server
 
 **IMPORTANT:** The dev server is always running in watch mode. NEVER attempt to start or restart the server yourself.

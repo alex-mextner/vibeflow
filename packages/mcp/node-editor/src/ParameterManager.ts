@@ -3,8 +3,8 @@
  * Handles get/set/validate/reset parameters
  */
 
-import type { NodeDefaults, NodeProperty, ValidationError } from '@vibeflow/mcp-shared';
-import { getValueAtPath, setValueAtPath } from '@vibeflow/mcp-shared';
+import type { NodeDefaults, NodeProperty, ValidationError } from '@vibeflowapp/mcp-shared';
+import { getValueAtPath, setValueAtPath } from '@vibeflowapp/mcp-shared';
 
 export interface ParameterManagerOptions {
   configApiUrl: string;

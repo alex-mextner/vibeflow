@@ -1,0 +1,8 @@
+tests/
+*.test.ts
+*.spec.ts
+tsconfig.json
+.env
+.env.*
+node_modules/
+bun.lockb

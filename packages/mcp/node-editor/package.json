@@ -1,23 +1,48 @@
 {
-  "name": "@vibeflow/mcp-node-editor",
+  "name": "@vibeflowapp/mcp-node-editor",
   "version": "0.1.0",
+  "description": "MCP server for VibeFlow node parameter and content management",
   "type": "module",
   "bin": {
     "vibeflow-node-editor": "./build/index.js"
   },
+  "files": [
+    "build",
+    "README.md"
+  ],
   "scripts": {
-    "build": "bun build src/index.ts --outdir build --target node --format esm",
+    "build": "bun build src/index.ts --outdir build --target node --format esm && chmod +x build/index.js",
     "dev": "bun run src/index.ts",
     "test": "bun test",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --watch",
+    "prepublishOnly": "bun run build && bun test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",
-    "@vibeflow/mcp-shared": "workspace:*",
+    "@vibeflowapp/mcp-shared": "^0.1.0",
     "zod": "^3.22.4"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "bun-types": "latest"
+  },
+  "keywords": [
+    "mcp",
+    "workflow",
+    "automation",
+    "n8n",
+    "ai",
+    "vibeflow",
+    "parameters",
+    "expressions"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/vibeflow.git",
+    "directory": "packages/mcp/node-editor"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
