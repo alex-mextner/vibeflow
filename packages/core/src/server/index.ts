@@ -1038,6 +1038,11 @@ export class VibeflowServer {
             return jsonResponse({
               defaults: description.defaults || {},
               properties: description.properties || [],
+              inputs: description.inputs || [],
+              outputs: description.outputs || [],
+              displayName: description.displayName,
+              icon: description.icon,
+              iconColor: description.iconColor,
             });
           } catch (error) {
             console.error(`Failed to get node description for ${nodeType}:`, error);

@@ -422,6 +422,46 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // Hotkeys dialog state
   const [hotkeysDialogOpen, setHotkeysDialogOpen] = useState(false);
 
+  // Node metadata cache (outputs, inputs, etc.)
+  const [nodeMetadata, setNodeMetadata] = useState<Record<string, { outputs?: string[]; inputs?: string[] }>>({});
+
+  // Load node metadata when workflow changes
+  useEffect(() => {
+    if (!workflow?.nodes) return;
+
+    const nodeTypes = new Set(workflow.nodes.map((node: any) => node.type));
+    const CORE_API = 'http://localhost:7576';
+
+    // Load metadata for all unique node types
+    Promise.all(
+      Array.from(nodeTypes).map(async (nodeType) => {
+        if (nodeMetadata[nodeType]) return null; // Already loaded
+
+        try {
+          const res = await fetch(`${CORE_API}/nodes/${encodeURIComponent(nodeType)}/defaults`);
+          if (!res.ok) return null;
+
+          const data = await res.json();
+          return { nodeType, outputs: data.outputs || [], inputs: data.inputs || [] };
+        } catch (err) {
+          console.warn(`Failed to load metadata for ${nodeType}:`, err);
+          return null;
+        }
+      })
+    ).then((results) => {
+      const newMetadata: Record<string, { outputs?: string[]; inputs?: string[] }> = {};
+      for (const result of results) {
+        if (result) {
+          newMetadata[result.nodeType] = { outputs: result.outputs, inputs: result.inputs };
+        }
+      }
+
+      if (Object.keys(newMetadata).length > 0) {
+        setNodeMetadata((prev) => ({ ...prev, ...newMetadata }));
+      }
+    });
+  }, [workflow?.nodes, nodeMetadata]);
+
   // Save handler (shared with toolbar and hotkey)
   const handleSave = useCallback(async () => {
     const hasChanges = gitStatus?.hasChanges ?? false;
@@ -1572,17 +1612,29 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             toNodeId = sourceNode.id;
           }
 
+          // Extract output index from portId (e.g., "main-0" -> 0, "main-1" -> 1)
+          let outputIndex = 0;
+          if (dragState.sourcePortId && dragState.sourcePortId.includes('-')) {
+            const parts = dragState.sourcePortId.split('-');
+            const parsedIndex = Number.parseInt(parts[parts.length - 1], 10);
+            if (!Number.isNaN(parsedIndex)) {
+              outputIndex = parsedIndex;
+            }
+          }
+
           console.log("Creating connection:", {
             fromNodeId,
             toNodeId,
             dragDirection: dragState.sourcePortType,
+            outputIndex,
+            sourcePortId: dragState.sourcePortId,
           });
 
           const response = await fetch(`http://localhost:7575/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              outputIndex: 0,
+              outputIndex,
               inputIndex: 0,
             }),
           });
@@ -2957,6 +3009,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         const baseY = node.position?.[1] ?? 0;
         const { x, y } = getNodePosition(node.id, node.name, baseX, baseY);
 
+        // Get output count from metadata
+        const outputCount = nodeMetadata[node.type]?.outputs?.length || 1;
+
         return [
           node.name,
           {
@@ -2965,6 +3020,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             y,
             isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
             isIf: node.type === "n8n-nodes-base.if",
+            outputCount,
           },
         ];
       }),
@@ -2986,11 +3042,20 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           const fromWidth = fromNode.isAI ? 200 : 100;
           const nodeHeight = 100;
 
-          // If node has multiple outputs at different heights
+          // Calculate Y position based on output count and index
           let fromY = fromNode.y + nodeHeight / 2;
-          if (fromNode.isIf) {
-            // output 0 = true (top), output 1 = false (bottom)
-            fromY = fromNode.y + (outputIndex === 0 ? nodeHeight * 0.3 : nodeHeight * 0.7);
+          if (fromNode.outputCount > 1) {
+            // Match the port positioning logic from BasicNode
+            let yPercent: number;
+            if (fromNode.outputCount === 2) {
+              yPercent = outputIndex === 0 ? 0.3 : 0.7;
+            } else {
+              // For 3+ outputs, distribute evenly with 20% padding
+              const usableHeight = 0.6; // 60% of node height
+              const step = usableHeight / (fromNode.outputCount - 1);
+              yPercent = 0.2 + step * outputIndex;
+            }
+            fromY = fromNode.y + nodeHeight * yPercent;
           }
 
           // Include output/connection index for unique ID
@@ -3105,6 +3170,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     hoveredConnection,
     nodeDragState,
     optimisticPositions,
+    nodeMetadata,
   ]);
 
   return (
@@ -3556,6 +3622,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       dragSourcePortType={dragState.sourcePortType}
                       dragSourceNodeId={dragState.sourceNodeId}
                       readonly={readonly}
+                      outputCount={nodeMetadata[node.type]?.outputs?.length || 1}
                     />
                   )}
                   </div>
