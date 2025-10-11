@@ -718,7 +718,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       let defaultParameters: Record<string, unknown> = {};
 
       try {
-        const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(nodeType)}/defaults`);
+        const defaultsRes = await fetch(`${CONFIG_API_URL}/nodes/${encodeURIComponent(nodeType)}/defaults`);
         if (defaultsRes.ok) {
           const defaultsData = await defaultsRes.json();
           defaultParameters = defaultsData.defaults || {};
@@ -2014,7 +2014,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       if (selectedNodes.size > 0) {
         deletePromises.push(
           ...Array.from(selectedNodes).map(async (nodeId) => {
-            const response = await fetch(`${CONFIG_API}/configs/${flowId}/nodes/${nodeId}`, {
+            const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/nodes/${nodeId}`, {
               method: "DELETE",
             });
 
@@ -2075,7 +2075,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             }
 
             // Main connection - delete via API using node IDs
-            const response = await fetch(`${CONFIG_API}/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
+            const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
               method: "DELETE",
             });
 
@@ -2287,7 +2287,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         // Load default parameters from config API
         let defaultParameters: Record<string, unknown> = {};
         try {
-          const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+          const defaultsRes = await fetch(`${CONFIG_API_URL}/nodes/${encodeURIComponent(node.type)}/defaults`);
           if (defaultsRes.ok) {
             const defaultsData = await defaultsRes.json();
             defaultParameters = defaultsData.defaults || {};
@@ -2430,7 +2430,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         // Load default parameters from config API
         let defaultParameters: Record<string, unknown> = {};
         try {
-          const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+          const defaultsRes = await fetch(`${CONFIG_API_URL}/nodes/${encodeURIComponent(node.type)}/defaults`);
           if (defaultsRes.ok) {
             const defaultsData = await defaultsRes.json();
             defaultParameters = defaultsData.defaults || {};
