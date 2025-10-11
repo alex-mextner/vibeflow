@@ -927,6 +927,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       return; // Let the node handle the click
     }
 
+    // Check if clicked on context menu
+    const isContextMenu = target.closest('[role="menu"]');
+    if (isContextMenu) {
+      return; // Don't clear selection when clicking on context menu
+    }
+
     // Check if clicked on actual connection line (SVG path with hit area)
     // Connection containers have pointer-events:none, so we only care about the actual line
     const isConnectionLine = target.closest('[data-hit-area="true"]');
@@ -3407,6 +3413,13 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                   readonly={readonly}
                   contextType="node"
                   hasSelection={isSelected || selectedNodes.has(nodeId)}
+                  onOpenChange={(open) => {
+                    // Select node when context menu opens
+                    if (open && !selectedNodes.has(nodeId)) {
+                      setSelectedNodes(new Set([nodeId]));
+                      setSelectedConnections(new Set());
+                    }
+                  }}
                   onDelete={() => {
                     if (!readonly) {
                       setShowDeleteDialog(true);
@@ -3415,9 +3428,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                   onCut={() => {
                     if (!readonly) {
                       handleCopy();
-                      if (selectedNodes.size > 0 || selectedConnections.size > 0) {
-                        handleDeleteNodes();
-                      }
+                      handleDeleteNodes();
                     }
                   }}
                   onCopy={() => {

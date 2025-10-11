@@ -3,9 +3,6 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Copy, Scissors, Trash2, Files, Plus, ClipboardPaste } from "lucide-react";
@@ -22,6 +19,7 @@ export interface EditorContextMenuProps {
   onPaste?: () => void;
   onAddNode?: () => void;
   onDeleteConnection?: () => void;
+  onOpenChange?: (open: boolean) => void;
   hasSelection?: boolean;
   canPaste?: boolean;
   connectionUnderCursor?: string | null;
@@ -38,6 +36,7 @@ export function EditorContextMenu({
   onPaste,
   onAddNode,
   onDeleteConnection,
+  onOpenChange,
   hasSelection = false,
   canPaste = false,
   connectionUnderCursor = null,
@@ -48,7 +47,7 @@ export function EditorContextMenu({
   }
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         {/* Node context menu */}
