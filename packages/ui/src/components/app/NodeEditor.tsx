@@ -798,6 +798,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                         lineNumbers: "off",
                         scrollBeyondLastLine: false,
                         automaticLayout: true,
+                        folding: true,
+                        foldingStrategy: "indentation",
                       }}
                     />
                   </div>
@@ -1010,6 +1012,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                             lineNumbers: "off",
                             scrollBeyondLastLine: false,
                             automaticLayout: true,
+                            folding: true,
+                            foldingStrategy: "indentation",
                           }}
                         />
                       </div>
