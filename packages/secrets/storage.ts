@@ -79,16 +79,21 @@ function serializeEnvFile(secrets: Map<string, string>): string {
  */
 export async function initStorage(): Promise<void> {
   try {
-    await Bun.write(SECRETS_FILE, "");
-  } catch (error) {
-    // File already exists or directory doesn't exist
-    try {
+    // Check if file exists
+    const file = Bun.file(SECRETS_FILE);
+    const exists = await file.exists();
+
+    if (!exists) {
+      // File doesn't exist, create directory and file
       await Bun.$`mkdir -p ${SECRETS_DIR}`;
-      await Bun.write(SECRETS_FILE, "");
-    } catch (e) {
-      console.error("Failed to initialize secrets storage:", e);
-      throw e;
+      await Bun.write(SECRETS_FILE, "# Secrets - managed by Vibeflow Secrets Server\n\n");
+      console.log(`Created secrets file: ${SECRETS_FILE}`);
+    } else {
+      console.log(`Using existing secrets file: ${SECRETS_FILE}`);
     }
+  } catch (error) {
+    console.error("Failed to initialize secrets storage:", error);
+    throw error;
   }
 }
 
