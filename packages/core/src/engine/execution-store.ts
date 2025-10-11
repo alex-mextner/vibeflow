@@ -92,15 +92,24 @@ export class ExecutionStore {
 
     // Save to database
     if (this.database) {
-      const record: ExecutionRecord = {
-        id,
-        workflow_id: workflowId,
-        status: 'running',
-        start_time: startTime,
-        workflow_data: workflow ? JSON.stringify(workflow) : undefined,
-        created_at: startTime,
-      };
-      this.database.createExecution(record);
+      try {
+        const record: ExecutionRecord = {
+          id,
+          workflow_id: workflowId,
+          status: 'running',
+          start_time: startTime,
+          workflow_data: workflow ? JSON.stringify(workflow) : undefined,
+          created_at: startTime,
+        };
+        this.database.createExecution(record);
+      } catch (error: any) {
+        // Ignore foreign key errors for sub-workflows (workflow_id may not exist in DB)
+        if (error.code !== 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+          throw error;
+        }
+        // Sub-workflow executions are tracked in-memory only
+        console.log(`[ExecutionStore] Skipping DB save for execution ${id} (sub-workflow)`);
+      }
     }
   }
 

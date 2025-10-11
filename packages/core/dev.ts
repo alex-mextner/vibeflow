@@ -15,6 +15,8 @@ import {
 } from "./contrib/nodes/langchain/index.ts";
 import {
   Code,
+  ExecuteWorkflow,
+  ExecuteWorkflowTrigger,
   HttpRequest,
   If,
   Markdown,
@@ -63,6 +65,8 @@ const server = new VibeflowServer(
     "n8n-nodes-base.telegram": Telegram,
     "n8n-nodes-base.markdown": Markdown,
     "n8n-nodes-base.splitInBatches": SplitInBatches,
+    "n8n-nodes-base.executeWorkflow": ExecuteWorkflow,
+    "n8n-nodes-base.executeWorkflowTrigger": ExecuteWorkflowTrigger,
     "@n8n/n8n-nodes-langchain.lmChatOpenRouter": OpenRouterLlm,
     "@n8n/n8n-nodes-langchain.agent": Agent,
     "@n8n/n8n-nodes-langchain.outputParserStructured": OutputParserStructured,

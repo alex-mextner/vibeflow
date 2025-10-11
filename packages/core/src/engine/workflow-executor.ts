@@ -52,6 +52,9 @@ export class WorkflowExecutor {
       additionalData.chunkHandler = this.chunkHandlerFn;
     }
 
+    // Inject executeWorkflow function for ExecuteWorkflow node
+    additionalData.executeWorkflow = this.executeSubWorkflow.bind(this);
+
     // Create active execution tracking
     this.executionStore.createActiveExecution(executionId, workflow.id, workflow);
 
@@ -80,7 +83,7 @@ export class WorkflowExecutor {
       throw new Error('No start node found in workflow');
     }
 
-    return await this.executeFromNode(
+    await this.executeFromNode(
       workflow,
       startNode,
       [],
@@ -88,6 +91,23 @@ export class WorkflowExecutor {
       additionalData,
       mode
     );
+
+    // Get results from last executed nodes (nodes without outgoing connections)
+    const lastNodes = workflow.nodes.filter(node => {
+      const connections = workflow.connections[node.name];
+      return !connections || !connections.main || connections.main.length === 0 || connections.main.every(c => !c || c.length === 0);
+    });
+
+    // Collect results from last nodes
+    const results: INodeExecutionData[][] = [];
+    for (const node of lastNodes) {
+      const nodeRunData = runExecutionData.resultData?.runData?.[node.name];
+      if (nodeRunData && nodeRunData[0]?.data?.main) {
+        results.push(...nodeRunData[0].data.main);
+      }
+    }
+
+    return results.length > 0 ? results : [[]];
   }
 
   /**
@@ -615,6 +635,136 @@ export class WorkflowExecutor {
 
   private generateExecutionId(): string {
     return `exec_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Execute sub-workflow - called by ExecuteWorkflow node
+   */
+  async executeSubWorkflow(
+    workflowInfo: any,
+    inputData: INodeExecutionData[],
+    runExecutionData?: IRunExecutionData,
+    options?: any
+  ): Promise<any> {
+    let workflow: IWorkflowBase;
+
+    // Load workflow from workflowInfo
+    if (workflowInfo.id) {
+      // Load from config server
+      const configServerUrl = process.env.CONFIG_SERVER_URL || 'http://localhost:7575';
+      const response = await fetch(`${configServerUrl}/workflows/${workflowInfo.id}`);
+
+      if (!response.ok) {
+        throw new Error(`Failed to load workflow ${workflowInfo.id}: ${response.statusText}`);
+      }
+
+      workflow = await response.json();
+    } else if (workflowInfo.code) {
+      // Use inline workflow code
+      workflow = workflowInfo.code;
+    } else {
+      throw new Error('workflowInfo must have either id or code');
+    }
+
+    // Create new execution context for sub-workflow
+    const subExecutionId = this.generateExecutionId();
+    const subAdditionalData: IWorkflowExecuteAdditionalData = {
+      executionId: subExecutionId,
+      webhookWaitingBaseUrl: '',
+      // Inherit executeWorkflow so sub-workflow can also execute sub-workflows
+      executeWorkflow: this.executeSubWorkflow.bind(this),
+    };
+
+    // If chunkHandler is available, pass it to sub-workflow
+    if (this.chunkHandlerFn) {
+      subAdditionalData.chunkHandler = this.chunkHandlerFn;
+    }
+
+    const doNotWaitToFinish = options?.doNotWaitToFinish || false;
+
+    // Find ExecuteWorkflowTrigger node as entry point
+    const triggerNode = workflow.nodes.find(
+      (n) => n.type === 'n8n-nodes-base.executeWorkflowTrigger'
+    );
+
+    if (!triggerNode) {
+      throw new Error('Sub-workflow must have an ExecuteWorkflowTrigger node');
+    }
+
+    // Create run execution data for sub-workflow
+    const subRunExecutionData: IRunExecutionData = {
+      resultData: {
+        runData: {},
+      },
+      executionData: {
+        contextData: {},
+        nodeExecutionStack: [],
+        waitingExecution: {},
+      },
+    };
+
+    // Create in-memory active execution (don't save to database)
+    // Sub-executions are tracked through parent execution metadata
+    this.executionStore.createActiveExecution(subExecutionId, workflow.id || 'sub-workflow', workflow);
+
+    if (doNotWaitToFinish) {
+      // Fire and forget - execute in background
+      this.executeFromNode(
+        workflow,
+        triggerNode,
+        inputData,
+        subRunExecutionData,
+        subAdditionalData,
+        'integrated'
+      ).catch(error => {
+        console.error('[WorkflowExecutor] Sub-workflow execution error:', error);
+        this.executionStore.deleteActiveExecution(subExecutionId);
+      });
+
+      return {
+        executionId: subExecutionId,
+        data: null,
+        finished: false,
+      };
+    }
+
+    // Wait for completion - execute from trigger node with inputData
+    await this.executeFromNode(
+      workflow,
+      triggerNode,
+      inputData,
+      subRunExecutionData,
+      subAdditionalData,
+      'integrated'
+    );
+
+    // Get results from last executed nodes (nodes without outgoing connections)
+    const lastNodes = workflow.nodes.filter(node => {
+      const connections = workflow.connections[node.name];
+      return !connections || !connections.main || connections.main.length === 0 || connections.main.every(c => !c || c.length === 0);
+    });
+
+    console.log('[WorkflowExecutor] Sub-workflow last nodes:', lastNodes.map(n => n.name));
+
+    // Collect results from last nodes
+    const results: INodeExecutionData[][] = [];
+    for (const node of lastNodes) {
+      const nodeRunData = subRunExecutionData.resultData?.runData?.[node.name];
+      if (nodeRunData && nodeRunData[0]?.data?.main) {
+        results.push(...nodeRunData[0].data.main);
+      }
+    }
+
+    console.log('[WorkflowExecutor] Sub-workflow results:', JSON.stringify(results).substring(0, 200));
+
+    // Clean up active execution
+    this.executionStore.deleteActiveExecution(subExecutionId);
+
+    return {
+      executionId: subExecutionId,
+      data: results.length > 0 ? results : [[]], // Return empty array if no results
+      finished: true,
+    };
   }
 
   /**

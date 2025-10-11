@@ -1,7 +1,7 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { HiOutlineMapPin } from "react-icons/hi2";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
@@ -55,14 +55,24 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // Memoize propertyDefaults to avoid recalculating on every render
+  const propertyDefaults = useMemo(() => {
+    return properties.reduce((acc, prop) => {
+      if (prop.default !== undefined && prop.name !== 'name') {
+        acc[prop.name] = prop.default;
+      }
+      return acc;
+    }, {} as Record<string, any>);
+  }, [properties]);
+
   const renderField = (key: string, value: any, path: string) => {
     // Skip 'name' field - it's edited in the header
     if (key === "name" && !prefix) {
       return null;
     }
 
-    // Get default value for this field
-    const defaultValue = defaults[key];
+    // Get default value for this field from properties (not description.defaults)
+    const defaultValue = propertyDefaults[key];
     const isModified = defaultValue !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValue);
 
     // Find property definition to check for options
@@ -71,6 +81,38 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 
     // Use displayName if available, otherwise use key
     const displayLabel = property?.displayName || key;
+
+    // Notice type - informational text with HTML support
+    if (property?.type === "notice") {
+      return (
+        <div key={path} className="space-y-1">
+          {/* eslint-disable-next-line react/no-danger */}
+          <div
+            className={`text-xs p-3 rounded ${isDark ? "bg-blue-900/20 text-blue-300 border border-blue-800" : "bg-blue-50 text-blue-700 border border-blue-200"} [&_a]:underline [&_a]:font-medium ${isDark ? "[&_a]:text-blue-400 [&_a]:hover:text-blue-300" : "[&_a]:text-blue-600 [&_a]:hover:text-blue-800"}`}
+            dangerouslySetInnerHTML={{ __html: property.displayName || "" }}
+          />
+        </div>
+      );
+    }
+
+    // Skip unsupported field types (filter, etc.) - show as JSON for now
+    if (property?.type === "filter" || property?.type === "fixedCollection") {
+      return (
+        <div key={path} className="space-y-1">
+          <label className={`text-xs font-medium ${isDark ? "text-gray-200" : "text-gray-700"}`}>
+            {displayLabel}
+            <span className={`ml-2 text-xs ${isDark ? "text-yellow-400" : "text-yellow-600"}`}>
+              (type: {property.type} - not yet supported)
+            </span>
+          </label>
+          <div
+            className={`text-xs ${isDark ? "text-gray-300 bg-[#1E1E1E]" : "text-gray-500 bg-gray-100"} font-mono p-2 rounded`}
+          >
+            {JSON.stringify(value, null, 2)}
+          </div>
+        </div>
+      );
+    }
 
     // Object or Array - render as collapsible section
     if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -237,12 +279,11 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
     );
   };
 
-  // Merge parameters with defaults to show all available fields
-  // Merge at top level and for collection fields (they have explicit defaults from options)
-  const shouldMerge = !prefix || Object.keys(defaults).length > 0;
+  // Merge parameters with defaults from properties to show all available fields
+  const shouldMerge = !prefix || Object.keys(propertyDefaults).length > 0;
   const allFields = shouldMerge
-    ? { ...defaults, ...parameters } // Merge defaults with parameters
-    : parameters; // For nested objects without defaults, use only actual parameters
+    ? { ...propertyDefaults, ...parameters } // Merge property defaults with parameters
+    : parameters; // For nested objects without property defaults, use only actual parameters
 
   return (
     <>

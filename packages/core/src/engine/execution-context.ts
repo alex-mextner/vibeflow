@@ -203,6 +203,30 @@ export class ExecutionContext implements IExecuteFunctions, IWebhookFunctions {
     return data;
   }
 
+  /**
+   * Execute another workflow (sub-workflow)
+   * This is called by ExecuteWorkflow node
+   */
+  async executeWorkflow(
+    workflowInfo: any,
+    inputData: INodeExecutionData[],
+    runExecutionData?: IRunExecutionData,
+    options?: any
+  ): Promise<any> {
+    // This method needs access to WorkflowExecutor, which we don't have here
+    // We'll pass this through additionalData
+    if (!this.additionalData.executeWorkflow) {
+      throw new Error('executeWorkflow is not available in this context');
+    }
+
+    return await this.additionalData.executeWorkflow(
+      workflowInfo,
+      inputData,
+      runExecutionData,
+      options
+    );
+  }
+
   // IWebhookFunctions specific
   getBodyData(): any {
     if (!this.webhookData) throw new Error('Not in webhook context');

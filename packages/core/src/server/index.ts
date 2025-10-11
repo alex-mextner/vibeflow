@@ -1106,4 +1106,18 @@ export class VibeflowServer {
   getWebhookRegistry(): WebhookRegistry {
     return this.webhookRegistry;
   }
+
+  /**
+   * Execute a workflow programmatically (for testing)
+   */
+  async executeWorkflow(
+    workflow: any,
+    additionalData: any = {}
+  ): Promise<any> {
+    if (!this.executor) {
+      throw new Error("Server not initialized. Call init() first.");
+    }
+
+    return await this.executor.execute(workflow, additionalData, "integrated");
+  }
 }

@@ -121,8 +121,50 @@ export interface IWorkflowExecuteAdditionalData {
   chunkHandler?: (chunk: any) => void;
   /** Test mode - use pinned data instead of executing nodes */
   testMode?: boolean;
+  /** Execute sub-workflow function - injected by WorkflowExecutor */
+  executeWorkflow?: (
+    workflowInfo: IExecuteWorkflowInfo,
+    inputData: INodeExecutionData[],
+    runExecutionData?: IRunExecutionData,
+    options?: IExecuteWorkflowOptions
+  ) => Promise<ExecuteWorkflowData>;
 }
 
 export type WorkflowExecuteMode = 'integrated' | 'cli' | 'trigger' | 'webhook' | 'manual';
 
 export const WAIT_INDEFINITELY = new Date('2099-12-31T23:59:59.000Z');
+
+/**
+ * Execute workflow info - specifies workflow to execute
+ */
+export interface IExecuteWorkflowInfo {
+  /** Workflow ID (load from database/config server) */
+  id?: string;
+  /** Workflow code (inline workflow definition) */
+  code?: IWorkflowBase;
+}
+
+/**
+ * Execute workflow result
+ */
+export interface ExecuteWorkflowData {
+  /** Execution ID */
+  executionId: string;
+  /** Output data from executed workflow */
+  data: INodeExecutionData[][] | null;
+  /** Whether workflow is still running (for async executions) */
+  finished: boolean;
+}
+
+/**
+ * Execute workflow options
+ */
+export interface IExecuteWorkflowOptions {
+  /** Don't wait for workflow to finish (fire and forget) */
+  doNotWaitToFinish?: boolean;
+  /** Parent execution info for tracking sub-workflow hierarchy */
+  parentExecution?: {
+    executionId: string;
+    workflowId?: string;
+  };
+}

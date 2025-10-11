@@ -7,6 +7,10 @@ import type {
   INodeExecutionData,
   NodeConnectionType,
   WorkflowExecuteMode,
+  IExecuteWorkflowInfo,
+  ExecuteWorkflowData,
+  IExecuteWorkflowOptions,
+  IRunExecutionData,
 } from "./workflow.ts";
 
 /**
@@ -93,6 +97,17 @@ export interface IExecuteFunctions extends IExecuteFunctionsBase {
 
   /** Check if streaming is available */
   isStreaming?(): boolean;
+
+  /** Execute another workflow (sub-workflow) */
+  executeWorkflow(
+    workflowInfo: IExecuteWorkflowInfo,
+    inputData: INodeExecutionData[],
+    runExecutionData?: IRunExecutionData,
+    options?: IExecuteWorkflowOptions
+  ): Promise<ExecuteWorkflowData>;
+
+  /** Get execution data by ID (for fetching results of async executions) */
+  getExecutionDataById?(executionId: string): Promise<IRunExecutionData | undefined>;
 
   helpers: {
     httpRequest?(options: IHttpRequestOptions): Promise<any>;

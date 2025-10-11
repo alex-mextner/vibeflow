@@ -87,7 +87,7 @@
 			"type": "n8n-nodes-base.if",
 			"position": [
 				1300,
-				-840
+				-860
 			],
 			"parameters": {
 				"conditions": {},
@@ -95,6 +95,17 @@
 			},
 			"typeVersion": 1,
 			"id": "9ff99dad-b1d8-4f54-8877-a22259f11ef6"
+		},
+		{
+			"name": "Execute Workflow",
+			"type": "n8n-nodes-base.executeWorkflow",
+			"position": [
+				1560,
+				-860
+			],
+			"parameters": {},
+			"typeVersion": 1,
+			"id": "dd6e1577-8458-4a69-8b2f-6b43b4ced287"
 		}
 	],
 	"connections": {
@@ -126,6 +137,17 @@
 				[
 					{
 						"node": "If",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"If": {
+			"main": [
+				[
+					{
+						"node": "Execute Workflow",
 						"type": "main",
 						"index": 0
 					}
