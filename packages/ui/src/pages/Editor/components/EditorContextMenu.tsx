@@ -23,6 +23,7 @@ export interface EditorContextMenuProps {
   hasSelection?: boolean;
   canPaste?: boolean;
   connectionUnderCursor?: string | null;
+  disabled?: boolean; // Disable context menu during pan/zoom
 }
 
 export function EditorContextMenu({
@@ -40,9 +41,11 @@ export function EditorContextMenu({
   hasSelection = false,
   canPaste = false,
   connectionUnderCursor = null,
+  disabled = false,
 }: EditorContextMenuProps) {
-  // Don't show context menu in readonly mode
-  if (readonly) {
+  // Don't render context menu wrapper in readonly mode or when disabled
+  // This completely removes ContextMenu from DOM to prevent event interception
+  if (readonly || disabled) {
     return <>{children}</>;
   }
 

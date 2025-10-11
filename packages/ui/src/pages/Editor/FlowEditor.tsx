@@ -41,7 +41,7 @@ import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import { DrawingLayer } from "../../components/drawing/DrawingLayer";
 import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
 import { useDrawingTool } from "../../hooks/useDrawingTool";
-import { EditorContextMenu } from "./components/EditorContextMenu";
+import { SimpleContextMenu } from "./components/SimpleContextMenu";
 
 import "./FlowEditor.css";
 
@@ -3136,11 +3136,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         />
 
         {/* Interactive canvas layer */}
-        <EditorContextMenu
+        <SimpleContextMenu
           readonly={readonly}
           contextType="canvas"
           hasSelection={false}
           connectionUnderCursor={contextMenuConnection}
+          disabled={isDragging}
           onPaste={() => {
             if (!readonly) {
               handlePaste();
@@ -3408,11 +3409,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               const isSelected = selectedNodes.has(nodeId);
 
               return (
-                <EditorContextMenu
+                <SimpleContextMenu
                   key={node.id}
                   readonly={readonly}
                   contextType="node"
                   hasSelection={isSelected || selectedNodes.has(nodeId)}
+                  disabled={isDragging}
                   onOpenChange={(open) => {
                     // Select node when context menu opens
                     if (open && !selectedNodes.has(nodeId)) {
@@ -3533,7 +3535,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                     />
                   )}
                   </div>
-                </EditorContextMenu>
+                </SimpleContextMenu>
               );
             })}
 
@@ -3609,7 +3611,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             />
           )}
           </div>
-        </EditorContextMenu>
+        </SimpleContextMenu>
       </div>
 
       <AIAssistantPanel onOpenNodesPalette={() => setNodesPaletteOpen(true)} />
