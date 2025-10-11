@@ -351,19 +351,37 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
               (() => {
                 // Check if this is an options field (select)
                 if (hasOptions && property?.options) {
+                  // Radix Select doesn't support empty string values
+                  // Map empty strings to a special placeholder value
+                  const EMPTY_PLACEHOLDER = "__n8n_empty__";
+
+                  // Convert current value: "" -> placeholder
+                  const selectValue = value === "" ? EMPTY_PLACEHOLDER : value;
+
                   return (
-                    <Select value={value} onValueChange={(newValue) => onChange(path, newValue)}>
+                    <Select
+                      value={selectValue}
+                      onValueChange={(newValue) => {
+                        // Convert back: placeholder -> ""
+                        const actualValue = newValue === EMPTY_PLACEHOLDER ? "" : newValue;
+                        onChange(path, actualValue);
+                      }}
+                    >
                       <SelectTrigger className="w-full">
                         <SelectValue
                           placeholder={defaultValue !== undefined ? `Default: ${defaultValue}` : "Select..."}
                         />
                       </SelectTrigger>
                       <SelectContent className="z-[200]">
-                        {property.options.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.name}
-                          </SelectItem>
-                        ))}
+                        {property.options.map((option) => {
+                          // Convert empty value to placeholder
+                          const optionValue = option.value === "" ? EMPTY_PLACEHOLDER : option.value;
+                          return (
+                            <SelectItem key={optionValue} value={optionValue}>
+                              {option.name}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   );
