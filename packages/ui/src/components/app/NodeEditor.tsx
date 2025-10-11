@@ -568,11 +568,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const expressionExecutionContext: ExecutionContextData | undefined = useMemo(() => {
     if (!node || !workflow) return undefined;
 
-    // SIMPLE SOLUTION: Use node.input directly!
-    // node.input is the INPUT of current node = OUTPUT of previous node
-    // This is exactly what we need for expression preview
-    console.log('[NodeEditor] Building expression context, node.input:', node.input);
-
+    // Use node.input directly - it contains INPUT of current node = OUTPUT of previous node
     let prevNodeOutput: Record<string, any> | undefined = undefined;
 
     // Extract prevNodeOutput from node.input
@@ -592,15 +588,11 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
       if (firstItem?.json) {
         prevNodeOutput = firstItem.json;
-        console.log('[NodeEditor] Extracted prevNodeOutput from node.input:', prevNodeOutput);
       }
     }
 
     // Get all node outputs for $node['Name'] access
     const allNodeOutputs = getAllNodeOutputs(workflow, executionData);
-    console.log('[NodeEditor] allNodeOutputs:', allNodeOutputs);
-
-    console.log('[NodeEditor] FINAL prevNodeOutput:', prevNodeOutput);
 
     return {
       workflow,

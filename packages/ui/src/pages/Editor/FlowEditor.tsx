@@ -318,12 +318,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       const nodeId = lastMessage.nodeId;
       const output = lastMessage.output;
 
-      console.log('[FlowEditor] Saving node output to workflow:', nodeId, output);
-
       // Find the node in workflow
       const nodeIndex = workflow.nodes.findIndex((n: any) => n.id === nodeId);
       if (nodeIndex === -1) {
-        console.warn('[FlowEditor] Node not found in workflow:', nodeId);
         return;
       }
 
@@ -341,7 +338,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
       // Update React Query cache directly (don't trigger API call)
       queryClient.setQueryData(["workflow", flowId], updatedWorkflow);
-      console.log('[FlowEditor] Updated workflow cache with node output');
     }
   }, [lastMessage, workflow, flowId, queryClient]);
 
