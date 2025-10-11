@@ -4,8 +4,7 @@
  */
 
 import { useCallback, useState, useEffect } from "react";
-
-const CONFIG_API = import.meta.env.VITE_CONFIG_API_URL || "http://localhost:7575";
+import { CONFIG_API_URL } from "@/config/api";
 
 interface UseWorkflowHistoryOptions {
   workflowId: string;
@@ -38,7 +37,7 @@ export function useWorkflowHistory(options: UseWorkflowHistoryOptions) {
    */
   const undo = useCallback(async () => {
     try {
-      const response = await fetch(`${CONFIG_API}/history/${workflowId}/undo`);
+      const response = await fetch(`${CONFIG_API_URL}/history/${workflowId}/undo`);
       const result = await response.json();
 
       if (!response.ok) {
@@ -62,7 +61,7 @@ export function useWorkflowHistory(options: UseWorkflowHistoryOptions) {
    */
   const redo = useCallback(async () => {
     try {
-      const response = await fetch(`${CONFIG_API}/history/${workflowId}/redo`);
+      const response = await fetch(`${CONFIG_API_URL}/history/${workflowId}/redo`);
       const result = await response.json();
 
       if (!response.ok) {
@@ -87,7 +86,7 @@ export function useWorkflowHistory(options: UseWorkflowHistoryOptions) {
     if (!workflowId) return;
 
     try {
-      const response = await fetch(`${CONFIG_API}/history/${workflowId}`);
+      const response = await fetch(`${CONFIG_API_URL}/history/${workflowId}`);
       if (!response.ok) {
         console.warn("[useWorkflowHistory] Failed to fetch history");
         return;

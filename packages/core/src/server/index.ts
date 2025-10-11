@@ -13,6 +13,8 @@ import {
 } from "../engine/workflow-executor.ts";
 import type { ExecutionStatusMessage } from "../types/execution-status.ts";
 import type { StructuredChunk } from "../types/functions.ts";
+import { NpmRegistryClient } from "../registry/npm-registry.ts";
+import { join } from "node:path";
 
 export interface ServerConfig {
   port?: number;
@@ -54,6 +56,8 @@ export class VibeflowServer {
   private configWs: WebSocket | null = null;
   // Map of active workflows (workflow_id -> workflow)
   private activeWorkflows = new Map<string, any>();
+  // NPM registry client for node package discovery
+  private npmRegistry = new NpmRegistryClient();
 
   constructor(
     builtinNodeRegistry: NodeRegistry,
@@ -1049,6 +1053,224 @@ export class VibeflowServer {
             return jsonResponse(
               {
                 error: `Failed to load node description: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
+        // Node Store API: GET /api/nodes/installed - List installed n8n packages
+        if (req.method === "GET" && path === "/api/nodes/installed") {
+          try {
+            const packageJsonPath = join(this.config.projectRoot || process.cwd(), "package.json");
+            const file = Bun.file(packageJsonPath);
+            const packageJson = await file.json();
+            const dependencies = packageJson.dependencies || {};
+
+            // Get installed n8n packages
+            const installedPackages = [];
+            for (const [name, version] of Object.entries(dependencies)) {
+              try {
+                // Check if package has n8n nodes
+                const pkgPath = join(this.config.projectRoot || process.cwd(), "node_modules", name, "package.json");
+                const pkgFile = Bun.file(pkgPath);
+                const pkgJson = await pkgFile.json();
+
+                if (pkgJson.n8n?.nodes && pkgJson.n8n.nodes.length > 0) {
+                  // Get enriched info
+                  const enriched = await this.npmRegistry.getEnrichedPackageInfo(name, version as string);
+                  installedPackages.push(enriched);
+                }
+              } catch (error) {
+                // Skip packages that can't be read
+                console.warn(`Failed to read package ${name}:`, error);
+              }
+            }
+
+            return jsonResponse(installedPackages);
+          } catch (error) {
+            console.error("Failed to get installed nodes:", error);
+            return jsonResponse(
+              {
+                error: `Failed to get installed nodes: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
+        // Node Store API: GET /api/nodes/search - Search n8n packages on npm
+        if (req.method === "GET" && path === "/api/nodes/search") {
+          try {
+            const userQuery = url.searchParams.get("q") || "";
+            const size = parseInt(url.searchParams.get("size") || "50");
+
+            // Always apply keywords filter on backend
+            const finalQuery = userQuery
+              ? `${userQuery} keywords:n8n-community-node-package`
+              : "keywords:n8n-community-node-package";
+
+            const packages = await this.npmRegistry.searchN8nPackages(finalQuery, size);
+            return jsonResponse(packages);
+          } catch (error) {
+            console.error("Failed to search nodes:", error);
+            return jsonResponse(
+              {
+                error: `Failed to search nodes: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
+        // Node Store API: POST /api/nodes/install - Install npm package
+        if (req.method === "POST" && path === "/api/nodes/install") {
+          try {
+            const body = await req.json();
+            const { packageName } = body;
+
+            if (!packageName) {
+              return jsonResponse({ error: "Missing packageName" }, 400);
+            }
+
+            // Install package using bun
+            const proc = Bun.spawn(["bun", "add", packageName], {
+              cwd: this.config.projectRoot || process.cwd(),
+              stdout: "pipe",
+              stderr: "pipe",
+            });
+
+            const output = await new Response(proc.stdout).text();
+            const exitCode = await proc.exited;
+
+            if (exitCode !== 0) {
+              const error = await new Response(proc.stderr).text();
+              throw new Error(`Installation failed: ${error}`);
+            }
+
+            console.log(`✓ Installed package: ${packageName}`);
+
+            // Reload nodes
+            await this.loadExternalNodes();
+
+            return jsonResponse({
+              success: true,
+              message: `Package ${packageName} installed successfully`,
+              packageName,
+            });
+          } catch (error) {
+            console.error("Failed to install node:", error);
+            return jsonResponse(
+              {
+                error: `Failed to install node: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
+        // Node Store API: POST /api/nodes/uninstall - Uninstall npm package
+        if (req.method === "POST" && path === "/api/nodes/uninstall") {
+          try {
+            const body = await req.json();
+            const { packageName } = body;
+
+            if (!packageName) {
+              return jsonResponse({ error: "Missing packageName" }, 400);
+            }
+
+            // Uninstall package using bun
+            const proc = Bun.spawn(["bun", "remove", packageName], {
+              cwd: this.config.projectRoot || process.cwd(),
+              stdout: "pipe",
+              stderr: "pipe",
+            });
+
+            const output = await new Response(proc.stdout).text();
+            const exitCode = await proc.exited;
+
+            if (exitCode !== 0) {
+              const error = await new Response(proc.stderr).text();
+              throw new Error(`Uninstallation failed: ${error}`);
+            }
+
+            console.log(`✓ Uninstalled package: ${packageName}`);
+
+            // Reload nodes
+            await this.loadExternalNodes();
+
+            return jsonResponse({
+              success: true,
+              message: `Package ${packageName} uninstalled successfully`,
+              packageName,
+            });
+          } catch (error) {
+            console.error("Failed to uninstall node:", error);
+            return jsonResponse(
+              {
+                error: `Failed to uninstall node: ${
+                  error instanceof Error ? error.message : "Unknown error"
+                }`,
+              },
+              500
+            );
+          }
+        }
+
+        // Node Store API: POST /api/nodes/update - Update npm package
+        if (req.method === "POST" && path === "/api/nodes/update") {
+          try {
+            const body = await req.json();
+            const { packageName } = body;
+
+            if (!packageName) {
+              return jsonResponse({ error: "Missing packageName" }, 400);
+            }
+
+            // Update package using bun (remove + add latest)
+            const removeProc = Bun.spawn(["bun", "remove", packageName], {
+              cwd: this.config.projectRoot || process.cwd(),
+              stdout: "pipe",
+              stderr: "pipe",
+            });
+            await removeProc.exited;
+
+            const addProc = Bun.spawn(["bun", "add", packageName], {
+              cwd: this.config.projectRoot || process.cwd(),
+              stdout: "pipe",
+              stderr: "pipe",
+            });
+
+            const exitCode = await addProc.exited;
+
+            if (exitCode !== 0) {
+              const error = await new Response(addProc.stderr).text();
+              throw new Error(`Update failed: ${error}`);
+            }
+
+            console.log(`✓ Updated package: ${packageName}`);
+
+            // Reload nodes
+            await this.loadExternalNodes();
+
+            return jsonResponse({
+              success: true,
+              message: `Package ${packageName} updated successfully`,
+              packageName,
+            });
+          } catch (error) {
+            console.error("Failed to update node:", error);
+            return jsonResponse(
+              {
+                error: `Failed to update node: ${
                   error instanceof Error ? error.message : "Unknown error"
                 }`,
               },

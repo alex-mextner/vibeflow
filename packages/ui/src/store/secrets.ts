@@ -10,7 +10,7 @@ const QUERY_KEY = ["secrets"];
 export function useSecrets() {
   return useQuery({
     queryKey: QUERY_KEY,
-    queryFn: () => secretsApi.list(),
+    queryFn: ({ signal }) => secretsApi.list(signal),
   });
 }
 

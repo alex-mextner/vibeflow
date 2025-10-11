@@ -25,8 +25,8 @@ const workflowToFlow = (workflow: N8nWorkflow & { createdAt?: number; updatedAt?
 export const useFlows = () => {
   return useQuery({
     queryKey: ["workflows"],
-    queryFn: async () => {
-      const workflows = await configApi.getWorkflows();
+    queryFn: async ({ signal }) => {
+      const workflows = await configApi.getWorkflows(undefined, signal);
       return workflows.map(workflowToFlow);
     },
     refetchOnMount: true, // Always fetch fresh data when FlowsPage mounts
@@ -36,7 +36,7 @@ export const useFlows = () => {
 export const useFlow = (id: string) => {
   return useQuery({
     queryKey: ["workflow", id],
-    queryFn: () => configApi.getWorkflow(id),
+    queryFn: ({ signal }) => configApi.getWorkflow(id, signal),
     enabled: !!id,
   });
 };

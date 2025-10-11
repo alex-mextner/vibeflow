@@ -92,10 +92,7 @@ export function TriggersPage() {
           <Copy size={16} className="text-[#8C8C8C] flex-shrink-0" />
           <span>{webhook.url}</span>
         </button>
-        <Link
-          to={`/flows/${webhook.flowId}`}
-          className="webhook-flow-link webhook-text"
-        >
+        <Link to={`/flows/${webhook.flowId}`} className="webhook-flow-link webhook-text">
           {isFlowGrayed && firstFlowPart ? (
             <>
               <span className="text-[#08F]">{firstFlowPart}</span>
@@ -135,98 +132,6 @@ export function TriggersPage() {
             )}
           </div>
         ))}
-      </div>
-
-      <div
-        className="inline-flex justify-end items-center gap-8"
-        style={{
-          position: "fixed",
-          right: "0px",
-          bottom: "0px",
-          width: "429px",
-          height: "90px",
-          padding: "4px 16px 36px 16px",
-          background: "rgba(255, 255, 255, 0.50)",
-        }}
-      >
-        <div
-          className="flex items-center"
-          style={{
-            width: "315px",
-            borderRadius: "100px",
-          }}
-        >
-          <div
-            className="flex items-center flex-1"
-            style={{
-              padding: "11px",
-              borderRadius: "100px",
-              background: "rgba(120, 120, 128, 0.16)",
-            }}
-          >
-            <div className="flex items-center gap-2 flex-1">
-              <span
-                className="text-[#999]"
-                style={{
-                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-                  fontSize: "17px",
-                  fontWeight: 400,
-                  lineHeight: "22px",
-                  letterSpacing: "-0.08px",
-                }}
-              >
-                􀆿
-              </span>
-              <span
-                className="text-[#999]"
-                style={{
-                  fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-                  fontSize: "17px",
-                  fontWeight: 400,
-                  lineHeight: "22px",
-                  letterSpacing: "-0.08px",
-                }}
-              >
-                Create trigger
-              </span>
-            </div>
-            <span
-              className="text-[#999]"
-              style={{
-                fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-                fontSize: "17px",
-                fontWeight: 400,
-                lineHeight: "22px",
-                letterSpacing: "-0.08px",
-              }}
-            >
-              􀊱
-            </span>
-          </div>
-        </div>
-        <Link
-          to="/triggers/new"
-          className="flex justify-center items-center border-none cursor-pointer no-underline"
-          style={{
-            width: "50px",
-            height: "50px",
-            borderRadius: "500px",
-            background: "#08F",
-          }}
-        >
-          <span
-            className="text-white"
-            style={{
-              fontFamily: "SF Pro, -apple-system, Roboto, Helvetica, sans-serif",
-              fontSize: "17px",
-              fontWeight: 400,
-              lineHeight: "22px",
-              letterSpacing: "-0.43px",
-            }}
-          >
-            􀅼
-          </span>
-        </Link>
       </div>
     </>
   );

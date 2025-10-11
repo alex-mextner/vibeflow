@@ -11,8 +11,7 @@ import {
 import { HiOutlineClock, HiOutlineArrowUturnLeft } from "react-icons/hi2";
 import { useWorkflowHistory } from "@/hooks/useWorkflowHistory";
 import ToolbarButton from "@/components/app/ToolbarButton";
-
-const CONFIG_API = import.meta.env.VITE_CONFIG_API_URL || "http://localhost:7575";
+import { CONFIG_API_URL } from "@/config/api";
 
 function formatTimeAgo(timestamp: number): string {
   const now = Date.now();
@@ -41,7 +40,7 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
   const handleRestore = async (entryId: string) => {
     setRestoringId(entryId);
     try {
-      const response = await fetch(`${CONFIG_API}/history/${workflowId}/restore/${entryId}`, {
+      const response = await fetch(`${CONFIG_API_URL}/history/${workflowId}/restore/${entryId}`, {
         method: "POST",
       });
 

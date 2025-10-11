@@ -10,19 +10,20 @@ export interface Secret {
 }
 
 export const secretsApi = {
-  async list(): Promise<Secret[]> {
-    const response = await fetch(SECRETS_API_URL);
+  async list(signal?: AbortSignal): Promise<Secret[]> {
+    const response = await fetch(SECRETS_API_URL, { signal });
     if (!response.ok) {
       throw new Error("Failed to fetch secrets");
     }
     return response.json();
   },
 
-  async create(key: string, value: string): Promise<Secret> {
+  async create(key: string, value: string, signal?: AbortSignal): Promise<Secret> {
     const response = await fetch(SECRETS_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key, value }),
+      signal,
     });
 
     if (!response.ok) {
@@ -33,9 +34,10 @@ export const secretsApi = {
     return response.json();
   },
 
-  async delete(key: string): Promise<void> {
+  async delete(key: string, signal?: AbortSignal): Promise<void> {
     const response = await fetch(`${SECRETS_API_URL}/${encodeURIComponent(key)}`, {
       method: "DELETE",
+      signal,
     });
 
     if (!response.ok) {

@@ -1,0 +1,161 @@
+/* Node Store Page Styles */
+
+.node-store-container {
+  margin-left: var(--sidebar-width);
+  padding: 24px 32px;
+  transition: margin-left 0.3s ease;
+  margin-top: var(--app-bar-height);
+  width: calc(100% - var(--sidebar-width));
+  max-width: 1200px;
+  height: calc(100vh - var(--app-bar-height));
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.node-card {
+  width: 100%;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(20px);
+  transition: all 0.2s ease;
+}
+
+.node-card:hover {
+  border-color: rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  .node-card {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(28, 28, 30, 0.7);
+  }
+
+  .node-card:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+}
+
+.node-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.node-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.node-name {
+  font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.43px;
+  color: var(--text-primary);
+}
+
+.node-link {
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.node-link:hover {
+  opacity: 0.7;
+}
+
+.node-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  color: #8c8c8c;
+}
+
+.node-version {
+  color: #8c8c8c;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.version-outdated {
+  color: #ff9500;
+  font-weight: 500;
+}
+
+.node-author {
+  color: #8c8c8c;
+}
+
+.node-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.node-description {
+  font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: -0.24px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.node-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+}
+
+.node-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-label {
+  color: #8c8c8c;
+}
+
+.stat-value {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.repo-link {
+  color: #007aff;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.repo-link:hover {
+  opacity: 0.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  .repo-link {
+    color: #0a84ff;
+  }
+}

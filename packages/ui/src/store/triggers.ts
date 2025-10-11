@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals-react";
+import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 
 export interface Webhook {
   id: string;
@@ -39,8 +40,6 @@ export const triggersEnabled = signal(true);
 
 // Actions
 export const toggleWebhook = async (id: string, enabled: boolean) => {
-  const configApi = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
-
   // Optimistically update UI
   webhooks.value = webhooks.value.map((webhook) =>
     webhook.id === id ? { ...webhook, enabled } : webhook
@@ -52,7 +51,7 @@ export const toggleWebhook = async (id: string, enabled: boolean) => {
 
   try {
     // Update workflow active status in config server with partial update
-    const response = await fetch(`${configApi}/configs/${webhook.flowId}?partial=true`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${webhook.flowId}?partial=true`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: enabled }),
@@ -81,12 +80,9 @@ export const toggleTriggersEnabled = (enabled: boolean) => {
 };
 
 // Load webhooks from API
-export const loadWebhooks = async () => {
-  const coreApi = import.meta.env.VITE_CORE_API || "http://localhost:7576";
-  const configApi = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
-
+export const loadWebhooks = async (abortSignal?: AbortSignal) => {
   try {
-    const response = await fetch(`${configApi}/triggers`);
+    const response = await fetch(`${CONFIG_API_URL}/triggers`, { signal: abortSignal });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch triggers: ${response.statusText}`);
@@ -98,13 +94,15 @@ export const loadWebhooks = async () => {
     webhooks.value = triggers.map((trigger) => ({
       id: trigger.id,
       name: trigger.name,
-      url: `${coreApi}/webhook/${trigger.path}`,
+      url: `${CORE_API_URL}/webhook/${trigger.path}`,
       flowId: trigger.workflowId,
       flowName: trigger.workflowName,
       enabled: trigger.active,
     }));
-  } catch (error) {
-    console.error("Failed to load webhooks:", error);
+  } catch (error: any) {
+    if (error.name !== "AbortError") {
+      console.error("Failed to load webhooks:", error);
+    }
     // Keep empty array on error
     webhooks.value = [];
   }

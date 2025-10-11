@@ -21,18 +21,21 @@ export const selectedExecution = signal<string | null>(null);
 export const isLoading = signal(false);
 
 // Actions
-export const fetchExecutions = async (limit = 50, offset = 0) => {
+export const fetchExecutions = async (limit = 50, offset = 0, abortSignal?: AbortSignal) => {
   isLoading.value = true;
   try {
     const response = await fetch(
-      `http://localhost:7576/api/executions?limit=${limit}&offset=${offset}`
+      `http://localhost:7576/api/executions?limit=${limit}&offset=${offset}`,
+      { signal: abortSignal }
     );
     if (response.ok) {
       const data = await response.json();
       executions.value = data;
     }
-  } catch (error) {
-    console.error("Failed to fetch executions:", error);
+  } catch (error: any) {
+    if (error.name !== "AbortError") {
+      console.error("Failed to fetch executions:", error);
+    }
   } finally {
     isLoading.value = false;
   }

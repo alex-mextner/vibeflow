@@ -17,21 +17,21 @@ export interface N8nWorkflow {
 }
 
 export const configApi = {
-  async getWorkflows(options?: { belongsTo?: string | null }): Promise<N8nWorkflow[]> {
+  async getWorkflows(options?: { belongsTo?: string | null }, signal?: AbortSignal): Promise<N8nWorkflow[]> {
     const params = new URLSearchParams();
     if (options?.belongsTo !== undefined) {
       params.set('belongsTo', options.belongsTo === null ? '' : options.belongsTo);
     }
     const url = `${CONFIG_API_URL}/configs${params.toString() ? `?${params}` : ''}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch workflows: ${response.statusText}`);
     }
     return response.json();
   },
 
-  async getWorkflow(id: string): Promise<N8nWorkflow> {
-    const response = await fetch(`${CONFIG_API_URL}/configs/${id}`);
+  async getWorkflow(id: string, signal?: AbortSignal): Promise<N8nWorkflow> {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${id}`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch workflow ${id}: ${response.statusText}`);
     }

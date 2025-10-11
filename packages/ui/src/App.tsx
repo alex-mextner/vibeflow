@@ -9,6 +9,7 @@ import { TriggersPage } from "./pages/TriggersPage";
 import { ExecutionsPage } from "./pages/ExecutionsPage";
 import { ExecutionViewer } from "./pages/ExecutionViewer";
 import { SecretsPage } from "./pages/SecretsPage";
+import { NodeStorePage } from "./pages/NodeStorePage";
 import "./index.css";
 import "./pages/Editor/VibeFlow.css";
 
@@ -54,7 +55,7 @@ export function App() {
           <Route path="variables" element={<div>Variables Page</div>} />
           <Route path="ai-agents" element={<div>AI Agents Page</div>} />
           <Route path="secrets" element={<SecretsPage />} />
-          <Route path="node-store" element={<div>Node Store Page</div>} />
+          <Route path="node-store" element={<NodeStorePage />} />
           <Route path="templates" element={<div>Templates Page</div>} />
           <Route path="settings" element={<div>Settings Page</div>} />
         </Route>

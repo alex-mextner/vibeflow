@@ -1,6 +1,7 @@
 import { ConfigManager } from "./config-manager";
 import { GitService } from "./git-service";
 import { ConfigDatabase } from "./database";
+import { NpmRegistryClient } from "./npm-registry";
 import type { ServerWebSocket } from "bun";
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
@@ -10,6 +11,10 @@ const DB_PATH = process.env.DB_PATH || "./data/database.db";
 // Initialize database service
 const dbService = new ConfigDatabase(DB_PATH);
 console.log(`💾 Config database initialized: ${DB_PATH}`);
+
+// Initialize NPM registry client with cache
+const npmRegistry = new NpmRegistryClient(DB_PATH);
+console.log(`📦 NPM registry initialized with cache`);
 
 // Find git repository root
 const findGitRoot = async (startPath: string): Promise<string> => {
@@ -105,6 +110,7 @@ const activeWatchers = new Set<string>();
 
 const server = Bun.serve({
   port: PORT,
+  idleTimeout: 30, // 30 seconds timeout for long-running requests
 
   async fetch(req, server) {
     const url = new URL(req.url);
@@ -915,6 +921,186 @@ const server = Bun.serve({
         return jsonResponse({
           error: `Failed to get defaults: ${error instanceof Error ? error.message : String(error)}`
         }, 500);
+      }
+    }
+
+    // Node Store API: GET /api/nodes/installed - List installed n8n packages
+    if (url.pathname === "/api/nodes/installed" && method === "GET") {
+      try {
+        const { join } = await import("node:path");
+        const packageJsonPath = join(gitRoot, "packages", "core", "package.json");
+        const file = Bun.file(packageJsonPath);
+        const packageJson = await file.json();
+        const dependencies = packageJson.dependencies || {};
+
+        const installedPackages = [];
+        for (const [name, version] of Object.entries(dependencies)) {
+          try {
+            const pkgPath = join(gitRoot, "packages", "core", "node_modules", name, "package.json");
+            const pkgFile = Bun.file(pkgPath);
+            const pkgJson = await pkgFile.json();
+
+            if (pkgJson.n8n?.nodes && pkgJson.n8n.nodes.length > 0) {
+              const enriched = await npmRegistry.getEnrichedPackageInfo(name, version as string);
+              installedPackages.push(enriched);
+            }
+          } catch {
+            // Skip packages that can't be read
+          }
+        }
+
+        return jsonResponse(installedPackages);
+      } catch (error) {
+        return jsonResponse(
+          { error: `Failed to get installed nodes: ${error instanceof Error ? error.message : "Unknown error"}` },
+          500
+        );
+      }
+    }
+
+    // Node Store API: GET /api/nodes/search - Search n8n packages on npm
+    if (url.pathname === "/api/nodes/search" && method === "GET") {
+      try {
+        const userQuery = url.searchParams.get("q") || "";
+        const size = parseInt(url.searchParams.get("size") || "50");
+
+        // Always apply keywords filter on backend
+        const finalQuery = userQuery
+          ? `${userQuery} keywords:n8n-community-node-package`
+          : "keywords:n8n-community-node-package";
+
+        const packages = await npmRegistry.searchN8nPackages(finalQuery, size);
+        return jsonResponse(packages);
+      } catch (error) {
+        return jsonResponse(
+          { error: `Failed to search nodes: ${error instanceof Error ? error.message : "Unknown error"}` },
+          500
+        );
+      }
+    }
+
+    // Node Store API: POST /api/nodes/install - Install npm package
+    if (url.pathname === "/api/nodes/install" && method === "POST") {
+      try {
+        const body = await req.json();
+        const { packageName } = body;
+
+        if (!packageName) {
+          return jsonResponse({ error: "Missing packageName" }, 400);
+        }
+
+        const { join } = await import("node:path");
+        const coreDir = join(gitRoot, "packages", "core");
+
+        const proc = Bun.spawn(["bun", "add", packageName], {
+          cwd: coreDir,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+
+        const exitCode = await proc.exited;
+
+        if (exitCode !== 0) {
+          const error = await new Response(proc.stderr).text();
+          throw new Error(`Installation failed: ${error}`);
+        }
+
+        return jsonResponse({
+          success: true,
+          message: `Package ${packageName} installed successfully`,
+          packageName,
+        });
+      } catch (error) {
+        return jsonResponse(
+          { error: `Failed to install node: ${error instanceof Error ? error.message : "Unknown error"}` },
+          500
+        );
+      }
+    }
+
+    // Node Store API: POST /api/nodes/uninstall - Uninstall npm package
+    if (url.pathname === "/api/nodes/uninstall" && method === "POST") {
+      try {
+        const body = await req.json();
+        const { packageName } = body;
+
+        if (!packageName) {
+          return jsonResponse({ error: "Missing packageName" }, 400);
+        }
+
+        const { join } = await import("node:path");
+        const coreDir = join(gitRoot, "packages", "core");
+
+        const proc = Bun.spawn(["bun", "remove", packageName], {
+          cwd: coreDir,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+
+        const exitCode = await proc.exited;
+
+        if (exitCode !== 0) {
+          const error = await new Response(proc.stderr).text();
+          throw new Error(`Uninstallation failed: ${error}`);
+        }
+
+        return jsonResponse({
+          success: true,
+          message: `Package ${packageName} uninstalled successfully`,
+          packageName,
+        });
+      } catch (error) {
+        return jsonResponse(
+          { error: `Failed to uninstall node: ${error instanceof Error ? error.message : "Unknown error"}` },
+          500
+        );
+      }
+    }
+
+    // Node Store API: POST /api/nodes/update - Update npm package
+    if (url.pathname === "/api/nodes/update" && method === "POST") {
+      try {
+        const body = await req.json();
+        const { packageName } = body;
+
+        if (!packageName) {
+          return jsonResponse({ error: "Missing packageName" }, 400);
+        }
+
+        const { join } = await import("node:path");
+        const coreDir = join(gitRoot, "packages", "core");
+
+        // Remove and add to update
+        const removeProc = Bun.spawn(["bun", "remove", packageName], {
+          cwd: coreDir,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        await removeProc.exited;
+
+        const addProc = Bun.spawn(["bun", "add", packageName], {
+          cwd: coreDir,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+
+        const exitCode = await addProc.exited;
+
+        if (exitCode !== 0) {
+          const error = await new Response(addProc.stderr).text();
+          throw new Error(`Update failed: ${error}`);
+        }
+
+        return jsonResponse({
+          success: true,
+          message: `Package ${packageName} updated successfully`,
+          packageName,
+        });
+      } catch (error) {
+        return jsonResponse(
+          { error: `Failed to update node: ${error instanceof Error ? error.message : "Unknown error"}` },
+          500
+        );
       }
     }
 
