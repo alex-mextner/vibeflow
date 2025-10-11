@@ -47,6 +47,57 @@ Common colors:
 
 Prefer using css variables and Tailwind classes for consistency.
 
+### Styling Best Practices
+
+**IMPORTANT:** Avoid excessive inline styles in React components. Extract styles to CSS files for better maintainability and reusability.
+
+❌ **Bad - Too many inline styles:**
+```tsx
+<button
+  style={{
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    background: "linear-gradient(...)",
+    border: "2px solid rgba(255,255,255,0.5)",
+    cursor: "pointer",
+    transition: "transform 0.1s, border 0.1s",
+    // ... many more styles
+  }}
+>
+```
+
+✅ **Good - CSS classes:**
+```tsx
+// Component
+<button className="color-picker-button random">
+
+// CSS file
+.color-picker-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s, border 0.1s;
+}
+
+.color-picker-button.random {
+  background: linear-gradient(...);
+  border: 2px solid rgba(255,255,255,0.5);
+}
+```
+
+**When to use inline styles:**
+- Dynamic values that change at runtime (e.g., `style={{ background: userColor }}`)
+- One-off positioning adjustments
+- Performance-critical animations
+
+**When to use CSS files:**
+- Reusable component styles
+- Multiple style properties for the same element
+- Hover, focus, active states
+- Media queries and responsive design
+
 ### Dialogs and Alerts
 
 **IMPORTANT:** Never use native `alert()`, `confirm()`, or `window.alert()`/`window.confirm()` in the UI.

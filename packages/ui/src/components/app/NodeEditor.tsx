@@ -26,6 +26,7 @@ import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/
 import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 import { FilterParameter } from "./FilterParameter";
 import { configApi, type N8nWorkflow } from "@/api/config";
+import "./NodeEditor.css";
 
 // Workflow selector component for ExecuteWorkflow node
 interface WorkflowSelectorProps {
@@ -490,6 +491,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false); // For "Save or Discard" on backdrop click
   const [jsonCollapsed, setJsonCollapsed] = useState(true); // Collapse JSON panel by default for non-code nodes
   const [nodeName, setNodeName] = useState(node?.name || "");
   const [workflow, setWorkflow] = useState<any>(null); // Store workflow to access pinData
@@ -675,12 +677,23 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     // Only close if clicking the backdrop itself
     if (e.target === e.currentTarget) {
       if (isDirty) {
-        // Show confirmation dialog if there are unsaved changes
-        setDiscardDialogOpen(true);
+        // Show "Save or Discard" dialog for backdrop click
+        setSaveDialogOpen(true);
       } else {
         onClose();
       }
     }
+  };
+
+  const handleSaveAndClose = async () => {
+    setSaveDialogOpen(false);
+    await handleSave();
+    onClose();
+  };
+
+  const handleDiscardAndClose = () => {
+    setSaveDialogOpen(false);
+    onClose();
   };
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
@@ -1140,33 +1153,28 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
               </div>
 
               {/* Color Palette - Floating bottom-right */}
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "20px",
-                  right: "20px",
-                  background: "rgba(28, 28, 30, 0.95)",
-                  backdropFilter: "blur(20px)",
-                  borderRadius: "8px",
-                  padding: "12px",
-                  display: "grid",
-                  gridTemplateColumns: "repeat(4, 1fr)",
-                  gridTemplateRows: "repeat(2, 1fr)",
-                  gap: "12px",
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-                  zIndex: 10,
-                }}
-              >
-                {/* Map sticky note colors to drawing colors */}
+              <div className="sticky-color-palette">
+                {/* Random color button - first position (top-left) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const randomIndex = [0, 2, 3, 4, 5, 6, 7][Math.floor(Math.random() * 7)];
+                    handleFormChange("color", randomIndex);
+                  }}
+                  className="sticky-color-button random"
+                  title="Random color"
+                >
+                  🎲
+                </button>
+                {/* Row 1: Yellow, Orange, Red | Row 2: Grey, Green, Blue, Purple */}
                 {[
                   { stickyIndex: 0, drawingColor: '#FFD700' }, // Yellow
                   { stickyIndex: 2, drawingColor: '#FF8C00' }, // Orange
                   { stickyIndex: 3, drawingColor: '#FF4444' }, // Red
-                  { stickyIndex: 4, drawingColor: '#00D084' }, // Green
                   { stickyIndex: 7, drawingColor: '#888888' }, // Grey
+                  { stickyIndex: 4, drawingColor: '#00D084' }, // Green
                   { stickyIndex: 5, drawingColor: '#4DA6FF' }, // Blue
                   { stickyIndex: 6, drawingColor: '#B366FF' }, // Purple
-                  { stickyIndex: 1, drawingColor: '#FFD700' }, // Yellow (duplicate for 8th slot)
                 ].map(({ stickyIndex, drawingColor }) => {
                   const isSelected = (parameters.color ?? 0) === stickyIndex;
                   return (
@@ -1174,25 +1182,8 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                       key={`color-${stickyIndex}-${drawingColor}`}
                       type="button"
                       onClick={() => handleFormChange("color", stickyIndex)}
-                      style={{
-                        width: "40px",
-                        height: "40px",
-                        borderRadius: "50%",
-                        background: drawingColor,
-                        border: isSelected
-                          ? "3px solid white"
-                          : "2px solid rgba(255,255,255,0.3)",
-                        cursor: "pointer",
-                        transition: "transform 0.1s, border 0.1s",
-                        outline: isSelected ? "2px solid white" : "none",
-                        outlineOffset: "2px",
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = "scale(1.1)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = "scale(1)";
-                      }}
+                      className={`sticky-color-button ${isSelected ? 'selected' : ''}`}
+                      style={{ background: drawingColor }}
                     />
                   );
                 })}
@@ -1533,17 +1524,35 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
       </AlertDialog>
 
       {/* Discard Changes Dialog */}
+      {/* Dialog for ESC key - Discard or Cancel */}
       <AlertDialog open={discardDialogOpen} onOpenChange={setDiscardDialogOpen}>
         <AlertDialogContent className="z-[150]">
           <AlertDialogHeader>
-            <AlertDialogTitle>Несохраненные изменения</AlertDialogTitle>
+            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
             <AlertDialogDescription>
-              У вас есть несохраненные изменения. Отменить изменения и закрыть?
+              You have unsaved changes. Discard changes and close?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Отмена</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDiscardChanges}>Отменить изменения</AlertDialogAction>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDiscardChanges}>Discard Changes</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog for backdrop click - Save or Discard */}
+      <AlertDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+        <AlertDialogContent className="z-[150]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save Changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes. Save before closing?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDiscardAndClose}>Don't Save</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSaveAndClose}>Save</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
