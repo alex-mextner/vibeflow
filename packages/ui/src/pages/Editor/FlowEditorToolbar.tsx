@@ -90,6 +90,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
           onChange={handleNameChange}
           className="flow-title"
           placeholder="Untitled flow"
+          minWidth={200}
         />
       </>
     );
