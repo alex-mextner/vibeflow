@@ -21,8 +21,10 @@ export interface EditorContextMenuProps {
   onDuplicate?: () => void;
   onPaste?: () => void;
   onAddNode?: () => void;
+  onDeleteConnection?: () => void;
   hasSelection?: boolean;
   canPaste?: boolean;
+  connectionUnderCursor?: string | null;
 }
 
 export function EditorContextMenu({
@@ -35,8 +37,10 @@ export function EditorContextMenu({
   onDuplicate,
   onPaste,
   onAddNode,
+  onDeleteConnection,
   hasSelection = false,
   canPaste = false,
+  connectionUnderCursor = null,
 }: EditorContextMenuProps) {
   // Don't show context menu in readonly mode
   if (readonly) {
@@ -77,6 +81,17 @@ export function EditorContextMenu({
         {/* Canvas context menu */}
         {contextType === "canvas" && (
           <>
+            {/* Show Delete connection if cursor is over a connection */}
+            {connectionUnderCursor && (
+              <>
+                <ContextMenuItem onClick={onDeleteConnection} className="gap-2 text-destructive focus:text-destructive">
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete connection</span>
+                  <span className="ml-auto text-xs text-muted-foreground">⌫</span>
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+              </>
+            )}
             {canPaste && (
               <>
                 <ContextMenuItem onClick={onPaste} className="gap-2">

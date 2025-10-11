@@ -389,6 +389,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // Hovered connection for hover effect
   const [hoveredConnection, setHoveredConnection] = useState<string | null>(null);
 
+  // Connection under context menu cursor
+  const [contextMenuConnection, setContextMenuConnection] = useState<string | null>(null);
+
   // Node editor (opened on double-click)
   const [selectedNode, setSelectedNode] = useState<{
     id: string;
@@ -1721,39 +1724,42 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     [handleWheelLogic],
   );
 
+  // Helper to find connection under cursor (extracted for reuse)
+  const findConnectionUnderCursor = useCallback((e: MouseEvent): string | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+
+    const svgElements = canvas.querySelectorAll('[data-connection-line="true"], [data-ai-connection-line="true"]');
+
+    for (const svg of Array.from(svgElements)) {
+      const svgElement = svg as SVGSVGElement;
+      const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
+      const container = svg.closest("[data-connection-container], [data-ai-connection]") as HTMLElement;
+
+      if (hitPath && svgElement.createSVGPoint && container) {
+        const point = svgElement.createSVGPoint();
+        point.x = e.clientX;
+        point.y = e.clientY;
+
+        const ctm = svgElement.getScreenCTM();
+        if (ctm) {
+          const transformedPoint = point.matrixTransform(ctm.inverse());
+          point.x = transformedPoint.x;
+          point.y = transformedPoint.y;
+        }
+
+        if (hitPath.isPointInStroke?.(point)) {
+          return container.getAttribute("data-connection-id");
+        }
+      }
+    }
+    return null;
+  }, []);
+
   // Connection line hover and click detection with proper coordinate transformation
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
-    // Helper to find connection under cursor
-    const findConnectionUnderCursor = (e: MouseEvent): string | null => {
-      const svgElements = canvas.querySelectorAll('[data-connection-line="true"], [data-ai-connection-line="true"]');
-
-      for (const svg of Array.from(svgElements)) {
-        const svgElement = svg as SVGSVGElement;
-        const hitPath = svg.querySelector('[data-hit-area="true"]') as SVGPathElement;
-        const container = svg.closest("[data-connection-container], [data-ai-connection]") as HTMLElement;
-
-        if (hitPath && svgElement.createSVGPoint && container) {
-          const point = svgElement.createSVGPoint();
-          point.x = e.clientX;
-          point.y = e.clientY;
-
-          const ctm = svgElement.getScreenCTM();
-          if (ctm) {
-            const transformedPoint = point.matrixTransform(ctm.inverse());
-            point.x = transformedPoint.x;
-            point.y = transformedPoint.y;
-          }
-
-          if (hitPath.isPointInStroke?.(point)) {
-            return container.getAttribute("data-connection-id");
-          }
-        }
-      }
-      return null;
-    };
 
     const handleLineClick = (e: MouseEvent) => {
       if (e.button !== 0) return;
@@ -3128,6 +3134,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           readonly={readonly}
           contextType="canvas"
           hasSelection={false}
+          connectionUnderCursor={contextMenuConnection}
           onPaste={() => {
             if (!readonly) {
               handlePaste();
@@ -3136,6 +3143,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           onAddNode={() => {
             if (!readonly) {
               setNodesPaletteOpen(true);
+            }
+          }}
+          onDeleteConnection={() => {
+            if (!readonly && contextMenuConnection) {
+              setSelectedConnections(new Set([contextMenuConnection]));
+              setShowDeleteDialog(true);
             }
           }}
         >
@@ -3152,6 +3165,11 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           onTouchEnd={handleTouchEnd}
           onDrop={handleCanvasDrop}
           onDragOver={handleCanvasDragOver}
+          onContextMenu={(e) => {
+            // Detect if context menu was opened over a connection
+            const connectionId = findConnectionUnderCursor(e.nativeEvent);
+            setContextMenuConnection(connectionId);
+          }}
           style={{
             cursor: nodeDragState?.isDragging
               ? "move"
