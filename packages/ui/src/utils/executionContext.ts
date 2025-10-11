@@ -167,14 +167,21 @@ export function getAllNodeOutputs(
 ): Record<string, any> {
   const outputs: Record<string, any> = {};
 
+  console.log('[getAllNodeOutputs] executionData:', executionData);
+  console.log('[getAllNodeOutputs] workflow.nodes count:', workflow?.nodes?.length);
+
   if (!workflow?.nodes) return outputs;
 
   workflow.nodes.forEach((node) => {
+    console.log(`[getAllNodeOutputs] Processing node: ${node.name}`);
+
     // Try pinData first
     if (workflow.pinData?.[node.name]) {
       const pinData = workflow.pinData[node.name];
+      console.log(`[getAllNodeOutputs] ${node.name} has pinData:`, pinData);
       if (Array.isArray(pinData) && pinData.length > 0) {
         outputs[node.name] = pinData[0];
+        console.log(`[getAllNodeOutputs] ${node.name} set from pinData`);
       }
     }
 
@@ -183,12 +190,15 @@ export function getAllNodeOutputs(
       const nodeState = executionData.nodeStates.find(
         (state: any) => state.node_name === node.name
       );
+      console.log(`[getAllNodeOutputs] ${node.name} nodeState:`, nodeState ? 'found' : 'not found');
       if (nodeState?.output_data) {
         try {
           const output = JSON.parse(nodeState.output_data);
+          console.log(`[getAllNodeOutputs] ${node.name} parsed output:`, output);
           if (Array.isArray(output) && output.length > 0) {
             if (Array.isArray(output[0]) && output[0].length > 0) {
               outputs[node.name] = output[0][0];
+              console.log(`[getAllNodeOutputs] ${node.name} set from executionData`);
             }
           }
         } catch (err) {
@@ -198,10 +208,12 @@ export function getAllNodeOutputs(
     }
 
     // Try real-time output
+    console.log(`[getAllNodeOutputs] ${node.name} node.output:`, node.output);
     if (node.output && !outputs[node.name]) {
       if (Array.isArray(node.output) && node.output.length > 0) {
         if (Array.isArray(node.output[0]) && node.output[0].length > 0) {
           outputs[node.name] = node.output[0][0];
+          console.log(`[getAllNodeOutputs] ${node.name} set from node.output`);
         }
       }
     }

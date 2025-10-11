@@ -24,6 +24,7 @@ import { useConfigWebSocket } from "@/hooks/useConfigWebSocket";
 import { useDragConnection, type PortType } from "@/hooks/useDragConnection";
 import { cn } from "@/lib/utils";
 import { useFlow, useGitStatus, useAddNode } from "@/store/flows";
+import { useQueryClient } from "@tanstack/react-query";
 import { configApi } from "@/api/config";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
@@ -212,6 +213,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
   const { data: loadedWorkflow } = useFlow(flowId || "");
   const { data: gitStatus } = useGitStatus(flowId);
+  const queryClient = useQueryClient();
 
   // Use provided workflowData or loaded workflow
   const workflow = workflowData || loadedWorkflow;
@@ -306,6 +308,42 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       }
     }
   }, [lastMessage, workflow]);
+
+  // Update workflow nodes with outputs from WebSocket execution data
+  useEffect(() => {
+    if (!lastMessage || !workflow || !flowId) return;
+
+    // Only process node execution finished messages
+    if (lastMessage.type === "node.execution.finished" || lastMessage.type === "node.execution.pinned") {
+      const nodeId = lastMessage.nodeId;
+      const output = lastMessage.output;
+
+      console.log('[FlowEditor] Saving node output to workflow:', nodeId, output);
+
+      // Find the node in workflow
+      const nodeIndex = workflow.nodes.findIndex((n: any) => n.id === nodeId);
+      if (nodeIndex === -1) {
+        console.warn('[FlowEditor] Node not found in workflow:', nodeId);
+        return;
+      }
+
+      // Update the node's output field
+      const updatedNodes = [...workflow.nodes];
+      updatedNodes[nodeIndex] = {
+        ...updatedNodes[nodeIndex],
+        output,
+      };
+
+      const updatedWorkflow = {
+        ...workflow,
+        nodes: updatedNodes,
+      };
+
+      // Update React Query cache directly (don't trigger API call)
+      queryClient.setQueryData(["workflow", flowId], updatedWorkflow);
+      console.log('[FlowEditor] Updated workflow cache with node output');
+    }
+  }, [lastMessage, workflow, flowId, queryClient]);
 
   // Canvas ref for native event listeners
   const canvasRef = useRef<HTMLDivElement>(null);

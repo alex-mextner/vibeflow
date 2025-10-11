@@ -93,11 +93,17 @@ export const ExpressionPreview: React.FC<ExpressionPreviewProps> = ({
     );
   }
 
+  // Debug logging
+  console.log('[ExpressionPreview] Evaluating expression, context.$json:', context.$json);
+  console.log('[ExpressionPreview] context.$node:', context.$node);
+  console.log('[ExpressionPreview] Template parts:', parts);
+
   // Evaluate all parts
   const renderedParts = parts.map((part, index) => {
     if (part.isExpression) {
       const result = evaluateExpression(part.content, context);
       const displayValue = result === undefined ? 'undefined' : String(result);
+      console.log(`[ExpressionPreview] Expression "${part.content}" evaluated to:`, result);
 
       return (
         <span

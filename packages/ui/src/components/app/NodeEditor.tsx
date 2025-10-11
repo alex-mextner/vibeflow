@@ -568,57 +568,32 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const expressionExecutionContext: ExecutionContextData | undefined = useMemo(() => {
     if (!node || !workflow) return undefined;
 
-    // Get display output INSIDE useMemo to ensure reactivity
-    // Priority: node.output (real-time) > executionData (viewing execution) > pinData (pinned)
-    let displayOutput = node?.output;
+    // SIMPLE SOLUTION: Use node.input directly!
+    // node.input is the INPUT of current node = OUTPUT of previous node
+    // This is exactly what we need for expression preview
+    console.log('[NodeEditor] Building expression context, node.input:', node.input);
 
-    // If in execution mode and no real-time output, load from executionData
-    if (!displayOutput && executionMode && executionData && node) {
-      const nodeState = executionData.nodeStates.find((state) => state.node_name === node.name);
-      if (nodeState?.output_data) {
-        try {
-          displayOutput = JSON.parse(nodeState.output_data);
-        } catch (err) {
-          console.error("Failed to parse execution output:", err);
-        }
-      }
-    }
-
-    // Fallback to pinData
-    if (!displayOutput) {
-      displayOutput = workflow?.pinData?.[node?.name || ""];
-    }
-
-    // Use displayOutput (INPUT of current node = OUTPUT of previous node) as prevNodeOutput
     let prevNodeOutput: Record<string, any> | undefined = undefined;
 
-    console.log('[NodeEditor] displayOutput:', displayOutput);
+    // Extract prevNodeOutput from node.input
+    if (node.input && Array.isArray(node.input)) {
+      // node.input can be in two formats:
+      // 1. [{json: {...}, pairedItem: {...}}] (from WebSocket)
+      // 2. [[{json: {...}, pairedItem: {...}}]] (from execution data)
 
-    if (displayOutput && Array.isArray(displayOutput) && displayOutput.length > 0) {
-      console.log('[NodeEditor] displayOutput is array, length:', displayOutput.length);
-      console.log('[NodeEditor] displayOutput[0]:', displayOutput[0]);
-
-      if (Array.isArray(displayOutput[0]) && displayOutput[0].length > 0) {
-        const firstOutput = displayOutput[0]?.[0];
-        console.log('[NodeEditor] displayOutput[0][0]:', firstOutput);
-
-        // Check if it's another nested array (from execution viewer)
-        if (Array.isArray(firstOutput) && firstOutput.length > 0) {
-          console.log('[NodeEditor] displayOutput[0][0][0]:', firstOutput[0]);
-          prevNodeOutput = firstOutput[0]?.json;
-        } else {
-          // Direct item structure
-          prevNodeOutput = firstOutput?.json;
-        }
-        console.log('[NodeEditor] Extracted prevNodeOutput:', prevNodeOutput);
+      let firstItem;
+      if (Array.isArray(node.input[0])) {
+        // Format 2: nested array
+        firstItem = node.input[0][0];
+      } else {
+        // Format 1: flat array
+        firstItem = node.input[0];
       }
-    }
 
-    // Fallback to getPrevNodeOutput if displayOutput not available
-    if (!prevNodeOutput) {
-      console.log('[NodeEditor] No prevNodeOutput from displayOutput, trying getPrevNodeOutput');
-      prevNodeOutput = getPrevNodeOutput(node, workflow, executionData);
-      console.log('[NodeEditor] getPrevNodeOutput returned:', prevNodeOutput);
+      if (firstItem?.json) {
+        prevNodeOutput = firstItem.json;
+        console.log('[NodeEditor] Extracted prevNodeOutput from node.input:', prevNodeOutput);
+      }
     }
 
     // Get all node outputs for $node['Name'] access
