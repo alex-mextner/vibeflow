@@ -397,7 +397,7 @@ const server = Bun.serve({
     // Edge operations: /configs/:workflowId/edges/:fromNode/:toNode
     const edgeMatch = url.pathname.match(/^\/configs\/([^/]+)\/edges\/([^/]+)\/([^/]+)$/);
     if (edgeMatch) {
-      const [, workflowId, fromNode, toNode] = edgeMatch;
+      const [, workflowId, fromNode, toNode] = edgeMatch.map(decodeURIComponent);
 
       if (method === "POST") {
         try {

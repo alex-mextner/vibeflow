@@ -1,0 +1,171 @@
+{
+	"id": "ai-news-monitor",
+	"name": "AI News Monitor",
+	"nodes": [
+		{
+			"id": "node-1760210700209-qbgaqtj0n",
+			"name": "Start Monitor",
+			"type": "n8n-nodes-base.webhook",
+			"typeVersion": 1,
+			"position": [
+				250,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210702176-l8tqbwy3v",
+			"name": "Search News",
+			"type": "@brave/n8n-nodes-brave-search.braveSearch",
+			"typeVersion": 1,
+			"position": [
+				450,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210704259-8bos2wwbc",
+			"name": "Process in Batches",
+			"type": "n8n-nodes-base.splitInBatches",
+			"typeVersion": 1,
+			"position": [
+				650,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210716095-wjukl11js",
+			"name": "Fetch Article",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				850,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210717564-4nsno4mav",
+			"name": "AI Analysis",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				1050,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210766548-zlry1zjmd",
+			"name": "Check Relevance",
+			"type": "n8n-nodes-base.if",
+			"typeVersion": 1,
+			"position": [
+				1250,
+				300
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210768639-9iuuvzvx9",
+			"name": "Send to Telegram",
+			"type": "n8n-nodes-base.telegram",
+			"typeVersion": 1,
+			"position": [
+				1440,
+				200
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760210770247-9lnuuzrf1",
+			"name": "Archive Low Priority",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				1440,
+				400
+			],
+			"parameters": {}
+		}
+	],
+	"connections": {
+		"Start Monitor": {
+			"main": [
+				[
+					{
+						"node": "Search News",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Search News": {
+			"main": [
+				[
+					{
+						"node": "Process in Batches",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Process in Batches": {
+			"main": [
+				[
+					{
+						"node": "Fetch Article",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Fetch Article": {
+			"main": [
+				[
+					{
+						"node": "AI Analysis",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"AI Analysis": {
+			"main": [
+				[
+					{
+						"node": "Check Relevance",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Check Relevance": {
+			"main": [
+				[
+					{
+						"node": "Send to Telegram",
+						"type": "main",
+						"index": 0
+					}
+				],
+				[
+					{
+						"node": "Archive Low Priority",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
+	"active": false,
+	"settings": {}
+}

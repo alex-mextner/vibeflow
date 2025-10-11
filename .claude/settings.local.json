@@ -23,7 +23,9 @@
       "Bash(head:*)",
       "Bash(tail:*)",
       "Bash(xargs ps:*)",
-      "Bash(awk:*)"
+      "Bash(awk:*)",
+      "mcp__vibeflow-flow-editor__add_node",
+      "mcp__vibeflow-flow-editor__add_connection"
     ],
     "deny": [],
     "ask": []

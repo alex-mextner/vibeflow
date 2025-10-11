@@ -238,15 +238,14 @@ export class FlowManager {
     sourceIndex: number = 0,
     targetIndex: number = 0,
   ): Promise<{ success: boolean }> {
-    const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/connections`, {
+    const encodedSource = encodeURIComponent(source);
+    const encodedTarget = encodeURIComponent(target);
+    const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/edges/${encodedSource}/${encodedTarget}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        source,
-        target,
-        sourceIndex,
-        targetIndex,
-        type: 'main', // Default to main connection type
+        outputIndex: sourceIndex,
+        inputIndex: targetIndex,
       }),
     });
 
@@ -268,16 +267,10 @@ export class FlowManager {
     sourceIndex: number = 0,
     targetIndex: number = 0,
   ): Promise<{ success: boolean }> {
-    const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/connections`, {
+    const encodedSource = encodeURIComponent(source);
+    const encodedTarget = encodeURIComponent(target);
+    const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/edges/${encodedSource}/${encodedTarget}`, {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        source,
-        target,
-        sourceIndex,
-        targetIndex,
-        type: 'main',
-      }),
     });
 
     if (!response.ok) {
