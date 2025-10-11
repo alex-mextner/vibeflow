@@ -314,11 +314,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // Local history for undo/redo
   const localHistory = useLocalHistory();
 
-  // Clear history when switching workflows
+  // Clear history and reset pan when switching workflows
   useEffect(() => {
     if (flowId) {
       console.log('[FlowEditor] Clearing history for flowId:', flowId);
       localHistory.clear();
+      setHasInitializedPan(false); // Reset pan initialization to trigger re-centering
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flowId]); // Only depend on flowId, not localHistory
