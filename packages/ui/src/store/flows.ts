@@ -26,6 +26,7 @@ export const useFlows = () => {
       const workflows = await configApi.getWorkflows();
       return workflows.map(workflowToFlow);
     },
+    refetchOnMount: true, // Always fetch fresh data when FlowsPage mounts
   });
 };
 
