@@ -13,11 +13,17 @@ export interface N8nWorkflow {
   pinData?: any;
   tags?: string[];
   drawings?: DrawingsData;
+  belongsTo?: string; // Parent workflow ID if this is a subflow
 }
 
 export const configApi = {
-  async getWorkflows(): Promise<N8nWorkflow[]> {
-    const response = await fetch(`${CONFIG_API_URL}/configs`);
+  async getWorkflows(options?: { belongsTo?: string | null }): Promise<N8nWorkflow[]> {
+    const params = new URLSearchParams();
+    if (options?.belongsTo !== undefined) {
+      params.set('belongsTo', options.belongsTo === null ? '' : options.belongsTo);
+    }
+    const url = `${CONFIG_API_URL}/configs${params.toString() ? `?${params}` : ''}`;
+    const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`Failed to fetch workflows: ${response.statusText}`);
     }

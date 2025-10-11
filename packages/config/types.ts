@@ -75,6 +75,7 @@ export interface N8nWorkflow {
 	pinData?: N8nPinData;
 	tags?: string[];
 	drawings?: DrawingsData;
+	belongsTo?: string; // Parent workflow ID if this is a subflow
 }
 
 export interface ValidationError {

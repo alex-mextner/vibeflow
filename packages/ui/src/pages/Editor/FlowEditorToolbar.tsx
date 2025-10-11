@@ -82,9 +82,14 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
   };
 
   if (position === "left") {
+    // Subflows are always active, don't show toggle
+    const isSubflow = !!workflow?.belongsTo;
+
     return (
       <>
-        <Toggle checked={workflow?.active ?? false} onChange={handleToggleActive} />
+        {!isSubflow && (
+          <Toggle checked={workflow?.active ?? false} onChange={handleToggleActive} />
+        )}
         <InlineEdit
           value={workflow?.name ?? flowName ?? "Untitled flow"}
           onChange={handleNameChange}

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { HiOutlineMapPin } from "react-icons/hi2";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useNavigate } from "react-router-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Button } from "../ui/button";
 import { InlineEdit } from "../ui/inline-edit";
@@ -24,6 +25,78 @@ import { ExpressionEditor, type ExecutionContextData } from "./ExpressionEditor"
 import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/executionContext";
 import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 import { FilterParameter } from "./FilterParameter";
+import { configApi, type N8nWorkflow } from "@/api/config";
+
+// Workflow selector component for ExecuteWorkflow node
+interface WorkflowSelectorProps {
+  value: string;
+  onChange: (value: string) => void;
+  isDark?: boolean;
+}
+
+const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, isDark }) => {
+  const [workflows, setWorkflows] = useState<N8nWorkflow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const loadWorkflows = async () => {
+      try {
+        // Load all workflows (for now, later we can filter by belongsTo)
+        const allWorkflows = await configApi.getWorkflows();
+        setWorkflows(allWorkflows);
+      } catch (error) {
+        console.error('Failed to load workflows:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadWorkflows();
+  }, []);
+
+  const handleGoToSubflow = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (value) {
+      navigate(`/flows/${value}`);
+    }
+  }, [value, navigate]);
+
+  if (loading) {
+    return (
+      <div className={`text-xs px-2 py-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+        Loading workflows...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Select workflow..." />
+        </SelectTrigger>
+        <SelectContent className="z-[200]">
+          {workflows.map((workflow) => (
+            <SelectItem key={workflow.id} value={workflow.id}>
+              {workflow.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {value && (
+        <button
+          type="button"
+          onClick={handleGoToSubflow}
+          className="flex-shrink-0 w-8 h-8 rounded border border-gray-300 hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800 flex items-center justify-center transition-colors"
+          title="Go to subflow"
+        >
+          →
+        </button>
+      )}
+    </div>
+  );
+};
 
 // Recursive parameter form component
 interface ParameterFormProps {
@@ -274,6 +347,18 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
                         ))}
                       </SelectContent>
                     </Select>
+                  );
+                }
+
+                // Special handling for workflowId parameter in ExecuteWorkflow node
+                // Load workflows dynamically from config server
+                if (key === "workflowId" && property?.typeOptions?.loadWorkflowOptions) {
+                  return (
+                    <WorkflowSelector
+                      value={value}
+                      onChange={(newValue) => onChange(path, newValue)}
+                      isDark={isDark}
+                    />
                   );
                 }
 

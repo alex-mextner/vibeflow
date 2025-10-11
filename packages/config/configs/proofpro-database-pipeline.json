@@ -2615,6 +2615,22 @@
 					"name": "OpenRouter account"
 				}
 			}
+		},
+		{
+			"name": "Sticky Note 1",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				486,
+				-1462
+			],
+			"parameters": {
+				"content": "# Sticker\nDouble click",
+				"color": 5,
+				"width": 240,
+				"height": 160
+			},
+			"typeVersion": 1,
+			"id": "d6cfa5f8-b46f-40c2-8f49-2033aa0bfed3"
 		}
 	],
 	"pinData": {

@@ -154,7 +154,19 @@ const server = Bun.serve({
 
     // GET /configs - list all workflows
     if (url.pathname === "/configs" && method === "GET") {
-      const workflows = manager.list();
+      let workflows = manager.list();
+
+      // Filter by belongsTo if query parameter is provided
+      const belongsToParam = url.searchParams.get("belongsTo");
+      if (belongsToParam !== null) {
+        if (belongsToParam === "" || belongsToParam === "null") {
+          // Filter for root workflows (no parent)
+          workflows = workflows.filter(w => !w.belongsTo);
+        } else {
+          // Filter for specific parent
+          workflows = workflows.filter(w => w.belongsTo === belongsToParam);
+        }
+      }
 
       // Enrich with metadata from database
       const workflowsWithMetadata = workflows.map(workflow => {

@@ -44,6 +44,8 @@ import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawin
 import { useDrawingTool } from "../../hooks/useDrawingTool";
 import { SimpleContextMenu } from "./components/SimpleContextMenu";
 import { HotkeysDialog } from "./components/HotkeysDialog";
+import { ExtractToSubflowDialog } from "./components/ExtractToSubflowDialog";
+import { extractToSubflow, validateSubflowExtraction } from "@/utils/extractToSubflow";
 
 import "./FlowEditor.css";
 
@@ -420,8 +422,16 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   const [nodesPaletteOpen, setNodesPaletteOpen] = useState(false);
   const addNodeMutation = useAddNode();
 
+  // Saved selection for context menu (to preserve multi-selection)
+  const [savedSelection, setSavedSelection] = useState<Set<string> | null>(null);
+
   // Hotkeys dialog state
   const [hotkeysDialogOpen, setHotkeysDialogOpen] = useState(false);
+
+  // Extract to Subflow dialog state
+  const [extractToSubflowDialogOpen, setExtractToSubflowDialogOpen] = useState(false);
+  const [extractToSubflowError, setExtractToSubflowError] = useState<string | null>(null);
+  const [extractToSubflowNodeIds, setExtractToSubflowNodeIds] = useState<string[]>([]);
 
   // Node metadata cache (outputs, inputs, etc.)
   const [nodeMetadata, setNodeMetadata] = useState<Record<string, { outputs?: string[]; inputs?: string[] }>>({});
@@ -2500,6 +2510,87 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     }
   }, [workflow, flowId, selectedNodes, generateUniqueNodeNameFromExisting, addNodeMutation]);
 
+  // Extract to Subflow - open dialog with validation
+  const handleExtractToSubflow = useCallback(() => {
+    if (!workflow || !flowId) return;
+
+    // Use saved selection if available (from context menu), otherwise current selection
+    const nodesToExtract = savedSelection || selectedNodes;
+
+    if (nodesToExtract.size < 2) {
+      toast.error('Select at least 2 nodes to extract');
+      return;
+    }
+
+    const selectedNodeIds = Array.from(nodesToExtract);
+    const validation = validateSubflowExtraction(workflow, selectedNodeIds);
+
+    if (!validation.valid) {
+      // Show validation error as toast, don't open dialog
+      toast.error(validation.error || 'Cannot extract to subflow');
+      return;
+    }
+
+    // Validation passed, save node IDs and open dialog
+    setExtractToSubflowNodeIds(selectedNodeIds);
+    setExtractToSubflowError(null);
+    setExtractToSubflowDialogOpen(true);
+  }, [workflow, flowId, selectedNodes, savedSelection]);
+
+  // Confirm extraction after dialog
+  const handleConfirmExtractToSubflow = useCallback(async (subflowName: string) => {
+    if (!workflow || !flowId || extractToSubflowNodeIds.length === 0) return;
+
+    try {
+      const result = await extractToSubflow({
+        workflowId: flowId,
+        workflow,
+        selectedNodeIds: extractToSubflowNodeIds,
+        subflowName,
+      });
+
+      if (result.success && result.subflowId) {
+        toast.success(`Created ${subflowName}`);
+
+        // Clear selection and saved selection
+        setSelectedNodes(new Set());
+        setSavedSelection(null);
+        setExtractToSubflowNodeIds([]);
+
+        // Close dialog
+        setExtractToSubflowDialogOpen(false);
+
+        // Refresh workflow
+        await queryClient.invalidateQueries({ queryKey: ['workflow', flowId] });
+        await queryClient.invalidateQueries({ queryKey: ['workflows'] });
+
+        // Open the new subflow in editor after a brief delay
+        setTimeout(() => {
+          window.location.href = `/flows/${result.subflowId}`;
+        }, 500);
+      } else {
+        toast.error(`Failed to extract subflow: ${result.error}`);
+      }
+    } catch (error) {
+      console.error('Failed to extract subflow:', error);
+      toast.error('Failed to extract subflow');
+    }
+  }, [workflow, flowId, extractToSubflowNodeIds, queryClient]);
+
+  // Determine if current selection can be extracted to subflow
+  const canExtractToSubflow = useMemo(() => {
+    if (!workflow) return false;
+
+    // Use saved selection if available (from context menu), otherwise current selection
+    const nodesToCheck = savedSelection || selectedNodes;
+
+    if (nodesToCheck.size < 2) return false;
+
+    const selectedNodeIds = Array.from(nodesToCheck);
+    const validation = validateSubflowExtraction(workflow, selectedNodeIds);
+    return validation.valid;
+  }, [workflow, selectedNodes, savedSelection]);
+
   // Keyboard shortcuts
   useHotkeys("shift+0", () => {
     setZoom(1);
@@ -2772,6 +2863,19 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     },
     { enableOnFormTags: false, enabled: !readonly },
     [handleCreateSticky, readonly],
+  );
+
+  // Extract to Subflow: Cmd+Shift+G
+  useHotkeys(
+    "mod+shift+g",
+    (e) => {
+      if (!readonly && selectedNodes.size >= 2) {
+        e.preventDefault();
+        handleExtractToSubflow();
+      }
+    },
+    { enableOnFormTags: false, enabled: !readonly },
+    [readonly, selectedNodes, handleExtractToSubflow],
   );
 
   // Open nodes palette: A (Add node)
@@ -3505,10 +3609,19 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                   hasSelection={isSelected || selectedNodes.has(nodeId)}
                   disabled={isDragging}
                   onOpenChange={(open) => {
-                    // Select node when context menu opens
-                    if (open && !selectedNodes.has(nodeId)) {
-                      setSelectedNodes(new Set([nodeId]));
-                      setSelectedConnections(new Set());
+                    if (open) {
+                      // Save current selection before opening context menu
+                      setSavedSelection(new Set(selectedNodes));
+
+                      // If right-clicked node is not in selection, select only it
+                      if (!selectedNodes.has(nodeId)) {
+                        setSelectedNodes(new Set([nodeId]));
+                        setSelectedConnections(new Set());
+                      }
+                      // Otherwise keep the multi-selection
+                    } else {
+                      // Clear saved selection when menu closes
+                      setSavedSelection(null);
                     }
                   }}
                   onDelete={() => {
@@ -3532,6 +3645,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       handleDuplicate();
                     }
                   }}
+                  onExtractToSubflow={() => {
+                    if (!readonly) {
+                      handleExtractToSubflow();
+                    }
+                  }}
+                  canExtractToSubflow={canExtractToSubflow}
                 >
                   <div
                     data-node-id={nodeId}
@@ -3827,6 +3946,14 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           <NodesPalette onSelectNode={handleSelectNode} />
         </SheetContent>
       </Sheet>
+
+      {/* Extract to Subflow Dialog */}
+      <ExtractToSubflowDialog
+        open={extractToSubflowDialogOpen}
+        onOpenChange={setExtractToSubflowDialogOpen}
+        onConfirm={handleConfirmExtractToSubflow}
+        validationError={extractToSubflowError}
+      />
 
       {/* Hotkeys Dialog */}
       <HotkeysDialog open={hotkeysDialogOpen} onOpenChange={setHotkeysDialogOpen} />

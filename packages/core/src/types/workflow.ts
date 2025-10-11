@@ -77,6 +77,7 @@ export interface IWorkflowBase {
     templateCredsSetupCompleted?: boolean;
   };
   pinData?: { [nodeName: string]: INodeExecutionData[] };
+  belongsTo?: string; // Parent workflow ID if this is a subflow
 }
 
 export interface IRunExecutionData {

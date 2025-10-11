@@ -3,21 +3,6 @@
 	"name": "Test pins",
 	"nodes": [
 		{
-			"name": "Code",
-			"type": "n8n-nodes-base.code",
-			"position": [
-				700,
-				-860
-			],
-			"parameters": {
-				"mode": "runOnceForAllItems",
-				"language": "javaScript",
-				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    a: 1,\n    b: 2,\n    c: 3\n  }\n}"
-			},
-			"typeVersion": 1,
-			"id": "9425af49-3046-4523-a334-2b0b73700ddd"
-		},
-		{
 			"name": "Webhook",
 			"type": "n8n-nodes-base.webhook",
 			"position": [
@@ -68,25 +53,10 @@
 			"id": "ca6878da-1622-438e-bba2-7365a08b00c2"
 		},
 		{
-			"name": "Code 1",
-			"type": "n8n-nodes-base.code",
-			"position": [
-				980,
-				-860
-			],
-			"parameters": {
-				"mode": "runOnceForAllItems",
-				"language": "javaScript",
-				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json,\n    addition: true,\n  }\n}"
-			},
-			"typeVersion": 1,
-			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
-		},
-		{
 			"name": "If",
 			"type": "n8n-nodes-base.if",
 			"position": [
-				1300,
+				880,
 				-860
 			],
 			"parameters": {
@@ -100,39 +70,45 @@
 			"name": "Execute Workflow",
 			"type": "n8n-nodes-base.executeWorkflow",
 			"position": [
-				1560,
+				1140,
 				-860
 			],
 			"parameters": {},
 			"typeVersion": 1,
 			"id": "dd6e1577-8458-4a69-8b2f-6b43b4ced287"
+		},
+		{
+			"id": "1111b2df-8b26-416b-8816-eb438f0484db",
+			"name": "New Subflow",
+			"type": "n8n-nodes-base.executeWorkflow",
+			"typeVersion": 1,
+			"position": [
+				720,
+				-860
+			],
+			"parameters": {
+				"source": "database",
+				"workflowId": "new-subflow",
+				"mode": "once",
+				"options": {
+					"waitForSubWorkflow": true
+				}
+			}
 		}
 	],
 	"connections": {
-		"Code": {
-			"main": [
-				[
-					{
-						"node": "Code 1",
-						"type": "main",
-						"index": 0
-					}
-				],
-				[]
-			]
-		},
 		"Webhook": {
 			"main": [
 				[
 					{
-						"node": "Code",
+						"node": "New Subflow",
 						"type": "main",
 						"index": 0
 					}
 				]
 			]
 		},
-		"Code 1": {
+		"New Subflow": {
 			"main": [
 				[
 					{

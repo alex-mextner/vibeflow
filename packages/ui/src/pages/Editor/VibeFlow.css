@@ -158,6 +158,10 @@
   color: var(--text-secondary);
 }
 
+.submenu-item.has-children {
+  justify-content: flex-start;
+}
+
 .aux-menu {
   display: flex;
   flex-direction: column;

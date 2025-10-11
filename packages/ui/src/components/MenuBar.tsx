@@ -1,17 +1,113 @@
+import { useState, useMemo } from "react";
 import { HiEllipsisHorizontal, HiOutlineBars3, HiPlus } from "react-icons/hi2";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { useFlows, getFlowsCount, getLastFlows } from "@/store/flows";
+import { useFlows, getFlowsCount, type Flow } from "@/store/flows";
 
 interface MenuBarProps {
   collapsed: boolean;
   onToggle: () => void;
 }
 
+interface FlowTreeNode {
+  flow: Flow;
+  children: FlowTreeNode[];
+}
+
+// Build tree structure from flows
+function buildFlowTree(flows: Flow[]): FlowTreeNode[] {
+  const flowMap = new Map<string, Flow>();
+  const roots: FlowTreeNode[] = [];
+
+  // Index all flows
+  for (const flow of flows) {
+    flowMap.set(flow.id, flow);
+  }
+
+  // Build tree recursively
+  function buildNode(flow: Flow): FlowTreeNode {
+    const children = flows.filter((f) => f.belongsTo === flow.id).map((child) => buildNode(child));
+
+    return { flow, children };
+  }
+
+  // Find root flows (no belongsTo or belongsTo not found)
+  for (const flow of flows) {
+    const belongsTo = flow.belongsTo;
+    if (!belongsTo || !flowMap.has(belongsTo)) {
+      roots.push(buildNode(flow));
+    }
+  }
+
+  return roots;
+}
+
 export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
   const { data: flows = [] } = useFlows();
   const flowsCount = getFlowsCount(flows);
-  const lastFlows = getLastFlows(flows);
+
+  // Build tree and get last 3 root flows
+  const flowTree = useMemo(() => buildFlowTree(flows), [flows]);
+  const lastFlows = useMemo(() => flowTree.slice(-3), [flowTree]);
+
+  // Track expanded flows
+  const [expandedFlows, setExpandedFlows] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem("vibeflow-sidebar-expanded-flows");
+    return saved ? new Set(JSON.parse(saved)) : new Set();
+  });
+
+  const toggleExpand = (flowId: string) => {
+    setExpandedFlows((prev) => {
+      const next = new Set(prev);
+      if (next.has(flowId)) {
+        next.delete(flowId);
+      } else {
+        next.add(flowId);
+      }
+      localStorage.setItem("vibeflow-sidebar-expanded-flows", JSON.stringify(Array.from(next)));
+      return next;
+    });
+  };
+
+  // Render flow node with children recursively
+  const renderFlowNode = (
+    node: FlowTreeNode,
+    expanded: Set<string>,
+    onToggle: (id: string) => void,
+    depth: number = 0,
+  ): React.ReactNode => {
+    const hasChildren = node.children.length > 0;
+    const isExpanded = expanded.has(node.flow.id);
+
+    return (
+      <div key={node.flow.id}>
+        <NavLink
+          to={`/flows/${node.flow.id}`}
+          className={({ isActive }) => cn("submenu-item", isActive && "active", hasChildren && "has-children")}
+          style={{ paddingLeft: `${depth * 16}px`, display: "flex", alignItems: "center", gap: "4px" }}
+        >
+          {hasChildren && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggle(node.flow.id);
+              }}
+              className="text-xs"
+              style={{ marginRight: "4px" }}
+            >
+              {isExpanded ? "▼" : "▶"}
+            </button>
+          )}
+          {node.flow.name}
+        </NavLink>
+        {isExpanded && hasChildren && (
+          <>{node.children.map((child) => renderFlowNode(child, expanded, onToggle, depth + 1))}</>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className={cn("menu-bar", collapsed && "collapsed")}>
@@ -38,15 +134,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
             </div>
           </NavLink>
           {lastFlows.length > 0 ? (
-            lastFlows.map((flow) => (
-              <NavLink
-                key={flow.id}
-                to={`/flows/${flow.id}`}
-                className={({ isActive }) => cn("submenu-item", isActive && "active")}
-              >
-                {flow.name}
-              </NavLink>
-            ))
+            lastFlows.map((node) => renderFlowNode(node, expandedFlows, toggleExpand))
           ) : (
             <div className="submenu-item text-gray-500">No flows found</div>
           )}

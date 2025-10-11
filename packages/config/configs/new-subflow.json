@@ -1,0 +1,82 @@
+{
+	"id": "new-subflow",
+	"name": "Test pings Subflow",
+	"nodes": [
+		{
+			"id": "192c05e9-ad61-449c-9e96-096ab20a2aae",
+			"name": "When Called by Another Workflow",
+			"type": "n8n-nodes-base.executeWorkflowTrigger",
+			"typeVersion": 1,
+			"position": [
+				500,
+				-860
+			],
+			"parameters": {
+				"mode": "acceptAll"
+			}
+		},
+		{
+			"name": "Code",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				700,
+				-860
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    a: 1,\n    b: 2,\n    c: 3\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "9425af49-3046-4523-a334-2b0b73700ddd"
+		},
+		{
+			"name": "Code 1",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				980,
+				-860
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    date: new Date(),\n    ts: Date.now(),\n    all: $input.all(),\n    json: $json,\n    addition: true,\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
+		}
+	],
+	"connections": {
+		"When Called by Another Workflow": {
+			"main": [
+				[
+					{
+						"node": "Code",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Code": {
+			"main": [
+				[
+					{
+						"node": "Code 1",
+						"type": "main",
+						"index": 0
+					}
+				],
+				[]
+			]
+		},
+		"Code 1": {
+			"main": [
+				[]
+			]
+		}
+	},
+	"active": true,
+	"settings": {},
+	"belongsTo": "untitled-flow"
+}

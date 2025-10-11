@@ -65,6 +65,9 @@ export class ExecuteWorkflow extends Node {
             source: ['database'],
           },
         },
+        typeOptions: {
+          loadWorkflowOptions: true, // Enable workflow dropdown selector in UI
+        },
         description: 'The ID of the workflow to execute',
       },
       {

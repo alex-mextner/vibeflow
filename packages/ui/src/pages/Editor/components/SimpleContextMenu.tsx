@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, memo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Scissors, Trash2, Files, Plus, ClipboardPaste, CheckSquare, Keyboard } from "lucide-react";
+import { Copy, Scissors, Trash2, Files, Plus, ClipboardPaste, CheckSquare, Keyboard, BoxSelect } from "lucide-react";
 
 /**
  * SimpleContextMenu - Custom context menu implementation without Radix UI
@@ -47,11 +47,13 @@ export interface SimpleContextMenuProps {
   onSelectAll?: () => void;
   onShowHotkeys?: () => void;
   onDeleteConnection?: () => void;
+  onExtractToSubflow?: () => void;
   onOpenChange?: (open: boolean) => void;
   hasSelection?: boolean;
   canPaste?: boolean;
   connectionUnderCursor?: string | null;
   disabled?: boolean;
+  canExtractToSubflow?: boolean;
 }
 
 interface MenuPosition {
@@ -72,10 +74,12 @@ export const SimpleContextMenu = memo(function SimpleContextMenu({
   onSelectAll,
   onShowHotkeys,
   onDeleteConnection,
+  onExtractToSubflow,
   onOpenChange,
   canPaste = false,
   connectionUnderCursor = null,
   disabled = false,
+  canExtractToSubflow = false,
 }: SimpleContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition>({ x: 0, y: 0 });
@@ -220,6 +224,19 @@ export const SimpleContextMenu = memo(function SimpleContextMenu({
                 <span>Duplicate</span>
                 <span className="ml-auto text-xs text-muted-foreground">⌘D</span>
               </button>
+              {canExtractToSubflow && (
+                <>
+                  <div className="h-px bg-border -mx-1 my-1" />
+                  <button
+                    onClick={() => handleItemClick(onExtractToSubflow)}
+                    className="relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <BoxSelect className="w-4 h-4" />
+                    <span>Extract to Subflow</span>
+                    <span className="ml-auto text-xs text-muted-foreground">⌘⇧G</span>
+                  </button>
+                </>
+              )}
               <div className="h-px bg-border -mx-1 my-1" />
               <button
                 onClick={() => handleItemClick(onDelete)}

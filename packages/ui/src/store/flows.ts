@@ -8,6 +8,7 @@ export interface Flow {
   active: boolean;
   createdAt?: number;
   updatedAt?: number;
+  belongsTo?: string; // Parent workflow ID if this is a subflow
 }
 
 // Convert N8nWorkflow to Flow
@@ -17,6 +18,7 @@ const workflowToFlow = (workflow: N8nWorkflow & { createdAt?: number; updatedAt?
   active: workflow.active,
   createdAt: workflow.createdAt,
   updatedAt: workflow.updatedAt,
+  belongsTo: workflow.belongsTo,
 });
 
 // React Query hooks

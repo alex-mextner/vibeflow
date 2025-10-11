@@ -1,4 +1,5 @@
-import React, { memo, useMemo, useCallback, useRef } from "react";
+import React, { memo, useMemo, useCallback, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { INode } from "@repo/config";
 import { BasicNode } from "@/components/app/BasicNode";
 import { AIAgentNode } from "@/components/app/AIAgentNode";
@@ -125,6 +126,13 @@ const WorkflowNodeComponent: React.FC<WorkflowNodeProps> = ({
   const isWebhook = node.type.includes("webhook");
   const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
   const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
+  const isExecuteWorkflow = node.type === "n8n-nodes-base.executeWorkflow";
+
+  const [isHovered, setIsHovered] = useState(false);
+  const navigate = useNavigate();
+
+  // Get subflow ID from ExecuteWorkflow parameters
+  const subflowId = isExecuteWorkflow ? node.parameters?.workflowId : null;
 
   // Memoize connected ports calculation - only recalculate if connections change
   const connectedPorts = useMemo(
@@ -209,6 +217,14 @@ const WorkflowNodeComponent: React.FC<WorkflowNodeProps> = ({
   const variant = getNodeVariant(node.type);
   const showPlayButton = isWebhook && status === "idle";
 
+  const handleGoToSubflow = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (subflowId) {
+      navigate(`/flows/${subflowId}`);
+    }
+  }, [subflowId, navigate]);
+
   return (
     <div
       key={nodeId}
@@ -222,6 +238,8 @@ const WorkflowNodeComponent: React.FC<WorkflowNodeProps> = ({
       }}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       <BasicNode
         variant={variant}
@@ -240,6 +258,33 @@ const WorkflowNodeComponent: React.FC<WorkflowNodeProps> = ({
         dragSourcePortType={dragSourcePortType}
         dragSourceNodeId={dragSourceNodeId}
       />
+      {/* Go to Subflow button for ExecuteWorkflow nodes */}
+      {isExecuteWorkflow && subflowId && isHovered && (
+        <button
+          type="button"
+          onClick={handleGoToSubflow}
+          style={{
+            position: "absolute",
+            top: "-8px",
+            right: "-8px",
+            width: "24px",
+            height: "24px",
+            borderRadius: "50%",
+            border: "1px solid rgba(0, 0, 0, 0.1)",
+            background: "white",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+            fontSize: "14px",
+            zIndex: 20,
+            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.1)",
+          }}
+          title="Go to subflow"
+        >
+          →
+        </button>
+      )}
     </div>
   );
 };

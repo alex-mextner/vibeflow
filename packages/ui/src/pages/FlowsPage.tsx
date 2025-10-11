@@ -1,11 +1,11 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useLayout } from "@/components/Layout";
 import { Toggle } from "@/components/ui/toggle";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useFlows, useUpdateFlow, useDeleteFlow, type Flow, getActiveFlows, getInactiveFlows } from "@/store/flows";
+import { useFlows, useUpdateFlow, useDeleteFlow, type Flow } from "@/store/flows";
 import { configApi } from "@/api/config";
 import {
   AlertDialog,
@@ -22,6 +22,66 @@ import "./FlowsPage.css";
 type SortOption = "name" | "created" | "updated";
 type GroupOption = "status" | "none";
 
+interface FlowTreeNode {
+  flow: Flow;
+  children: FlowTreeNode[];
+  depth: number;
+}
+
+// Build tree structure from flows with belongsTo
+function buildFlowTree(flows: Flow[]): FlowTreeNode[] {
+  const flowMap = new Map<string, Flow>();
+  const roots: FlowTreeNode[] = [];
+
+  // Index all flows
+  for (const flow of flows) {
+    flowMap.set(flow.id, flow);
+  }
+
+  // Build tree recursively
+  function buildNode(flow: Flow, depth: number): FlowTreeNode {
+    const children = flows
+      .filter(f => f.belongsTo === flow.id)
+      .map(child => buildNode(child, depth + 1));
+
+    return { flow, children, depth };
+  }
+
+  // Find root flows (no belongsTo or belongsTo not found)
+  for (const flow of flows) {
+    const belongsTo = flow.belongsTo;
+    if (!belongsTo || !flowMap.has(belongsTo)) {
+      roots.push(buildNode(flow, 0));
+    }
+  }
+
+  return roots;
+}
+
+// Flatten tree to list with depth info
+function flattenTree(tree: FlowTreeNode[], expanded: Set<string>): Array<FlowTreeNode & { hasChildren: boolean; isExpanded: boolean }> {
+  const result: Array<FlowTreeNode & { hasChildren: boolean; isExpanded: boolean }> = [];
+
+  function traverse(node: FlowTreeNode) {
+    const hasChildren = node.children.length > 0;
+    const isExpanded = expanded.has(node.flow.id);
+
+    result.push({ ...node, hasChildren, isExpanded });
+
+    if (isExpanded) {
+      for (const child of node.children) {
+        traverse(child);
+      }
+    }
+  }
+
+  for (const root of tree) {
+    traverse(root);
+  }
+
+  return result;
+}
+
 export function FlowsPage() {
   const { setAppBarLeftContent, setAppBarRightContent } = useLayout();
   const { data: flows = [], isLoading, error } = useFlows();
@@ -29,6 +89,13 @@ export function FlowsPage() {
   const deleteFlow = useDeleteFlow();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingFlowId, setPendingFlowId] = useState<string | null>(null);
+
+  // Expand/collapse state for tree view
+  const [expandedFlows, setExpandedFlows] = useState<Set<string>>(() => {
+    // Load from localStorage
+    const saved = localStorage.getItem('vibeflow-expanded-flows');
+    return saved ? new Set(JSON.parse(saved)) : new Set();
+  });
 
   // Search, sort, and grouping state
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,6 +130,27 @@ export function FlowsPage() {
 
     return result;
   }, [flows, searchQuery, sortBy]);
+
+  // Toggle expand/collapse for a flow
+  const toggleExpand = useCallback((flowId: string) => {
+    setExpandedFlows(prev => {
+      const next = new Set(prev);
+      if (next.has(flowId)) {
+        next.delete(flowId);
+      } else {
+        next.add(flowId);
+      }
+      // Save to localStorage
+      localStorage.setItem('vibeflow-expanded-flows', JSON.stringify(Array.from(next)));
+      return next;
+    });
+  }, []);
+
+  // Build tree structure
+  const flowTree = useMemo(() => buildFlowTree(filteredAndSortedFlows), [filteredAndSortedFlows]);
+
+  // Flatten tree with expand/collapse state
+  const flattenedFlows = useMemo(() => flattenTree(flowTree, expandedFlows), [flowTree, expandedFlows]);
 
   useEffect(() => {
     // Set app bar content
@@ -198,8 +286,9 @@ export function FlowsPage() {
     return <div className="p-4 text-red-500">Error loading flows: {error.message}</div>;
   }
 
-  const activeFlowsList = getActiveFlows(filteredAndSortedFlows);
-  const inactiveFlowsList = getInactiveFlows(filteredAndSortedFlows);
+  // Group flattened flows by active status
+  const activeFlowsList = flattenedFlows.filter(node => node.flow.active);
+  const inactiveFlowsList = flattenedFlows.filter(node => !node.flow.active);
 
   const formatDate = (timestamp?: number) => {
     if (!timestamp) return "—";
@@ -230,12 +319,38 @@ export function FlowsPage() {
     });
   };
 
-  const renderFlowItem = (flow: Flow, isActive: boolean) => {
+  const renderFlowItem = (
+    flow: Flow,
+    isActive: boolean,
+    depth: number = 0,
+    hasChildren: boolean = false,
+    isExpanded: boolean = false
+  ) => {
     const displayName = [flow.name, !flow.name.toLocaleLowerCase().includes("flow") ? "Flow" : ""].filter(Boolean);
+    // Subflows are always active, don't show toggle
+    const isSubflow = !!flow.belongsTo;
 
     return (
-      <div key={flow.id} className="flex items-start gap-2 w-full">
-        <Toggle checked={isActive} onChange={(checked) => handleToggleActive(flow.id, checked)} />
+      <div key={flow.id} className="flex items-start gap-2 w-full" style={{ paddingLeft: `${depth * 24}px` }}>
+        {hasChildren ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              toggleExpand(flow.id);
+            }}
+            className="flex items-center justify-center w-5 h-5 text-[#8C8C8C] hover:text-[var(--text-primary)] transition-colors mt-0.5"
+            aria-label={isExpanded ? "Collapse" : "Expand"}
+          >
+            {isExpanded ? "▼" : "▶"}
+          </button>
+        ) : (
+          // Spacer for alignment
+          <div className="w-5" />
+        )}
+        {!isSubflow && (
+          <Toggle checked={isActive} onChange={(checked) => handleToggleActive(flow.id, checked)} />
+        )}
         <Link
           to={`/flows/${flow.id}`}
           className="no-underline flex-1"
@@ -252,6 +367,7 @@ export function FlowsPage() {
                 letterSpacing: "-0.43px",
               }}
             >
+              {depth > 0 && <span className="text-[#8C8C8C] mr-1">􀉆</span>}
               {displayName.length > 1 ? (
                 <>
                   <span style={{ color: "var(--text-primary)" }}>{displayName[0]}</span>
@@ -334,7 +450,9 @@ export function FlowsPage() {
               </h2>
               <div className="flex flex-col items-start gap-4 w-full">
                 {activeFlowsList.length > 0 ? (
-                  activeFlowsList.map((flow) => renderFlowItem(flow, true))
+                  activeFlowsList.map((node) =>
+                    renderFlowItem(node.flow, true, node.depth, node.hasChildren, node.isExpanded)
+                  )
                 ) : (
                   <p className="text-[#8C8C8C] text-sm">No active flows</p>
                 )}
@@ -358,7 +476,9 @@ export function FlowsPage() {
               </h2>
               <div className="flex flex-col items-start gap-4 w-full">
                 {inactiveFlowsList.length > 0 ? (
-                  inactiveFlowsList.map((flow) => renderFlowItem(flow, false))
+                  inactiveFlowsList.map((node) =>
+                    renderFlowItem(node.flow, false, node.depth, node.hasChildren, node.isExpanded)
+                  )
                 ) : (
                   <p className="text-[#8C8C8C] text-sm">No inactive flows</p>
                 )}
@@ -414,8 +534,10 @@ export function FlowsPage() {
               All Flows
             </h2>
             <div className="flows-grid">
-              {filteredAndSortedFlows.length > 0 ? (
-                filteredAndSortedFlows.map((flow) => renderFlowItem(flow, flow.active))
+              {flattenedFlows.length > 0 ? (
+                flattenedFlows.map((node) =>
+                  renderFlowItem(node.flow, node.flow.active, node.depth, node.hasChildren, node.isExpanded)
+                )
               ) : (
                 <p className="text-[#8C8C8C] text-sm">No flows found</p>
               )}
