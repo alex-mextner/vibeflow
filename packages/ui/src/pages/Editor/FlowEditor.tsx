@@ -124,7 +124,7 @@ const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({ onOpenNodesPalette 
             >
               <path
                 d="M5.82499 24.8511C7.11337 20.3579 9.51582 16.2631 12.8094 12.9464C16.103 9.62973 20.181 7.19875 24.665 5.87904"
-                stroke="black"
+                stroke="currentColor"
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
