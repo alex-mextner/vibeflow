@@ -128,10 +128,19 @@ export const ExpressionPreview: React.FC<ExpressionPreviewProps> = ({
       className={`text-xs mt-1 px-3 py-2 rounded font-mono ${
         isDark ? 'bg-[#1E1E1E]' : 'bg-gray-50'
       }`}
-      style={{ minHeight: '60px' }}
     >
       <div className="text-gray-400 mb-1">Preview:</div>
-      <div>{renderedParts}</div>
+      <div
+        style={{
+          display: '-webkit-box',
+          WebkitLineClamp: 3,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {renderedParts}
+      </div>
     </div>
   );
 };
