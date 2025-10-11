@@ -109,7 +109,7 @@ BRAVE_SEARCH_API_KEY=x_y
 
 ### Frontend (packages/ui)
 
-Navigate to `http://localhost:5173/secrets` to manage secrets via UI.
+Navigate to `http://localhost:7574/secrets` to manage secrets via UI.
 
 ```tsx
 import { useSecrets, useCreateSecret, useDeleteSecret } from "@/store/secrets";
@@ -151,7 +151,7 @@ const apiKey = await getSecret('OPENROUTER_API_KEY');
 
 ### Via UI
 
-1. Open `http://localhost:5173/secrets`
+1. Open `http://localhost:7574/secrets`
 2. Add common secrets (Telegram, OpenRouter, HuggingFace, Brave Search)
 3. Or add custom secrets with uppercase names (e.g., `MY_API_KEY`)
 

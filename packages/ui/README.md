@@ -48,7 +48,7 @@ VITE_SECRETS_API=http://localhost:7577
 bun dev
 ```
 
-Open browser at `http://localhost:5173`
+Open browser at `http://localhost:7574`
 
 ## Project Structure
 
@@ -89,6 +89,7 @@ function App() {
 ```
 
 **Features:**
+
 - Canvas-based node placement
 - Connection lines between nodes
 - Real-time collaboration
@@ -115,6 +116,7 @@ function EditNode() {
 ```
 
 **Features:**
+
 - Syntax highlighting
 - Auto-completion
 - Type checking (TypeScript)
@@ -133,6 +135,7 @@ function Monitor() {
 ```
 
 **Features:**
+
 - Live execution status
 - Node output preview
 - Error highlighting
@@ -426,8 +429,8 @@ await api.delete(`/api/secrets/${key}`);
 ### Port Already in Use
 
 ```bash
-# Kill process on port 5173
-lsof -ti:5173 | xargs kill -9
+# Kill process on port 7574
+lsof -ti:7574 | xargs kill -9
 ```
 
 ### API Connection Failed

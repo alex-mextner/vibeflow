@@ -23,7 +23,7 @@ VibeFlow consists of 5 independent services that work together:
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
 │   packages/ui   │────▶│packages/config  │────▶│  packages/core  │
 │   React UI      │     │  Config Server  │     │  Execution Eng. │
-│   Port: 5173    │     │   Port: 7575    │     │   Port: 7576    │
+│   Port: 7574    │     │   Port: 7575    │     │   Port: 7576    │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
                                │                         │
                                │                         ▼
@@ -61,7 +61,7 @@ Modern React interface for building and managing workflows.
 ```bash
 cd packages/ui
 bun install
-bun dev  # http://localhost:5173
+bun dev  # http://localhost:7574
 ```
 
 ---
@@ -294,7 +294,7 @@ cd packages/ui && bun dev
 
 ### 4. Open Browser
 
-Visit: <http://localhost:5173>
+Visit: <http://localhost:7574>
 
 ---
 
