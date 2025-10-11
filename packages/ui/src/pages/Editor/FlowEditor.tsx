@@ -41,6 +41,7 @@ import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import { DrawingLayer } from "../../components/drawing/DrawingLayer";
 import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
 import { useDrawingTool } from "../../hooks/useDrawingTool";
+import { EditorContextMenu } from "./components/EditorContextMenu";
 
 import "./FlowEditor.css";
 
@@ -2292,6 +2293,146 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     }
   }, [workflow, flowId, lastMouseCanvasPos, pan, zoom, canvasRef, generateUniqueNodeNameFromExisting, addNodeMutation]);
 
+  // Duplicate selected nodes (copy + paste in place with offset)
+  const handleDuplicate = useCallback(async () => {
+    if (!workflow || !flowId || selectedNodes.size === 0) return;
+
+    try {
+      // Get selected nodes data
+      const nodesToDuplicate = workflow.nodes.filter((node) => selectedNodes.has(node.id || node.name));
+
+      if (nodesToDuplicate.length === 0) return;
+
+      // Build set of selected node names for connection filtering
+      const selectedNodeNames = new Set(nodesToDuplicate.map((n) => n.name));
+
+      // Filter connections: only include connections where both source and target are selected
+      const filteredConnections: Record<string, any> = {};
+      for (const [sourceName, sourceConnections] of Object.entries(workflow.connections || {})) {
+        if (!selectedNodeNames.has(sourceName)) continue;
+
+        const filteredSourceConnections: Record<string, any> = {};
+        for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+          const filteredOutputConnections = (outputConnections as any[])
+            .map((connectionGroup: any[]) =>
+              connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node))
+            )
+            .filter((group: any[]) => group.length > 0);
+
+          if (filteredOutputConnections.length > 0) {
+            filteredSourceConnections[outputType] = filteredOutputConnections;
+          }
+        }
+
+        if (Object.keys(filteredSourceConnections).length > 0) {
+          filteredConnections[sourceName] = filteredSourceConnections;
+        }
+      }
+
+      // Build name mapping: old name -> new name
+      const nameMapping: Record<string, string> = {};
+
+      // Pre-generate unique names (synchronously) to avoid race conditions
+      for (const node of nodesToDuplicate) {
+        const uniqueName = generateUniqueNodeNameFromExisting(node.name, workflow.nodes);
+        nameMapping[node.name] = uniqueName;
+        // Update workflow.nodes in-memory so next iteration sees the new name
+        workflow.nodes.push({ ...node, name: uniqueName } as any);
+      }
+
+      // Create nodes with offset position (40px down, 40px right)
+      const duplicatePromises = nodesToDuplicate.map(async (node) => {
+        const uniqueName = nameMapping[node.name];
+        const nodeX = node.position?.[0] ?? 0;
+        const nodeY = node.position?.[1] ?? 0;
+
+        // Offset by 40px, snapped to 20px grid
+        const finalX = Math.round((nodeX + 40) / 20) * 20;
+        const finalY = Math.round((nodeY + 40) / 20) * 20;
+
+        // Load default parameters from config API
+        let defaultParameters: Record<string, unknown> = {};
+        try {
+          const defaultsRes = await fetch(`${CONFIG_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+          if (defaultsRes.ok) {
+            const defaultsData = await defaultsRes.json();
+            defaultParameters = defaultsData.defaults || {};
+          }
+        } catch (error) {
+          console.warn("Failed to load node defaults:", error);
+        }
+
+        // Merge defaults with copied parameters
+        const mergedParameters = { ...defaultParameters, ...(node.parameters || {}) };
+
+        const result = await addNodeMutation.mutateAsync({
+          workflowId: flowId,
+          nodeData: {
+            name: uniqueName,
+            type: node.type,
+            position: [finalX, finalY],
+            parameters: mergedParameters,
+            typeVersion: node.typeVersion || 1,
+          },
+        });
+
+        return { oldName: node.name, newName: uniqueName, nodeId: result.id };
+      });
+
+      const createdNodes = await Promise.all(duplicatePromises);
+
+      // Wait a bit for WebSocket to update workflow state
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Fetch fresh workflow to get updated connections
+      const freshWorkflow = await configApi.getWorkflow(flowId);
+
+      // Update workflow with connections if present
+      if (Object.keys(filteredConnections).length > 0) {
+        const updatedWorkflow = { ...freshWorkflow };
+
+        // Remap connections to use new node names
+        const remappedConnections: Record<string, any> = {};
+        for (const [sourceName, sourceConnections] of Object.entries(filteredConnections)) {
+          const newSourceName = nameMapping[sourceName];
+          if (!newSourceName) continue;
+
+          const remappedSourceConnections: Record<string, any> = {};
+          for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+            const remappedOutputConnections = (outputConnections as any[]).map((connectionGroup: any[]) =>
+              connectionGroup.map((conn: any) => ({
+                ...conn,
+                node: nameMapping[conn.node] || conn.node,
+              }))
+            );
+
+            remappedSourceConnections[outputType] = remappedOutputConnections;
+          }
+
+          remappedConnections[newSourceName] = remappedSourceConnections;
+        }
+
+        // Merge with existing connections
+        updatedWorkflow.connections = {
+          ...(updatedWorkflow.connections || {}),
+          ...remappedConnections,
+        };
+
+        // Update via API
+        await configApi.updateWorkflow(flowId, updatedWorkflow);
+      }
+
+      // Select newly created nodes
+      const newNodeIds = createdNodes.map((n) => n.nodeId);
+      setSelectedNodes(new Set(newNodeIds));
+
+      toast.success(`Duplicated ${nodesToDuplicate.length} node${nodesToDuplicate.length > 1 ? 's' : ''}`);
+    } catch (error) {
+      console.error("Failed to duplicate nodes:", error);
+      toast.error("Failed to duplicate nodes");
+    }
+  }, [workflow, flowId, selectedNodes, generateUniqueNodeNameFromExisting, addNodeMutation]);
+
   // Keyboard shortcuts
   useHotkeys("shift+0", () => {
     setZoom(1);
@@ -2579,9 +2720,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     [readonly],
   );
 
-  // Delete hotkeys: Backspace, Delete, Ctrl+D
+  // Delete hotkeys: Backspace, Delete
   useHotkeys(
-    "backspace,delete,mod+d",
+    "backspace,delete",
     (e) => {
       e.preventDefault();
       if (selectedNodes.size > 0 || selectedConnections.size > 0) {
@@ -2671,6 +2812,19 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     },
     { enableOnFormTags: false, enabled: !selectedNode && !readonly },
     [workflow, selectedNode, readonly],
+  );
+
+  // Duplicate hotkey: Cmd+D
+  useHotkeys(
+    "mod+d",
+    (e) => {
+      e.preventDefault();
+      if (selectedNodes.size > 0) {
+        handleDuplicate();
+      }
+    },
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handleDuplicate, selectedNodes, selectedNode, readonly],
   );
 
   // Helper to get node position with drag offset or optimistic position applied
@@ -2970,9 +3124,24 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         />
 
         {/* Interactive canvas layer */}
-        <div
-          ref={canvasRef}
-          onMouseDown={handleMouseDown}
+        <EditorContextMenu
+          readonly={readonly}
+          contextType="canvas"
+          hasSelection={false}
+          onPaste={() => {
+            if (!readonly) {
+              handlePaste();
+            }
+          }}
+          onAddNode={() => {
+            if (!readonly) {
+              setNodesPaletteOpen(true);
+            }
+          }}
+        >
+          <div
+            ref={canvasRef}
+            onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={() => {
@@ -3215,29 +3384,57 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               const isSelected = selectedNodes.has(nodeId);
 
               return (
-                <div
+                <EditorContextMenu
                   key={node.id}
-                  data-node-id={nodeId}
-                  className={isSelected ? "node-selected" : ""}
-                  style={{
-                    position: "absolute",
-                    left: `${x}px`,
-                    top: `${y}px`,
-                    cursor: readonly
-                      ? "default"
-                      : nodeDragState?.isDragging
-                        ? "move"
-                        : isSelected || selectedNodes.size > 0
-                          ? "move"
-                          : status && status !== "idle"
-                            ? "pointer"
-                            : "default",
-                    pointerEvents: "auto", // Ensure node can receive events
+                  readonly={readonly}
+                  contextType="node"
+                  hasSelection={isSelected || selectedNodes.has(nodeId)}
+                  onDelete={() => {
+                    if (!readonly) {
+                      setShowDeleteDialog(true);
+                    }
                   }}
-                  onMouseDown={handleNodeMouseDown}
-                  onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
-                  onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
+                  onCut={() => {
+                    if (!readonly) {
+                      handleCopy();
+                      if (selectedNodes.size > 0 || selectedConnections.size > 0) {
+                        handleDeleteNodes();
+                      }
+                    }
+                  }}
+                  onCopy={() => {
+                    if (!readonly) {
+                      handleCopy();
+                    }
+                  }}
+                  onDuplicate={() => {
+                    if (!readonly) {
+                      handleDuplicate();
+                    }
+                  }}
                 >
+                  <div
+                    data-node-id={nodeId}
+                    className={isSelected ? "node-selected" : ""}
+                    style={{
+                      position: "absolute",
+                      left: `${x}px`,
+                      top: `${y}px`,
+                      cursor: readonly
+                        ? "default"
+                        : nodeDragState?.isDragging
+                          ? "move"
+                          : isSelected || selectedNodes.size > 0
+                            ? "move"
+                            : status && status !== "idle"
+                              ? "pointer"
+                              : "default",
+                      pointerEvents: "auto", // Ensure node can receive events
+                    }}
+                    onMouseDown={handleNodeMouseDown}
+                    onMouseEnter={() => isWebhook && setHoveredWebhook(nodeId)}
+                    onMouseLeave={() => isWebhook && setHoveredWebhook(null)}
+                  >
                   {isStickyNote ? (
                     <StickyNote
                       content={node.parameters?.content}
@@ -3306,7 +3503,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       readonly={readonly}
                     />
                   )}
-                </div>
+                  </div>
+                </EditorContextMenu>
               );
             })}
 
@@ -3381,7 +3579,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               }}
             />
           )}
-        </div>
+          </div>
+        </EditorContextMenu>
       </div>
 
       <AIAssistantPanel onOpenNodesPalette={() => setNodesPaletteOpen(true)} />
