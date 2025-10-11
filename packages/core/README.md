@@ -1,178 +1,137 @@
-# Vibeflow Core
+# VibeFlow Core
 
-**Универсальный движок выполнения workflow, совместимый с n8n конфигами.**
+**Universal n8n-compatible workflow execution engine.**
 
-## Что это?
+## What is it?
 
-Vibeflow Core - это lightweight execution engine для воркфлоу, который:
+VibeFlow Core is a lightweight execution engine for workflows that:
 
-- ✅ **Совместим с n8n** - читает и выполняет n8n workflow JSON
-- 🚀 **Работает на Bun** - быстрый, современный runtime
-- 🔗 **Поддерживает Wait/Webhook** - паузит и возобновляет воркфлоу через webhook
-- 📦 **Модульная архитектура** - ноды как отдельные пакеты (в будущем)
+- ✅ **n8n Compatible** - Reads and executes n8n workflow JSON
+- 🚀 **Runs on Bun** - Fast, modern runtime
+- 🔗 **Wait/Webhook Support** - Pause and resume workflows via webhooks
+- 📦 **Modular Architecture** - Nodes as separate packages
+- 🤖 **AI Integration** - Built-in LangChain nodes
 
-## Архитектура
+## Architecture
 
 ```
 packages/core/
 ├── src/
-│   ├── types/           # n8n-совместимые типы
+│   ├── types/           # n8n-compatible types
 │   ├── engine/          # Execution Engine
 │   │   ├── workflow-executor.ts
 │   │   ├── node-executor.ts
 │   │   ├── execution-context.ts
 │   │   ├── webhook-registry.ts
 │   │   └── execution-store.ts
-│   └── server/          # Bun HTTP Server
-└── contrib/nodes/       # Базовые ноды
+│   ├── server/          # Bun HTTP Server
+│   └── database/        # SQLite persistence
+└── contrib/nodes/       # Built-in nodes
     ├── base/            # Node, WebhookNode
-    └── wait/            # Wait нода (из n8n)
+    ├── langchain/       # LangChain nodes
+    └── ...
 ```
 
-## Быстрый старт
+## Quick Start
 
-### 1. Установка
+### 1. Installation
 
 ```bash
 cd packages/core
 bun install
 ```
 
-### 2. Запуск примера
+### 2. Configuration
+
+Create `.env` file:
+
+```bash
+PORT=7576
+CONFIG_API=http://localhost:7575
+INTERNAL_API_KEY=your-shared-secret
+TELEGRAM_BOT_TOKEN=your_token
+OPENROUTER_API_KEY=your_key
+```
+
+### 3. Run Server
 
 ```bash
 bun run dev
 ```
 
-Это запустит сервер на `http://localhost:3000` с примером Wait-ноды.
+Server starts at `http://localhost:7576`
 
-### 3. Использование API
-
-#### Выполнить через webhook
+### 4. Test API
 
 ```bash
-curl -X POST http://localhost:3000/webhook/exec_1759661199836_2ohzb5mxj/step1 \
-  -H "Content-Type: application/json" \
-  -d '{"answer": "yes", "data": 123}'
-```
+# Check server status
+curl http://localhost:7576/status
 
-**Ответ:**
-
-```json
-{
-  "status": "success"
-}
-```
-
-#### Проверить статус сервера
-
-```bash
-curl http://localhost:3000/status
-```
-
-**Ответ:**
-
-```json
-{
-  "status": "running",
-  "executions": 1,
-  "webhooks": 1
-}
-```
-
-## Программное использование
-
-```typescript
-import { VibeflowServer, Wait } from 'core';
-
-// Создать сервер с registry нод
-const server = new VibeflowServer(
-  {
-    'n8n-nodes-base.wait': Wait,
-    // Добавь свои ноды здесь
-  },
-  {
-    port: 3000,
-    baseUrl: 'http://localhost:3000'
-  }
-);
-
-// Запустить
-server.start();
-
-// Получить доступ к компонентам
-const executor = server.getExecutor();
-const store = server.getExecutionStore();
-const registry = server.getWebhookRegistry();
+# List available nodes
+curl http://localhost:7576/nodes
 ```
 
 ## Supported Nodes
 
-### Core Nodes (n8n-nodes-base)
+### Built-in Nodes (15+)
 
-Реализованы базовые ноды для выполнения большинства workflow:
+#### Core Nodes (n8n-nodes-base)
 
 | Node | Type | Description | Status |
 |------|------|-------------|--------|
-| **Wait** | trigger/control | Pause workflow (webhook/time) | ✅ Full |
-| **IF** | transform | Conditional routing (true/false) | ✅ Full |
+| **Webhook** | trigger | Receive HTTP webhooks | ✅ Full |
+| **Wait** | control | Pause workflow (webhook/time) | ✅ Full |
 | **Code** | transform | Execute JavaScript | ✅ Full |
 | **HTTP Request** | action | Make HTTP requests | ✅ Full |
-| **Switch** | transform | Multi-branch routing | ✅ Basic |
+| **If** | transform | Conditional routing | ✅ Full |
+| **Switch** | transform | Multi-branch routing | ✅ Full |
 | **Split Out** | transform | Split arrays to items | ✅ Full |
-| **Webhook** | trigger | Receive webhooks | ✅ Full |
+| **Split In Batches** | transform | Process items in batches | ✅ Full |
+| **Telegram** | action | Send Telegram messages | ✅ Full |
+| **Markdown** | transform | Convert Markdown ↔ HTML | ✅ Full |
+| **Execute Workflow** | action | Call sub-workflows | ✅ Full |
+| **Execute Workflow Trigger** | trigger | Start from parent workflow | ✅ Full |
 
-### Node Examples
+#### LangChain Nodes (@n8n/n8n-nodes-langchain)
 
-#### Wait Node
+| Node | Description | Status |
+|------|-------------|--------|
+| **OpenRouter LLM** | OpenRouter API integration | ✅ Full |
+| **Agent** | LangChain agent executor | ✅ Full |
+| **Output Parser Structured** | Parse LLM output to JSON | ✅ Full |
+| **Document Loader** | Load documents for RAG | ✅ Full |
+| **Vector Store (In-Memory)** | Store embeddings | ✅ Full |
+| **Embeddings (HuggingFace)** | Generate embeddings | ✅ Full |
+| **Text Splitter** | Split text into chunks | ✅ Full |
 
-Пауза workflow с поддержкой:
+#### External Nodes (Auto-loaded)
 
-- **Webhook mode** - ждет POST запроса
-- **Time interval** - ждет N времени
-- **Specific time** - ждет до даты
+- **Brave Search** - `@brave/n8n-nodes-brave-search`
+- **Playwright** - `n8n-nodes-playwright-scripts`
+- Any n8n community node with `n8n.nodes` in package.json
 
-**Параметры:**
+## Node Examples
 
-```typescript
-{
-  "type": "n8n-nodes-base.wait",
-  "parameters": {
-    "resume": "webhook",  // "webhook" | "timeInterval" | "specificTime"
+### Code Node
 
-    // Для webhook:
-    "options": {
-      "webhookSuffix": "/step1"  // URL suffix
-    },
-
-    // Для timeInterval:
-    "amount": 5,
-    "unit": "seconds",  // "seconds" | "minutes" | "hours" | "days"
-
-    // Для specificTime:
-    "dateTime": "2024-12-31T23:59:59Z"
-  }
-}
-```
-
-#### Code Node
-
-Execute JavaScript с доступом к items:
+Execute JavaScript with access to workflow data:
 
 ```typescript
 {
   "type": "n8n-nodes-base.code",
   "parameters": {
-    "mode": "runOnceForAllItems",  // or "runOnceForEachItem"
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
     "jsCode": `
-      // Access all items
+      // Access all input items
       const items = $input.all();
 
       // Transform data
       return items.map(item => ({
         json: {
           ...item.json,
-          processed: true
+          processed: true,
+          timestamp: Date.now()
         }
       }));
     `
@@ -180,47 +139,45 @@ Execute JavaScript с доступом к items:
 }
 ```
 
-**Sandbox context:**
+**Sandbox Context:**
 
-- `$input.all()` - все items из входа
-- `$items` - массив items
-- `$json` - json текущего item
-- `$node["Node Name"]` - прямой доступ к item другой ноды
-  - `.json` - json data
-  - `.binary` - binary data
-- `$('Node Name')` - доступ с методами
-  - `.all()` - все items ноды
-  - `.first()` - первый item
-  - `.last()` - последний item
-  - `.item` - item текущего индекса
-  - `.itemMatching(index)` - item с matching pairedItem
-- `$workflow` - workflow info
-- `items(data)` - helper для создания items
+- `$input.all()` - All input items
+- `$items` - Array of items
+- `$json` - JSON of current item
+- `$node["Node Name"]` - Direct access to another node's data
+  - `.json` - JSON data
+  - `.binary` - Binary data
+- `$('Node Name')` - Access with methods
+  - `.all()` - All items from node
+  - `.first()` - First item
+  - `.last()` - Last item
+  - `.item` - Item at current index
+  - `.itemMatching(index)` - Item with matching pairedItem
+- `$workflow` - Workflow info
+- `items(data)` - Helper to create items
 
-**Примеры доступа к другим нодам:**
+**Examples:**
 
 ```javascript
-// Простой доступ (n8n стиль)
-const rawOutput = $node["AI Agent01"].json.output;
+// Simple access (n8n style)
+const aiOutput = $node["AI Agent"].json.output;
 const apiResponse = $node["HTTP Request"].json.body;
 
-// Доступ через функцию
+// Function access
 const allResults = $('HTTP Request').all();
 const firstResult = $('HTTP Request').first();
 
-// Комбинирование
+// Combining data
 return $input.all().map((item, index) => ({
   json: {
     ...item.json,
-    aiOutput: $node["AI Agent01"].json.output,
+    aiOutput: $node["AI Agent"].json.output,
     apiData: $('HTTP Request').itemMatching(index)?.json
   }
 }));
 ```
 
-#### HTTP Request Node
-
-Make HTTP requests per item:
+### HTTP Request Node
 
 ```typescript
 {
@@ -231,7 +188,7 @@ Make HTTP requests per item:
     "sendHeaders": true,
     "headerParameters": {
       "parameters": [
-        {"name": "Authorization", "value": "Bearer token"}
+        {"name": "Authorization", "value": "Bearer {{$json.token}}"}
       ]
     },
     "sendBody": true,
@@ -245,28 +202,60 @@ Make HTTP requests per item:
 }
 ```
 
-#### IF Node
+### Wait Node
 
-Conditional routing:
+Pause workflow with support for:
+
+- **Webhook mode** - Wait for POST request
+- **Time interval** - Wait N seconds/minutes/hours/days
+- **Specific time** - Wait until specific date/time
 
 ```typescript
 {
-  "type": "n8n-nodes-base.if",
+  "type": "n8n-nodes-base.wait",
   "parameters": {
-    "conditions": {
-      // Filter conditions
-    }
+    "resume": "webhook",  // "webhook" | "timeInterval" | "specificTime"
+
+    // For webhook:
+    "options": {
+      "webhookSuffix": "/step1"  // URL suffix
+    },
+
+    // For timeInterval:
+    "amount": 5,
+    "unit": "seconds",  // "seconds" | "minutes" | "hours" | "days"
+
+    // For specificTime:
+    "dateTime": "2025-12-31T23:59:59Z"
   }
 }
 ```
 
-**Outputs:** `[trueItems, falseItems]`
+### Webhook Node
+
+Start workflow from HTTP trigger:
+
+```typescript
+{
+  "type": "n8n-nodes-base.webhook",
+  "parameters": {
+    "path": "my-webhook",
+    "httpMethod": "POST",
+    "responseMode": "lastNode",  // or "onReceived"
+    "responseData": "allEntries"
+  }
+}
+```
+
+**Activation:** Workflows with Webhook nodes are automatically activated when `active: true`.
+
+**Access:** `POST http://localhost:7576/webhook/my-webhook`
 
 ## Expression Evaluation
 
-Vibeflow поддерживает n8n expressions в параметрах нод через синтаксис `={{...}}`:
+VibeFlow supports n8n expressions in node parameters using `={{...}}` syntax:
 
-### Синтаксис
+### Syntax
 
 ```typescript
 {
@@ -277,252 +266,156 @@ Vibeflow поддерживает n8n expressions в параметрах нод
 }
 ```
 
-### Доступные переменные в expressions
+### Available Variables
 
-- `$json` - JSON data текущего item
-- `$input.all()` - все input items
-- `$input.first()` - первый item
-- `$input.item` - текущий item
-- `$node['Node Name']` - данные другой ноды
-- `$workflow.id` - ID workflow
-- `$items` - массив всех items
+- `$json` - JSON data of current item
+- `$input.all()` - All input items
+- `$input.first()` - First item
+- `$input.item` - Current item
+- `$node['Node Name']` - Data from another node
+- `$workflow.id` - Workflow ID
+- `$items` - Array of all items
 
-### Примеры
+### Examples
 
 ```typescript
-// Простые значения
+// Simple values
 "url": "={{$json.baseUrl}}/users"
 
-// Комбинирование
-"message": "Hello {{$json.name}}, your order #{{$json.orderId}} is ready"
+// String interpolation
+"message": "Hello {{$json.name}}, order #{{$json.orderId}} is ready"
 
-// Доступ к другим нодам
+// Access other nodes
 "data": "={{$node['HTTP Request'].json.response}}"
 
-// Условия
+// Conditions
 "status": "={{$json.count > 10 ? 'high' : 'low'}}"
 
-// Функции JavaScript
+// JavaScript functions
 "timestamp": "={{new Date().toISOString()}}"
 "upper": "={{$json.name.toUpperCase()}}"
 ```
 
-### Пример в HTTP Request
+## API Reference
 
-```json
-{
-  "type": "n8n-nodes-base.httpRequest",
-  "parameters": {
-    "method": "POST",
-    "url": "={{$json.apiEndpoint}}",
-    "sendHeaders": true,
-    "headerParameters": {
-      "parameters": [
-        {
-          "name": "Authorization",
-          "value": "={{`Bearer ${$node['Get Token'].json.token}`}}"
-        }
-      ]
-    },
-    "sendBody": true,
-    "bodyParameters": {
-      "parameters": [
-        {
-          "name": "userId",
-          "value": "={{$json.id}}"
-        },
-        {
-          "name": "timestamp",
-          "value": "={{Date.now()}}"
-        }
-      ]
-    }
-  }
-}
-```
-
-## API Routes
+### Webhook Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/webhook/:executionId/:suffix` | Выполнить паузнутый workflow |
-| GET | `/status` | Статус сервера (executions, webhooks) |
+| POST/GET | `/webhook/{path}` | Trigger workflow via activation webhook |
+| POST/GET | `/webhook-test/{path}` | Test webhook with pinData |
+| POST | `/webhook/{executionId}/{suffix}` | Resume paused workflow (Wait node) |
 
-## Как это работает
+### Execution Management
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/executions` | List all executions (with pagination) |
+| GET | `/api/executions/:id` | Get execution details with chunks |
+| GET | `/api/executions/:id/chunks` | Get execution chunks (LLM output) |
+| POST | `/api/executions/:id/stop` | Stop running execution |
+| DELETE | `/api/executions/:id` | Delete execution |
+| POST | `/api/executions/:id/pin-node` | Pin node output as test data |
+
+### Real-time Updates
+
+| Method | Path | Description |
+|--------|------|-------------|
+| WS | `/ws/execution` | WebSocket for execution status |
+| GET | `/sse/execution/:id` | Server-Sent Events for LLM streaming |
+
+### Information
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/status` | Server status (executions, webhooks, nodes) |
+| GET | `/nodes` | List all available node types |
+| GET | `/nodes/{type}/defaults` | Get default parameters for node type |
+| GET | `/triggers` | List all activation webhooks |
+
+## How It Works
 
 ### Webhook Flow
 
-1. **Execute** → Воркфлоу доходит до Wait ноды с `resume: "webhook"`
-2. **Pause** → Execution сохраняется в ExecutionStore
-3. **Register** → Webhook регистрируется в WebhookRegistry
-4. **Wait** → Возвращается webhook URL клиенту
-5. **Resume** → POST на webhook URL продолжает execution
-6. **Cleanup** → Execution и webhook удаляются
+1. **Activate** → Workflow with Webhook node is activated (`active: true`)
+2. **Register** → Webhook path registered in WebhookRegistry
+3. **Trigger** → HTTP request to `/webhook/{path}` starts execution
+4. **Execute** → Workflow runs from webhook node
+5. **Response** → Result returned to HTTP client
 
-### Time-based Flow
+### Wait Flow
 
-- **< 65 сек**: Простой `setTimeout`, execution остается активным
-- **> 65 сек**: `putExecutionToWait()`, сохраняется в store для resume позже
+1. **Execute** → Workflow reaches Wait node with `resume: "webhook"`
+2. **Pause** → Execution saved in ExecutionStore
+3. **Register** → Webhook registered in WebhookRegistry
+4. **Return** → Webhook URL returned to client
+5. **Resume** → POST to webhook URL continues execution
+6. **Cleanup** → Execution and webhook cleaned up
 
-## Совместимость с n8n
+### Time-based Wait
 
-### Что работает
+- **< 65 seconds**: Simple `setTimeout`, execution stays active
+- **> 65 seconds**: `putExecutionToWait()`, saved to store for later resume
 
-- ✅ Базовая структура workflow (nodes, connections)
-- ✅ Wait node в webhook режиме
-- ✅ Execution context (getNodeParameter, getInputData)
-- ✅ Webhook механизм
+## External Nodes Support
 
-### Что пока не реализовано
+VibeFlow automatically loads and supports external n8n nodes from npm packages.
 
-- ❌ Credentials system
-- ❌ Expression evaluation (`={{...}}`)
-- ❌ Complex node connections (parallel execution)
-- ❌ Error handling & retry logic
-- ❌ Execution history & persistence
+### How It Works
 
-## Roadmap
+1. **NodeLoader** scans `node_modules` for packages with `n8n.nodes` field in `package.json`
+2. Automatically imports and registers found nodes
+3. Nodes become available in workflows alongside built-in ones
 
-- [ ] Expression evaluator
-- [ ] Database persistence (SQLite через Bun)
-- [ ] Parallel node execution
-- [ ] Credentials system (optional)
-- [ ] Custom vibeflow.* namespace для наших нод
-- [ ] NPM packages для contrib nodes
-- [ ] UI для визуализации (интеграция с packages/ui)
-
-## Разработка
+### Installation
 
 ```bash
-# Запуск с hot reload
-bun run dev
-
-# Запуск без reload
-bun run start
-
-# Тесты (coming soon)
-bun test
-```
-
-## Структура Workflow
-
-Пример n8n-совместимого workflow:
-
-```json
-{
-  "nodes": [
-    {
-      "id": "unique-id",
-      "name": "Node Name",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1,
-      "position": [x, y],
-      "parameters": { /* node-specific */ }
-    }
-  ],
-  "connections": {
-    "Node Name": {
-      "main": [[{
-        "node": "Next Node",
-        "type": "main",
-        "index": 0
-      }]]
-    }
-  }
-}
-```
-
-# External n8n Nodes Support
-
-Vibeflow автоматически загружает и поддерживает внешние n8n ноды из npm пакетов.
-
-## Как это работает
-
-1. **NodeLoader** сканирует `node_modules` в поисках пакетов с полем `n8n.nodes` в `package.json`
-2. Автоматически импортирует и регистрирует найденные ноды
-3. Ноды становятся доступны в workflow наравне со встроенными
-
-## Установка внешних нод
-
-### Brave Search
-
-```bash
+# Brave Search
 bun add @brave/n8n-nodes-brave-search
-```
 
-### Playwright Scripts
-
-```bash
+# Playwright
 bun add n8n-nodes-playwright-scripts
+
+# Server automatically loads them on startup
 ```
 
-## Тестирование
-
-### 1. Установите тестовые пакеты
-
-```bash
-cd packages/core
-bun add @brave/n8n-nodes-brave-search
-bun add n8n-nodes-playwright-scripts
-```
-
-### 2. Запустите тестовый сервер
-
-```bash
-bun run test-external-nodes.ts
-```
-
-### 3. Проверьте загруженные ноды
-
-```bash
-# Список всех нод
-curl http://localhost:3001/nodes
-
-# Статус сервера (включая количество загруженных внешних нод)
-curl http://localhost:3001/status
-```
-
-## Использование в коде
+### Usage in Code
 
 ```typescript
-import { VibeflowServer } from '@vibeflow/core';
+import { VibeflowServer } from 'core';
 
 const server = new VibeflowServer(
+  builtinNodes,
   {
-    // Ваши встроенные ноды
-    'n8n-nodes-base.if': If,
-    'n8n-nodes-base.code': Code,
-  },
-  {
-    port: 3000,
-    autoLoadExternalNodes: true, // По умолчанию true
+    port: 7576,
+    autoLoadExternalNodes: true, // Default: true
   }
 );
 
-// Инициализация загружает внешние ноды
+// Initialize (loads external nodes)
 await server.init();
 
-// Запуск сервера
+// Start server
 server.start();
 
-// Проверка загруженных пакетов
+// Check loaded packages
 console.log(server.getLoadedNodes());
 ```
 
-## Отключение автозагрузки
+### Disable Auto-loading
 
 ```typescript
 const server = new VibeflowServer(
   builtinNodes,
   {
-    autoLoadExternalNodes: false, // Отключить автозагрузку
+    autoLoadExternalNodes: false,
   }
 );
 ```
 
-## Структура n8n пакета
+### n8n Package Structure
 
-Внешний пакет должен иметь в `package.json`:
+External package must have in `package.json`:
 
 ```json
 {
@@ -538,432 +431,120 @@ const server = new VibeflowServer(
 }
 ```
 
-## Поддерживаемые пакеты
+### Tested Packages
 
-✅ **Протестировано:**
+✅ **Verified:**
 
 - `@brave/n8n-nodes-brave-search` - Brave Search API
 - `n8n-nodes-playwright-scripts` - Playwright automation
 
-✅ **Должно работать с любыми n8n community nodes:**
+✅ **Should work with any n8n community nodes:**
 
-- Любой пакет с полем `n8n.nodes` в package.json
-- Совместимость с n8n node API
+- Any package with `n8n.nodes` field in package.json
+- Compatible with n8n node API
+
+## n8n Compatibility
+
+### What Works
+
+- ✅ Basic workflow structure (nodes, connections)
+- ✅ Expression evaluation (`={{...}}`)
+- ✅ Webhook triggers
+- ✅ Wait node (webhook/time modes)
+- ✅ Code node with sandbox
+- ✅ HTTP Request node
+- ✅ Execution context (getNodeParameter, getInputData)
+- ✅ Sub-workflow execution
+- ✅ LangChain integration
+
+### What's Not Implemented
+
+- ❌ Some advanced node features
+- ❌ Workflow templates
+- ❌ Built-in scheduler (use external cron + webhook)
+
+## Development
+
+```bash
+# Run with hot reload
+bun run dev
+
+# Run without reload
+bun run start
+
+# Tests (coming soon)
+bun test
+```
+
+## Workflow Structure
+
+Example n8n-compatible workflow:
+
+```json
+{
+  "id": "workflow-id",
+  "name": "My Workflow",
+  "active": true,
+  "nodes": [
+    {
+      "id": "unique-id",
+      "name": "Node Name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "parameters": {
+        "jsCode": "return [{json: {value: 42}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Node Name": {
+      "main": [[{
+        "node": "Next Node",
+        "type": "main",
+        "index": 0
+      }]]
+    }
+  }
+}
+```
 
 ## Troubleshooting
 
-### Нода не загружается
-
-1. Проверьте, что пакет установлен: `ls node_modules/@brave/`
-2. Проверьте `package.json` пакета на наличие поля `n8n.nodes`
-3. Посмотрите логи при запуске сервера
-
-### Ошибки при инициализации
-
-Сервер логирует все ошибки загрузки:
-
-```plain
-⚠ Failed to load 1 package(s):
-  - @brave/n8n-nodes-brave-search: Cannot find module...
-```
-
-## API Endpoints
-
-### GET /nodes
-
-Возвращает список всех доступных нод:
-
-```json
-{
-  "nodes": [
-    "n8n-nodes-base.code",
-    "n8n-nodes-base.if",
-    "@brave/n8n-nodes-brave-search.braveSearch"
-  ],
-  "externalPackages": [
-    "@brave/n8n-nodes-brave-search",
-    "n8n-nodes-playwright-scripts"
-  ]
-}
-```
-
-### GET /status
-
-Включает информацию о загруженных нодах:
-
-```json
-{
-  "status": "running",
-  "executions": 0,
-  "webhooks": 0,
-  "nodes": {
-    "total": 15,
-    "external": [
-      "@brave/n8n-nodes-brave-search",
-      "n8n-nodes-playwright-scripts"
-    ]
-  }
-}
-```
-
-# 🚀 Vibeflow Quick Start
-
-## Запуск сервера
-
-### 1. Установка зависимостей
+### Port Already in Use
 
 ```bash
-bun install
-```
-
-### 2. Настройка окружения
-
-Скопируйте `.env.example` в `.env` или используйте существующий `.env`:
-
-```bash
-# Уже настроено в .env
-PORT=7576
-TELEGRAM_BOT_TOKEN=your_token_here
-HUGGINGFACE_API_KEY=your_key_here
-BRAVE_SEARCH_API_KEY=your_key_here
-```
-
-### 3. Запуск сервера
-
-```bash
-cd packages/core
-bun run dev
-```
-
-Вы увидите:
-
-```plain
-✓ Loaded environment variables from .env
-🚀 Initializing Vibeflow server...
-✓ Loaded 2 external node package(s):
-  - n8n-nodes-playwright-scripts
-  - @brave/n8n-nodes-brave-search
-🚀 Vibeflow server running at http://localhost:7576
-```
-
-## Выполнение workflow
-
-### Вариант 1: Использовать файл
-
-Создайте `my-workflow.json`:
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "code-1",
-        "name": "Code",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "jsCode": "return [{json: {result: 2 + 2}}];"
-        }
-      }
-    ],
-    "connections": {}
-  }
-}
-```
-
-## Проверка статуса
-
-### Список доступных нод
-
-```bash
-curl http://localhost:7576/nodes | jq
-```
-
-Ответ:
-
-```json
-{
-  "nodes": [
-    "braveSearch",
-    "n8n-nodes-base.code",
-    "n8n-nodes-base.httpRequest",
-    "n8n-nodes-base.if",
-    "n8n-nodes-base.markdown",
-    "n8n-nodes-base.splitInBatches",
-    "n8n-nodes-base.splitOut",
-    "n8n-nodes-base.switch",
-    "n8n-nodes-base.telegram",
-    "n8n-nodes-base.wait",
-    "n8n-nodes-base.webhook",
-    "playwright"
-  ],
-  "externalPackages": [
-    "n8n-nodes-playwright-scripts",
-    "@brave/n8n-nodes-brave-search"
-  ]
-}
-```
-
-### Статус сервера
-
-```bash
-curl http://localhost:7576/status | jq
-```
-
-Ответ:
-
-```json
-{
-  "status": "running",
-  "executions": 0,
-  "webhooks": 0,
-  "nodes": {
-    "total": 12,
-    "external": [
-      "n8n-nodes-playwright-scripts",
-      "@brave/n8n-nodes-brave-search"
-    ]
-  }
-}
-```
-
-## Примеры workflow
-
-### Hello World
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "code-1",
-        "name": "Hello World",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "jsCode": "return [{json: {message: 'Hello World!'}}];"
-        }
-      }
-    ],
-    "connections": {}
-  }
-}
-```
-
-### HTTP Request
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "http-1",
-        "name": "Get IP",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "url": "https://api.ipify.org?format=json",
-          "method": "GET"
-        }
-      }
-    ],
-    "connections": {}
-  }
-}
-```
-
-### Telegram Message
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "telegram-1",
-        "name": "Send Message",
-        "type": "n8n-nodes-base.telegram",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "resource": "message",
-          "operation": "sendMessage",
-          "chatId": "YOUR_CHAT_ID",
-          "text": "Hello from Vibeflow!"
-        }
-      }
-    ],
-    "connections": {}
-  }
-}
-```
-
-### Markdown Conversion
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "code-1",
-        "name": "Create Data",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "jsCode": "return [{json: {text: '# Hello\\n**Bold text**'}}];"
-        }
-      },
-      {
-        "id": "markdown-1",
-        "name": "Convert to HTML",
-        "type": "n8n-nodes-base.markdown",
-        "typeVersion": 1,
-        "position": [450, 300],
-        "parameters": {
-          "operation": "markdownToHtml",
-          "inputField": "text",
-          "outputField": "html"
-        }
-      }
-    ],
-    "connections": {
-      "Create Data": {
-        "main": [
-          [
-            {
-              "node": "Convert to HTML",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      }
-    }
-  }
-}
-```
-
-## Webhook workflow
-
-### 1. Создайте workflow с Wait node
-
-```json
-{
-  "workflow": {
-    "nodes": [
-      {
-        "id": "wait-1",
-        "name": "Wait for Input",
-        "type": "n8n-nodes-base.wait",
-        "typeVersion": 1,
-        "position": [250, 300],
-        "parameters": {
-          "resume": "webhook",
-          "httpMethod": "POST",
-          "options": {
-            "webhookSuffix": "/user-input"
-          }
-        },
-        "webhookId": "wait-webhook-001"
-      }
-    ],
-    "connections": {}
-  }
-}
-```
-
-Получите ответ с webhook URL:
-
-```json
-{
-  "executionId": "exec_1234567890_abc123",
-  "result": [[]],
-  "webhooks": [
-    {
-      "path": "exec_1234567890_abc123/user-input",
-      "url": "http://localhost:7576/webhook/exec_1234567890_abc123/user-input"
-    }
-  ]
-}
-```
-
-### 3. Продолжите выполнение через webhook
-
-```bash
-curl -X POST http://localhost:7576/webhook/exec_1234567890_abc123/user-input \
-  -H "Content-Type: application/json" \
-  -d '{"answer": "yes"}'
-```
-
-## Остановка сервера
-
-```bash
-# Найти процесс
+# Find process
 lsof -ti:7576
 
-# Остановить
+# Kill process
 kill $(lsof -ti:7576)
 ```
 
-## Полезные команды
+### Nodes Not Loading
 
-### Установить внешние ноды
-
-```bash
-# Brave Search
-bun add @brave/n8n-nodes-brave-search
-
-# Playwright
-bun add n8n-nodes-playwright-scripts
-
-# Сервер автоматически загрузит их при запуске
-```
-
-### Проверить логи
-
-```bash
-# Запустить в foreground для просмотра логов
-cd packages/core
-bun run dev
-```
-
-### Изменить порт
-
-Отредактируйте `.env`:
-
-```bash
-PORT=8080
-```
-
-## Troubleshooting
-
-### Порт занят
-
-```bash
-# Освободить порт 7576
-lsof -ti:7576 | xargs kill -9
-```
-
-### Ноды не загружаются
-
-Проверьте что пакеты установлены:
+Check packages are installed:
 
 ```bash
 ls node_modules/@brave/n8n-nodes-brave-search
 ls node_modules/n8n-nodes-playwright-scripts
 ```
 
-### Ошибка "Module not found"
+### "Module not found" Error
 
 ```bash
-# Переустановите зависимости
+# Reinstall dependencies
 rm -rf node_modules
 bun install
 ```
 
-# Лицензия
+### Server logs all loading errors
 
-MIT
+```plain
+⚠ Failed to load 1 package(s):
+  - @brave/n8n-nodes-brave-search: Cannot find module...
+```
+
+## License
+
+Licensed under Elastic License 2.0. See [LICENSE](../../LICENSE) for details.

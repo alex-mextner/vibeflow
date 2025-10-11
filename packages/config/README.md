@@ -1,31 +1,31 @@
 # @repo/config
 
-N8n-compatible workflow config server с HTTP API и WebSocket уведомлениями.
+N8n-compatible workflow configuration server with HTTP API and WebSocket notifications.
 
-Поддерживает **работу с множеством конфигов** одновременно.
+Supports **managing multiple workflow configs** simultaneously.
 
 ## Features
 
-- ✅ **Multiple Configs** — управление множеством workflow конфигов
-- ✅ **Read/Write/Validate** — чтение, запись и валидация n8n workflow
-- ✅ **File Watch** — отслеживание изменений файлов с уведомлениями по WebSocket
-- ✅ **Node Operations** — CRUD операции для нод
-- ✅ **Edge Operations** — управление связями между нодами
-- ✅ **Validation** — проверка структуры, дубликатов, несуществующих ссылок, циклов
+- ✅ **Multiple Configs** - Manage multiple workflow configurations
+- ✅ **Read/Write/Validate** - Read, write, and validate n8n workflows
+- ✅ **File Watch** - Track file changes with WebSocket notifications
+- ✅ **Node Operations** - CRUD operations for nodes
+- ✅ **Edge Operations** - Manage connections between nodes
+- ✅ **Validation** - Check structure, duplicates, non-existent references, cycles
 
 ## Quick Start
 
 ```bash
-# Установка (если не установлено)
+# Install dependencies (if not installed)
 bun install
 
-# Development с hot reload
+# Development with hot reload
 bun dev
 
 # Production
 bun start
 
-# С кастомной директорией конфигов
+# With custom config directory
 CONFIGS_DIR=/path/to/configs PORT=3000 bun start
 ```
 
@@ -33,10 +33,10 @@ CONFIGS_DIR=/path/to/configs PORT=3000 bun start
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CONFIGS_DIR` | `./configs` | Директория с workflow JSON файлами |
+| `CONFIGS_DIR` | `./configs` | Directory with workflow JSON files |
 | `PORT` | `3000` | HTTP server port |
 
-**Важно:** Все JSON файлы в `CONFIGS_DIR` будут загружены при старте. Workflow идентифицируются по полю `id` внутри JSON.
+**Important:** All JSON files in `CONFIGS_DIR` will be loaded on startup. Workflows are identified by the `id` field inside JSON.
 
 ## API Reference
 
@@ -44,19 +44,19 @@ CONFIGS_DIR=/path/to/configs PORT=3000 bun start
 
 #### Workflow Operations
 
-**GET /configs** — Получить список всех workflows
+**GET /configs** - Get list of all workflows
 
 ```bash
 curl http://localhost:3000/configs
 ```
 
-**GET /configs/:id** — Получить конкретный workflow
+**GET /configs/:id** - Get specific workflow
 
 ```bash
 curl http://localhost:3000/configs/sample
 ```
 
-**PATCH /configs/:id** — Сохранить workflow (с автоматической валидацией)
+**PATCH /configs/:id** - Save workflow (with automatic validation)
 
 ```bash
 curl -X PATCH http://localhost:3000/configs/sample \
@@ -64,19 +64,19 @@ curl -X PATCH http://localhost:3000/configs/sample \
   -d @workflow.json
 ```
 
-**POST /configs/:id/validate** — Валидировать workflow без сохранения
+**POST /configs/:id/validate** - Validate workflow without saving
 
 ```bash
-# Валидировать текущий workflow из файла
+# Validate current workflow from file
 curl -X POST http://localhost:3000/configs/sample/validate
 
-# Валидировать переданный workflow
+# Validate provided workflow
 curl -X POST http://localhost:3000/configs/sample/validate \
   -H "Content-Type: application/json" \
   -d @workflow.json
 ```
 
-Ответ:
+Response:
 
 ```json
 {
@@ -92,13 +92,13 @@ curl -X POST http://localhost:3000/configs/sample/validate \
 
 #### Node Operations
 
-**GET /configs/:workflowId/nodes/:nodeId** — Получить ноду по ID
+**GET /configs/:workflowId/nodes/:nodeId** - Get node by ID
 
 ```bash
 curl http://localhost:3000/configs/sample/nodes/status-01-1
 ```
 
-**POST /configs/:workflowId/nodes** — Создать новую ноду
+**POST /configs/:workflowId/nodes** - Create new node
 
 ```bash
 curl -X POST http://localhost:3000/configs/sample/nodes \
@@ -114,7 +114,7 @@ curl -X POST http://localhost:3000/configs/sample/nodes \
   }'
 ```
 
-**PATCH /configs/:workflowId/nodes/:nodeId** — Обновить ноду
+**PATCH /configs/:workflowId/nodes/:nodeId** - Update node
 
 ```bash
 curl -X PATCH http://localhost:3000/configs/sample/nodes/status-01-1 \
@@ -127,7 +127,7 @@ curl -X PATCH http://localhost:3000/configs/sample/nodes/status-01-1 \
   }'
 ```
 
-**DELETE /configs/:workflowId/nodes/:nodeId** — Удалить ноду (автоматически очищает связи)
+**DELETE /configs/:workflowId/nodes/:nodeId** - Delete node (automatically cleans up connections)
 
 ```bash
 curl -X DELETE http://localhost:3000/configs/sample/nodes/status-01-1
@@ -135,13 +135,13 @@ curl -X DELETE http://localhost:3000/configs/sample/nodes/status-01-1
 
 #### Edge Operations
 
-**GET /configs/:workflowId/edges/:fromNode/:toNode** — Получить связь
+**GET /configs/:workflowId/edges/:fromNode/:toNode** - Get connection
 
 ```bash
 curl http://localhost:3000/configs/sample/edges/Status%2002/Load%20Prompt%2002
 ```
 
-**POST /configs/:workflowId/edges/:fromNode/:toNode** — Создать связь
+**POST /configs/:workflowId/edges/:fromNode/:toNode** - Create connection
 
 ```bash
 curl -X POST http://localhost:3000/configs/sample/edges/NodeA/NodeB \
@@ -152,7 +152,7 @@ curl -X POST http://localhost:3000/configs/sample/edges/NodeA/NodeB \
   }'
 ```
 
-**DELETE /configs/:workflowId/edges/:fromNode/:toNode** — Удалить связь
+**DELETE /configs/:workflowId/edges/:fromNode/:toNode** - Delete connection
 
 ```bash
 curl -X DELETE http://localhost:3000/configs/sample/edges/NodeA/NodeB
@@ -162,10 +162,10 @@ curl -X DELETE http://localhost:3000/configs/sample/edges/NodeA/NodeB
 
 **Endpoint:** `ws://localhost:3000/ws`
 
-**События от сервера:**
+**Server events:**
 
-```json
-// При подключении - список всех workflows
+```javascript
+// On connect - list of all workflows
 {
   "type": "initial",
   "data": [
@@ -174,44 +174,44 @@ curl -X DELETE http://localhost:3000/configs/sample/edges/NodeA/NodeB
   ]
 }
 
-// После подписки - текущее состояние workflow
+// After subscription - current workflow state
 {
   "type": "config",
   "workflowId": "sample",
-  "data": { /* полный workflow */ }
+  "data": { /* full workflow */ }
 }
 
-// При изменении (через API или файл)
+// On change (via API or file)
 {
   "type": "config-updated",
   "workflowId": "sample",
-  "data": { /* обновленный workflow */ }
+  "data": { /* updated workflow */ }
 }
 ```
 
-**Команды от клиента:**
+**Client commands:**
 
-```json
-// Подписаться на изменения конкретного workflow
+```javascript
+// Subscribe to specific workflow changes
 {
   "type": "subscribe",
   "workflowId": "sample"
 }
 
-// Отписаться от изменений
+// Unsubscribe from changes
 {
   "type": "unsubscribe",
   "workflowId": "sample"
 }
 ```
 
-**Пример клиента:**
+**Client example:**
 
 ```typescript
 const ws = new WebSocket('ws://localhost:3000/ws');
 
 ws.onopen = () => {
-  // Подписка на workflow
+  // Subscribe to workflow
   ws.send(JSON.stringify({
     type: 'subscribe',
     workflowId: 'sample'
@@ -239,11 +239,11 @@ ws.onmessage = (event) => {
 
 ### Node Validation
 
-- ✅ `id` — уникальный, required
-- ✅ `name` — уникальный, required
-- ✅ `type` — required
-- ✅ `position` — must be `[x, y]` array
-- ✅ `parameters` — must be object
+- ✅ `id` - unique, required
+- ✅ `name` - unique, required
+- ✅ `type` - required
+- ✅ `position` - must be `[x, y]` array
+- ✅ `parameters` - must be object
 
 ### Connection Validation
 
@@ -315,7 +315,7 @@ N8n workflow JSON structure:
 
 ## Architecture
 
-```
+```plaintext
 ┌─────────────┐
 │   Client    │
 │  (Browser)  │
@@ -354,7 +354,7 @@ N8n workflow JSON structure:
 ## Development
 
 ```bash
-# Run tests (когда будут)
+# Run tests (coming soon)
 bun test
 
 # Type check
@@ -366,10 +366,10 @@ bunx prettier --write .
 
 ## Known Limitations
 
-1. **File watching** использует `node:fs.watch()` вместо нативного Bun API (пока не поддерживается)
-2. **Circular dependency detection** может блокировать валидные петли в некоторых edge cases
-3. **Node name vs ID** — connections используют node **name**, а не ID (n8n spec)
+1. **File watching** uses `node:fs.watch()` instead of native Bun API (not yet supported)
+2. **Circular dependency detection** may block valid loops in some edge cases
+3. **Node name vs ID** - connections use node **name**, not ID (n8n spec)
 
 ## License
 
-Private
+Licensed under Elastic License 2.0. See [LICENSE](../../LICENSE) for details.

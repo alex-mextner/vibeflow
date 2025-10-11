@@ -143,3 +143,7 @@ const apiKey = await getSecret('OPENROUTER_API_KEY');
 - [ ] Integration with external vaults (HashiCorp Vault, AWS Secrets Manager)
 - [ ] RBAC (Role-Based Access Control)
 - [ ] Metadata (created_at, last_used, expires_at)
+
+## License
+
+Licensed under Elastic License 2.0. See [LICENSE](../../LICENSE) for details.
