@@ -196,8 +196,6 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   };
 
   const isPortConnected = (portId: string) => connectedPorts.has(portId);
-  const isPortHovered = (portId: string) => hoveredPortId === portId;
-  const isPortApproaching = (portId: string) => approachingPortId === portId;
 
   // Check if specific port type is hovered (to distinguish input from output with same portId)
   const isPortHoveredByType = (portId: string, portType: "input" | "output") => {

@@ -3037,9 +3037,11 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
     const portsMap = new Map<string, Set<string>>();
 
-    // Initialize empty sets for all nodes
+    // Create a map of node names to types for quick lookup
+    const nodeTypeMap = new Map<string, string>();
     workflow.nodes?.forEach((node) => {
       portsMap.set(node.name, new Set<string>());
+      nodeTypeMap.set(node.name, node.type);
     });
 
     // Calculate connected ports
@@ -3049,12 +3051,18 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       if (sourcePorts) {
         // Check main output connections
         if (conns.main && Array.isArray(conns.main)) {
-          const hasMainOutput = conns.main.some(
-            (outputGroup: any) => Array.isArray(outputGroup) && outputGroup.length > 0,
-          );
-          if (hasMainOutput) {
-            sourcePorts.add("main-output");
-          }
+          // Get output count for this node type
+          const nodeType = nodeTypeMap.get(sourceName);
+          const outputCount = nodeType ? (nodeMetadata[nodeType]?.outputs?.length || 1) : 1;
+
+          // For nodes with multiple outputs (If, Switch), check each output index
+          conns.main.forEach((outputGroup: any, index: number) => {
+            if (Array.isArray(outputGroup) && outputGroup.length > 0) {
+              // For single output nodes, use "main-output", for multiple use "main-output-0", "main-output-1", etc.
+              const portKey = outputCount > 1 ? `main-output-${index}` : "main-output";
+              sourcePorts.add(portKey);
+            }
+          });
         }
         // Check AI output connections (subnodes have output port)
         Object.keys(conns).forEach((key) => {
@@ -3100,7 +3108,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     });
 
     return portsMap;
-  }, [workflow?.connections, workflow?.nodes]);
+  }, [workflow?.connections, workflow?.nodes, nodeMetadata]);
 
   // Render connections from workflow config - memoized to avoid recalculation
   const renderedConnections = useMemo(() => {
