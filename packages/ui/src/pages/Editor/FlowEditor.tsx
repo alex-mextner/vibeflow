@@ -42,6 +42,7 @@ import { DrawingLayer } from "../../components/drawing/DrawingLayer";
 import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
 import { useDrawingTool } from "../../hooks/useDrawingTool";
 import { SimpleContextMenu } from "./components/SimpleContextMenu";
+import { HotkeysDialog } from "./components/HotkeysDialog";
 
 import "./FlowEditor.css";
 
@@ -417,6 +418,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // Nodes palette state
   const [nodesPaletteOpen, setNodesPaletteOpen] = useState(false);
   const addNodeMutation = useAddNode();
+
+  // Hotkeys dialog state
+  const [hotkeysDialogOpen, setHotkeysDialogOpen] = useState(false);
 
   // Save handler (shared with toolbar and hotkey)
   const handleSave = useCallback(async () => {
@@ -2732,6 +2736,17 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     [readonly],
   );
 
+  // Show hotkeys dialog: ?
+  useHotkeys(
+    "shift+/",
+    (e) => {
+      e.preventDefault();
+      setHotkeysDialogOpen(true);
+    },
+    { enableOnFormTags: false },
+    [],
+  );
+
   // Delete hotkeys: Backspace, Delete
   useHotkeys(
     "backspace,delete",
@@ -3157,6 +3172,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             if (!readonly) {
               setNodesPaletteOpen(true);
             }
+          }}
+          onShowHotkeys={() => {
+            setHotkeysDialogOpen(true);
           }}
           onDeleteConnection={() => {
             if (!readonly && contextMenuConnection) {
@@ -3743,6 +3761,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           <NodesPalette onSelectNode={handleSelectNode} />
         </SheetContent>
       </Sheet>
+
+      {/* Hotkeys Dialog */}
+      <HotkeysDialog open={hotkeysDialogOpen} onOpenChange={setHotkeysDialogOpen} />
     </>
   );
 };
