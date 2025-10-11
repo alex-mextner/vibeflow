@@ -190,6 +190,16 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
     editorRef.current = editor;
     monacoRef.current = monaco;
 
+    // Prevent Enter from bubbling up to parent handlers
+    const editorDomNode = editor.getDomNode();
+    if (editorDomNode) {
+      editorDomNode.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter') {
+          e.stopPropagation();
+        }
+      }, { capture: true });
+    }
+
     // Set initial height
     updateHeight(editor);
 

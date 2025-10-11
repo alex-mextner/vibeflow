@@ -686,6 +686,164 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
+
+    // Prevent Enter from bubbling up to parent handlers
+    const editorDomNode = editor.getDomNode();
+    if (editorDomNode) {
+      editorDomNode.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter') {
+          e.stopPropagation();
+        }
+      }, { capture: true });
+    }
+
+    // Add markdown formatting commands for StickyNote
+    if (isStickyNote) {
+      // Cmd+B - Bold
+      editor.addAction({
+        id: 'markdown-bold',
+        label: 'Toggle Bold',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB],
+        run: (ed) => {
+          const selection = ed.getSelection();
+          if (!selection) return;
+
+          const text = ed.getModel()?.getValueInRange(selection);
+          if (text) {
+            const isBold = text.startsWith('**') && text.endsWith('**');
+            const newText = isBold ? text.slice(2, -2) : `**${text}**`;
+            ed.executeEdits('', [{
+              range: selection,
+              text: newText,
+            }]);
+          }
+        },
+      });
+
+      // Cmd+I - Italic
+      editor.addAction({
+        id: 'markdown-italic',
+        label: 'Toggle Italic',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI],
+        run: (ed) => {
+          const selection = ed.getSelection();
+          if (!selection) return;
+
+          const text = ed.getModel()?.getValueInRange(selection);
+          if (text) {
+            const isItalic = text.startsWith('*') && text.endsWith('*') && !text.startsWith('**');
+            const newText = isItalic ? text.slice(1, -1) : `*${text}*`;
+            ed.executeEdits('', [{
+              range: selection,
+              text: newText,
+            }]);
+          }
+        },
+      });
+
+      // Auto-continue lists on Enter - use onDidChangeModelContent to detect newlines
+      let lastLineCount = editor.getModel()?.getLineCount() || 0;
+
+      editor.onDidChangeModelContent(() => {
+        const model = editor.getModel();
+        if (!model) return;
+
+        const currentLineCount = model.getLineCount();
+
+        // Detect if a new line was added
+        if (currentLineCount > lastLineCount) {
+          const position = editor.getPosition();
+          if (!position) return;
+
+          // Check previous line for list pattern
+          const prevLineNumber = position.lineNumber - 1;
+          if (prevLineNumber >= 1) {
+            const prevLineContent = model.getLineContent(prevLineNumber);
+            const currentLineContent = model.getLineContent(position.lineNumber);
+
+            // Only auto-continue if current line is empty
+            if (currentLineContent.trim() === '') {
+              // Check for unordered list (-, *, +)
+              const unorderedMatch = prevLineContent.match(/^(\s*)([-*+])\s+(.*)$/);
+              if (unorderedMatch) {
+                const [, indent, bullet, content] = unorderedMatch;
+
+                // If previous line is empty (just bullet), remove bullet from prev line
+                if (!content.trim()) {
+                  editor.executeEdits('', [{
+                    range: {
+                      startLineNumber: prevLineNumber,
+                      startColumn: 1,
+                      endLineNumber: prevLineNumber,
+                      endColumn: prevLineContent.length + 1,
+                    },
+                    text: indent,
+                  }]);
+                } else {
+                  // Continue list
+                  const newText = `${indent}${bullet} `;
+                  editor.executeEdits('', [{
+                    range: {
+                      startLineNumber: position.lineNumber,
+                      startColumn: 1,
+                      endLineNumber: position.lineNumber,
+                      endColumn: 1,
+                    },
+                    text: newText,
+                  }]);
+                  editor.setPosition({
+                    lineNumber: position.lineNumber,
+                    column: newText.length + 1
+                  });
+                }
+                lastLineCount = currentLineCount;
+                return;
+              }
+
+              // Check for ordered list (1., 2., etc.)
+              const orderedMatch = prevLineContent.match(/^(\s*)(\d+)\.\s+(.*)$/);
+              if (orderedMatch) {
+                const [, indent, num, content] = orderedMatch;
+
+                // If previous line is empty (just number), remove number from prev line
+                if (!content.trim()) {
+                  editor.executeEdits('', [{
+                    range: {
+                      startLineNumber: prevLineNumber,
+                      startColumn: 1,
+                      endLineNumber: prevLineNumber,
+                      endColumn: prevLineContent.length + 1,
+                    },
+                    text: indent,
+                  }]);
+                } else {
+                  // Continue list with incremented number
+                  const nextNum = parseInt(num) + 1;
+                  const newText = `${indent}${nextNum}. `;
+                  editor.executeEdits('', [{
+                    range: {
+                      startLineNumber: position.lineNumber,
+                      startColumn: 1,
+                      endLineNumber: position.lineNumber,
+                      endColumn: 1,
+                    },
+                    text: newText,
+                  }]);
+                  editor.setPosition({
+                    lineNumber: position.lineNumber,
+                    column: newText.length + 1
+                  });
+                }
+                lastLineCount = currentLineCount;
+                return;
+              }
+            }
+          }
+        }
+
+        lastLineCount = currentLineCount;
+      });
+    }
   };
 
   // Update parameters from Monaco editor
@@ -904,6 +1062,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
   // Check if this is a code node (has jsCode parameter)
   const isCodeNode = parameters.jsCode !== undefined;
+  const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
   return (
     <div
@@ -943,6 +1102,102 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
         <div className="flex-1 overflow-hidden">
           {loading ? (
             <div className="flex items-center justify-center h-full text-gray-500">Loading...</div>
+          ) : isStickyNote ? (
+            /* Sticky Note - Special Layout: Content Editor + Floating Color Palette */
+            <div className="h-full flex flex-col relative">
+              {/* Content Editor (Full height) */}
+              <div className="flex-1 flex flex-col">
+                <div
+                  className={`px-4 py-2 border-b ${isDark ? "border-[#3e3e3e] bg-[#252525]" : "border-gray-200 bg-gray-100"}`}
+                >
+                  <h3 className={`text-xs font-semibold ${isDark ? "text-gray-400" : "text-gray-600"}`}>CONTENT</h3>
+                </div>
+                <div className="flex-1">
+                  <Editor
+                    height="100%"
+                    defaultLanguage="markdown"
+                    value={parameters.content || ""}
+                    onChange={(value) => handleFormChange("content", value || "")}
+                    theme={isDark ? "vs-dark" : "vs"}
+                    onMount={handleEditorDidMount}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 14,
+                      lineNumbers: "on",
+                      roundedSelection: true,
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      tabSize: 2,
+                      wordWrap: "on",
+                      // Allow Enter key to work normally
+                      acceptSuggestionOnEnter: "on",
+                      // Ensure editor can handle keyboard input
+                      readOnly: false,
+                      domReadOnly: false,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Color Palette - Floating bottom-right */}
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: "20px",
+                  right: "20px",
+                  background: "rgba(28, 28, 30, 0.95)",
+                  backdropFilter: "blur(20px)",
+                  borderRadius: "8px",
+                  padding: "12px",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gridTemplateRows: "repeat(2, 1fr)",
+                  gap: "12px",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                  zIndex: 10,
+                }}
+              >
+                {/* Map sticky note colors to drawing colors */}
+                {[
+                  { stickyIndex: 0, drawingColor: '#FFD700' }, // Yellow
+                  { stickyIndex: 2, drawingColor: '#FF8C00' }, // Orange
+                  { stickyIndex: 3, drawingColor: '#FF4444' }, // Red
+                  { stickyIndex: 4, drawingColor: '#00D084' }, // Green
+                  { stickyIndex: 7, drawingColor: '#888888' }, // Grey
+                  { stickyIndex: 5, drawingColor: '#4DA6FF' }, // Blue
+                  { stickyIndex: 6, drawingColor: '#B366FF' }, // Purple
+                  { stickyIndex: 1, drawingColor: '#FFD700' }, // Yellow (duplicate for 8th slot)
+                ].map(({ stickyIndex, drawingColor }) => {
+                  const isSelected = (parameters.color ?? 0) === stickyIndex;
+                  return (
+                    <button
+                      key={`color-${stickyIndex}-${drawingColor}`}
+                      type="button"
+                      onClick={() => handleFormChange("color", stickyIndex)}
+                      style={{
+                        width: "40px",
+                        height: "40px",
+                        borderRadius: "50%",
+                        background: drawingColor,
+                        border: isSelected
+                          ? "3px solid white"
+                          : "2px solid rgba(255,255,255,0.3)",
+                        cursor: "pointer",
+                        transition: "transform 0.1s, border 0.1s",
+                        outline: isSelected ? "2px solid white" : "none",
+                        outlineOffset: "2px",
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = "scale(1.1)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = "scale(1)";
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <PanelGroup direction="horizontal">
               {/* Left Sidebar - Input */}

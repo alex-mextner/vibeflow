@@ -44,10 +44,10 @@
 				-680
 			],
 			"parameters": {
-				"content": "# Sticker\nDouble click",
+				"content": "# Sticker\n\n- [ ] **dfdsf**\n- [ ] *dfsfs*\n- [ ] fsfsf\n- ваыа\n* dsfs\n* fdsfsdf\n\n## sdfdsffs\n\n> sfdfsfs\n",
 				"color": 0,
 				"width": 240,
-				"height": 160
+				"height": 280
 			},
 			"typeVersion": 1,
 			"id": "ca6878da-1622-438e-bba2-7365a08b00c2"
