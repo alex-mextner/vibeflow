@@ -15,8 +15,8 @@ VibeFlow Core теперь поддерживает SQLite персистент�
 При создании сервера можно указать путь к БД:
 
 ```typescript
-import { VibeflowServer } from '@vibeflow/core';
-import { builtinNodes } from '@vibeflow/core/contrib';
+import { VibeflowServer } from '@vibeflowapp/core';
+import { builtinNodes } from '@vibeflowapp/core/contrib';
 
 const server = new VibeflowServer(builtinNodes, {
   port: 7576,
@@ -34,15 +34,18 @@ server.start();
 Получить список всех executions с пагинацией.
 
 **Query Parameters:**
+
 - `limit` (optional, default: 50) - количество записей
 - `offset` (optional, default: 0) - смещение
 
 **Example:**
+
 ```bash
 curl http://localhost:7576/api/executions?limit=10&offset=0
 ```
 
 **Response:**
+
 ```json
 [
   {
@@ -61,11 +64,13 @@ curl http://localhost:7576/api/executions?limit=10&offset=0
 Получить детали execution со всеми chunks и node states.
 
 **Example:**
+
 ```bash
 curl http://localhost:7576/api/executions/exec_abc123
 ```
 
 **Response:**
+
 ```json
 {
   "id": "exec_abc123",
@@ -83,6 +88,7 @@ curl http://localhost:7576/api/executions/exec_abc123
 Получить только chunks для execution (используется для восстановления UI).
 
 **Example:**
+
 ```bash
 curl http://localhost:7576/api/executions/exec_abc123/chunks
 ```
@@ -95,6 +101,7 @@ curl http://localhost:7576/api/executions/exec_abc123/chunks
 2. **Новые chunks** в реальном времени
 
 **Example:**
+
 ```javascript
 const executionId = 'exec_abc123';
 const eventSource = new EventSource(`http://localhost:7576/sse/execution/${executionId}`);
@@ -111,6 +118,7 @@ eventSource.addEventListener('chunk', (event) => {
 ### Схема
 
 **executions** - основная информация о выполнениях
+
 - `id` TEXT PRIMARY KEY
 - `workflow_id` TEXT
 - `status` TEXT ('running', 'completed', 'error', 'paused')
@@ -120,6 +128,7 @@ eventSource.addEventListener('chunk', (event) => {
 - `created_at` INTEGER
 
 **execution_chunks** - SSE chunks для AI Agent
+
 - `id` INTEGER PRIMARY KEY AUTOINCREMENT
 - `execution_id` TEXT (FK)
 - `chunk_type` TEXT ('begin', 'item', 'end', 'error')
@@ -132,6 +141,7 @@ eventSource.addEventListener('chunk', (event) => {
 - `created_at` INTEGER
 
 **node_states** - состояния нод
+
 - `id` INTEGER PRIMARY KEY AUTOINCREMENT
 - `execution_id` TEXT (FK)
 - `node_id` TEXT

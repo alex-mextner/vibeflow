@@ -10,7 +10,8 @@
     "url": "https://github.com/alex-mextner/vibeflow.git"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/mcp/*"
   ],
   "scripts": {
     "dev": "echo 'Run bun dev in individual packages'",

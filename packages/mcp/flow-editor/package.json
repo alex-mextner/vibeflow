@@ -1,0 +1,22 @@
+{
+  "name": "@vibeflowapp/mcp-flow-editor",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "vibeflow-flow-editor": "./build/index.js"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir build --target node --format esm",
+    "dev": "bun run src/index.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "@vibeflowapp/mcp-shared": "workspace:*",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "bun-types": "latest"
+  }
+}
