@@ -22,7 +22,8 @@
       "Bash(jq:*)",
       "Bash(head:*)",
       "Bash(tail:*)",
-      "Bash(xargs ps:*)"
+      "Bash(xargs ps:*)",
+      "Bash(awk:*)"
     ],
     "deny": [],
     "ask": []
