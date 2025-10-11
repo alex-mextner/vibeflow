@@ -47,7 +47,7 @@
 
 .logo-section {
   display: flex;
-  height: 66px;
+  height: var(--app-bar-height);
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
@@ -178,7 +178,7 @@
   left: var(--sidebar-width);
   top: 0;
   width: calc(100% - var(--sidebar-width));
-  height: 66px;
+  height: var(--app-bar-height);
   display: flex;
   padding: 0 32px;
   justify-content: space-between;
@@ -283,9 +283,9 @@
 .main-canvas {
   position: absolute;
   left: var(--sidebar-width);
-  top: 66px;
+  top: var(--app-bar-height);
   width: calc(100% - var(--sidebar-width));
-  height: calc(100% - 66px);
+  height: calc(100% - var(--app-bar-height));
   background: var(--bg-primary);
   overflow: hidden;
   transition: left 0.3s ease, width 0.3s ease;

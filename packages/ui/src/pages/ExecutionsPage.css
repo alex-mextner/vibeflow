@@ -4,6 +4,7 @@
   padding: 24px 32px;
   height: 100vh;
   transition: margin-left 0.3s ease;
+  margin-top: var(--app-bar-height);
 }
 
 .execution-stop-button {

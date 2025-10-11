@@ -25,12 +25,11 @@ export const Layout: React.FC = () => {
       style={
         {
           "--sidebar-width": sidebarCollapsed ? "0px" : "194px",
+          "--app-bar-height": "66px",
         } as React.CSSProperties
       }
     >
-      {!sidebarCollapsed && (
-        <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
-      )}
+      {!sidebarCollapsed && <MenuBar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />}
       <AppBar
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={toggleSidebar}
