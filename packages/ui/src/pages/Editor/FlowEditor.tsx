@@ -3959,7 +3959,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       <AlertDialog open={deleteErrorDialogOpen} onOpenChange={setDeleteErrorDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Ошибка</AlertDialogTitle>
+            <AlertDialogTitle>Error</AlertDialogTitle>
             <AlertDialogDescription>{deleteErrorMessage}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

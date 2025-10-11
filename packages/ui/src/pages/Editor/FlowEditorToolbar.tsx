@@ -149,14 +149,14 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
       <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Отменить сохранение?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel Save?</AlertDialogTitle>
             <AlertDialogDescription>
-              Вы уверены что хотите отменить сохранение? Подготовленное сообщение коммита будет удалено.
+              Are you sure you want to cancel? The prepared commit message will be deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setShowCancelDialog(false)}>Продолжить редактирование</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancelCommit}>Отменить сохранение</AlertDialogAction>
+            <AlertDialogCancel onClick={() => setShowCancelDialog(false)}>Continue Editing</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCancelCommit}>Cancel Save</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

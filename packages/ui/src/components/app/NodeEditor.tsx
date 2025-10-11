@@ -1514,7 +1514,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
       <AlertDialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
         <AlertDialogContent className="z-[150]">
           <AlertDialogHeader>
-            <AlertDialogTitle>Ошибка</AlertDialogTitle>
+            <AlertDialogTitle>Error</AlertDialogTitle>
             <AlertDialogDescription>{errorMessage}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

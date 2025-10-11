@@ -102,7 +102,29 @@ Prefer using css variables and Tailwind classes for consistency.
 
 **IMPORTANT:** Never use native `alert()`, `confirm()`, or `window.alert()`/`window.confirm()` in the UI.
 
-Always use shadcn/ui `AlertDialog` component instead:
+Always use shadcn/ui `AlertDialog` component instead.
+
+**Language:** All UI text, including dialog titles and descriptions, must be in **English**. Do not use Russian or other languages in the UI.
+
+❌ **Bad - Russian text:**
+
+```tsx
+<AlertDialogTitle>Ошибка</AlertDialogTitle>
+<AlertDialogDescription>
+  Вы уверены что хотите отменить сохранение?
+</AlertDialogDescription>
+```
+
+✅ **Good - English text:**
+
+```tsx
+<AlertDialogTitle>Error</AlertDialogTitle>
+<AlertDialogDescription>
+  Are you sure you want to cancel save?
+</AlertDialogDescription>
+```
+
+**Example dialog patterns:**
 
 ```tsx
 import {
