@@ -19,21 +19,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
         <div className="logo-text">VibeFlow</div>
         {/** biome-ignore lint/a11y/noStaticElementInteractions: doesn't matter here */}
         {/** biome-ignore lint/a11y/useKeyWithClickEvents: doesn't matter here */}
-        <div
-          className="logo-symbol"
-          onClick={onToggle}
-          style={{ cursor: "pointer" }}
-        >
+        <div className="logo-symbol" onClick={onToggle} style={{ cursor: "pointer" }}>
           <HiOutlineBars3 className="w-6 h-6" />
         </div>
       </div>
       <div className="app-menu">
-        <NavLink
+        {/* <NavLink
           to="/dashboard"
           className={({ isActive }) => cn("menu-item", isActive && "active")}
         >
           Dashboard
-        </NavLink>
+        </NavLink> */}
         <div className="flows-submenu">
           <NavLink to="/flows" className="flows-header">
             <span>Flows</span>
@@ -46,9 +42,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
               <NavLink
                 key={flow.id}
                 to={`/flows/${flow.id}`}
-                className={({ isActive }) =>
-                  cn("submenu-item", isActive && "active")
-                }
+                className={({ isActive }) => cn("submenu-item", isActive && "active")}
               >
                 {flow.name}
               </NavLink>
@@ -60,68 +54,36 @@ export const MenuBar: React.FC<MenuBarProps> = ({ collapsed, onToggle }) => {
             <HiPlus className="w-4 h-4 mr-[-4px]" /> New Flow
           </NavLink>
         </div>
-        <NavLink
-          to="/executions"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        <NavLink to="/executions" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Executions
         </NavLink>
-        <NavLink
-          to="/data-views"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        <NavLink to="/data-views" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Data views
         </NavLink>
-        <NavLink
-          to="/triggers"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        <NavLink to="/triggers" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Triggers
         </NavLink>
-        <NavLink
-          to="/connections"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        {/* <NavLink to="/connections" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Connections
-        </NavLink>
-        <NavLink
-          to="/variables"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        </NavLink> */}
+        <NavLink to="/variables" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Variables
         </NavLink>
-        <NavLink
-          to="/ai-agents"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        {/* <NavLink to="/ai-agents" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           AI Agents
-        </NavLink>
-        <NavLink
-          to="/secrets"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        </NavLink> */}
+        <NavLink to="/secrets" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Secrets
         </NavLink>
       </div>
       <div className="aux-menu">
-        <NavLink
-          to="/node-store"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        <NavLink to="/node-store" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Node Store
         </NavLink>
-        <NavLink
-          to="/templates"
-          className={({ isActive }) => cn("menu-item", isActive && "active")}
-        >
+        <NavLink to="/templates" className={({ isActive }) => cn("menu-item", isActive && "active")}>
           Templates
         </NavLink>
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            cn("menu-item settings", isActive && "active")
-          }
-        >
+        <NavLink to="/settings" className={({ isActive }) => cn("menu-item settings", isActive && "active")}>
           Settings
         </NavLink>
       </div>
