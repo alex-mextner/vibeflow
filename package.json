@@ -1,4 +1,33 @@
 {
+  "name": "vibeflow",
+  "version": "0.1.0",
+  "description": "AI-Powered Workflow Automation Platform with n8n-compatible execution engine",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Alex Ultra",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alex-mextner/vibeflow.git"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "echo 'Run bun dev in individual packages'",
+    "build": "echo 'Run bun build in individual packages'"
+  },
+  "keywords": [
+    "workflow",
+    "automation",
+    "n8n",
+    "ai",
+    "langchain",
+    "bun",
+    "typescript"
+  ],
+  "engines": {
+    "bun": ">=1.0.0"
+  },
   "dependencies": {
     "lodash": "^4.17.21"
   },
