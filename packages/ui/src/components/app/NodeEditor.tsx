@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ExpressionEditor, type ExecutionContextData } from "./ExpressionEditor";
 import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/executionContext";
 import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
+import { FilterParameter } from "./FilterParameter";
 
 // Recursive parameter form component
 interface ParameterFormProps {
@@ -96,14 +97,35 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
       );
     }
 
-    // Skip unsupported field types (filter, etc.) - show as JSON for now
-    if (property?.type === "filter" || property?.type === "fixedCollection") {
+    // Filter type - use FilterParameter component
+    if (property?.type === "filter") {
+      // Получаем схему операторов из typeOptions.filter.operatorsSchema
+      const operatorsSchema = property?.typeOptions?.filter?.operatorsSchema;
+
+      return (
+        <div key={path} className="space-y-1">
+          <label className={`text-xs font-medium ${isDark ? "text-gray-200" : "text-gray-700"}`}>
+            {displayLabel}
+          </label>
+          <FilterParameter
+            value={value || { conditions: [], combinator: "and", options: { caseSensitive: true } }}
+            onChange={(newValue) => onChange(path, newValue)}
+            operatorsSchema={operatorsSchema}
+            isDark={isDark}
+            executionContext={executionContext}
+          />
+        </div>
+      );
+    }
+
+    // fixedCollection - show as JSON for now
+    if (property?.type === "fixedCollection") {
       return (
         <div key={path} className="space-y-1">
           <label className={`text-xs font-medium ${isDark ? "text-gray-200" : "text-gray-700"}`}>
             {displayLabel}
             <span className={`ml-2 text-xs ${isDark ? "text-yellow-400" : "text-yellow-600"}`}>
-              (type: {property.type} - not yet supported)
+              (type: fixedCollection - not yet supported)
             </span>
           </label>
           <div

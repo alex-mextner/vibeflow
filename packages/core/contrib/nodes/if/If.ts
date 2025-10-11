@@ -1,6 +1,9 @@
 /**
- * IF Node - conditional routing
- * Routes items to true/false outputs based on condition
+ * IF Node - conditional routing (fully declarative)
+ * Routes items to true/false outputs based on filter conditions
+ *
+ * Вся логика операторов описана декларативно в FILTER_OPERATORS_SCHEMA
+ * Executor компилирует функции из строк и выполняет их
  */
 
 import { Node } from '../base/index.ts';
@@ -13,6 +16,11 @@ import {
   createExpressionContext,
   resolveValue,
 } from '../../../src/engine/expression-evaluator.ts';
+import {
+  executeFilter,
+  FILTER_OPERATORS_SCHEMA,
+  type FilterValue,
+} from './declarative-filter-executor.ts';
 
 export class If extends Node {
   description: INodeTypeDescription = {
@@ -34,8 +42,20 @@ export class If extends Node {
         displayName: 'Conditions',
         name: 'conditions',
         type: 'filter',
-        default: {},
+        default: {
+          conditions: [],
+          combinator: 'and',
+          options: {
+            caseSensitive: true,
+          },
+        },
         description: 'Conditions to evaluate',
+        typeOptions: {
+          filter: {
+            // Декларативная схема операторов - используется на фронте для рендеринга UI
+            operatorsSchema: FILTER_OPERATORS_SCHEMA,
+          },
+        },
       },
       {
         displayName: 'Options',
@@ -44,8 +64,10 @@ export class If extends Node {
         default: {},
         options: [
           {
-            name: 'Ignore Case',
-            value: 'ignoreCase',
+            displayName: 'Ignore Case',
+            name: 'ignoreCase',
+            type: 'boolean',
+            default: true,
             description: 'Whether to ignore letter case when evaluating conditions',
           },
         ],
@@ -58,139 +80,67 @@ export class If extends Node {
     const falseItems: INodeExecutionData[] = [];
 
     const items = context.getInputData();
+    const options = context.getNodeParameter('options', 0, {}) as { ignoreCase?: boolean };
 
     items.forEach((item, itemIndex) => {
       try {
-        // Get condition result
         let pass = false;
 
         try {
-          const conditions: any = context.getNodeParameter('conditions', itemIndex, {});
+          // Получаем фильтр из параметров
+          const filterValue = context.getNodeParameter('conditions', itemIndex, {}) as any;
 
-          // Evaluate filter conditions
-          if (conditions && Array.isArray(conditions.conditions)) {
-            const conditionResults = conditions.conditions.map((condition: any) => {
-              // Get values - these might be expressions that need evaluation
-              // Use getNodeParameter to ensure expressions are evaluated
-              let leftValue = condition.leftValue;
-              let rightValue = condition.rightValue;
-
-              // If the values are expression strings (={{...}}), we need to evaluate them
-              // Since they're nested in the conditions object, getNodeParameter won't auto-evaluate
-              // We need to manually trigger evaluation via the expression evaluator
-              if (typeof leftValue === 'string' && leftValue.startsWith('={{')) {
-                // Helper to get node data - works with ExecutionContext
-                const getNodeData = (nodeName: string) => {
-                  // ExecutionContext has this method, but it's not in IExecuteFunctions interface
-                  if ('getNodeOutputData' in context && typeof (context as any).getNodeOutputData === 'function') {
-                    return (context as any).getNodeOutputData(nodeName);
-                  }
-                  return [];
-                };
-
-                const expressionContext = createExpressionContext(
-                  context.getInputData(),
-                  itemIndex,
-                  undefined,
-                  getNodeData
-                );
-                leftValue = resolveValue(leftValue, expressionContext);
-              }
-
-              if (typeof rightValue === 'string' && rightValue.startsWith('={{')) {
-                const getNodeData = (nodeName: string) => {
-                  if ('getNodeOutputData' in context && typeof (context as any).getNodeOutputData === 'function') {
-                    return (context as any).getNodeOutputData(nodeName);
-                  }
-                  return [];
-                };
-
-                const expressionContext = createExpressionContext(
-                  context.getInputData(),
-                  itemIndex,
-                  undefined,
-                  getNodeData
-                );
-                rightValue = resolveValue(rightValue, expressionContext);
-              }
-
-              const operator = condition.operator;
-
-              if (!operator || !operator.type) {
-                return false;
-              }
-
-              // Handle array operations
-              if (operator.type === 'array') {
-                const operation = operator.operation;
-
-                if (operation === 'notEmpty') {
-                  return Array.isArray(leftValue) && leftValue.length > 0;
-                }
-                if (operation === 'empty') {
-                  return !Array.isArray(leftValue) || leftValue.length === 0;
-                }
-                if (operation === 'contains') {
-                  return Array.isArray(leftValue) && leftValue.includes(rightValue);
-                }
-                if (operation === 'notContains') {
-                  return !Array.isArray(leftValue) || !leftValue.includes(rightValue);
-                }
-              }
-
-              // Handle string operations
-              if (operator.type === 'string') {
-                const operation = operator.operation;
-                const left = String(leftValue || '');
-                const right = String(rightValue || '');
-
-                if (operation === 'equals') return left === right;
-                if (operation === 'notEquals') return left !== right;
-                if (operation === 'contains') return left.includes(right);
-                if (operation === 'notContains') return !left.includes(right);
-                if (operation === 'startsWith') return left.startsWith(right);
-                if (operation === 'endsWith') return left.endsWith(right);
-                if (operation === 'isEmpty') return left === '';
-                if (operation === 'isNotEmpty') return left !== '';
-              }
-
-              // Handle number operations
-              if (operator.type === 'number') {
-                const operation = operator.operation;
-                const left = Number(leftValue);
-                const right = Number(rightValue);
-
-                if (operation === 'equals') return left === right;
-                if (operation === 'notEquals') return left !== right;
-                if (operation === 'larger') return left > right;
-                if (operation === 'largerEqual') return left >= right;
-                if (operation === 'smaller') return left < right;
-                if (operation === 'smallerEqual') return left <= right;
-              }
-
-              // Handle boolean operations
-              if (operator.type === 'boolean') {
-                const operation = operator.operation;
-                if (operation === 'true') return Boolean(leftValue) === true;
-                if (operation === 'false') return Boolean(leftValue) === false;
-              }
-
-              return false;
-            });
-
-            // Apply combinator (and/or)
-            const combinator = conditions.combinator || 'and';
-            if (combinator === 'and') {
-              pass = conditionResults.every((r: boolean) => r);
-            } else {
-              pass = conditionResults.some((r: boolean) => r);
-            }
+          // Если это не структура фильтра - fallback на простой boolean
+          if (!filterValue || !filterValue.conditions || !Array.isArray(filterValue.conditions)) {
+            pass = Boolean(filterValue);
           } else {
-            // Fallback to simple boolean check
-            pass = Boolean(conditions);
+            // Резолвим expressions в значениях conditions
+            const resolvedFilter: FilterValue = {
+              ...filterValue,
+              conditions: filterValue.conditions.map((condition: any) => {
+                // Helper для получения данных других нод
+                const getNodeData = (nodeName: string) => {
+                  if ('getNodeOutputData' in context && typeof (context as any).getNodeOutputData === 'function') {
+                    return (context as any).getNodeOutputData(nodeName);
+                  }
+                  return [];
+                };
+
+                const expressionContext = createExpressionContext(
+                  context.getInputData(),
+                  itemIndex,
+                  undefined,
+                  getNodeData
+                );
+
+                // Резолвим leftValue если это выражение
+                let leftValue = condition.leftValue;
+                if (typeof leftValue === 'string' && leftValue.startsWith('={{')) {
+                  leftValue = resolveValue(leftValue, expressionContext);
+                }
+
+                // Резолвим rightValue если это выражение
+                let rightValue = condition.rightValue;
+                if (typeof rightValue === 'string' && rightValue.startsWith('={{')) {
+                  rightValue = resolveValue(rightValue, expressionContext);
+                }
+
+                return {
+                  ...condition,
+                  leftValue,
+                  rightValue,
+                };
+              }),
+              options: {
+                caseSensitive: !(options.ignoreCase ?? false),
+              },
+            };
+
+            // Используем декларативный executor
+            pass = executeFilter(resolvedFilter);
           }
         } catch (error) {
-          // If condition evaluation fails, route to false
+          console.error('IF node condition evaluation error:', error);
           pass = false;
         }
 
@@ -205,7 +155,8 @@ export class If extends Node {
           falseItems.push(item);
         }
       } catch (error) {
-        // On error, route to false unless continueOnFail is enabled
+        console.error('IF node execution error:', error);
+        // On error, route to false
         falseItems.push(item);
       }
     });

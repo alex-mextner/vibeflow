@@ -567,7 +567,7 @@ export const ExpressionMonaco: React.FC<ExpressionMonacoProps> = ({
         className={`w-1/3 border-l overflow-y-scroll ${
           isDark ? "border-[#3e3e3e] bg-[#1e1e1e] text-gray-300" : "border-gray-200 bg-white text-gray-700"
         }`}
-        style={{ maxHeight: `${totalLeftHeight}px` }}
+        style={{ maxHeight: `${Math.min(120, totalLeftHeight)}px` }}
       >
         <div className="p-2 text-xs">
           {(() => {

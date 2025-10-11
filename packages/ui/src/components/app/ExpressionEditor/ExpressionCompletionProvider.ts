@@ -1246,7 +1246,7 @@ export function registerCompletionProvider(monacoInstance?: typeof monaco) {
         {
           label: '$node["NodeName"].json',
           kind: monacoLib.languages.CompletionItemKind.Snippet,
-          insertText: '\\$node["$" + "{1:NodeName}"].json',
+          insertText: '\\$node["$' + '{1:NodeName}"].json',
           insertTextRules: monacoLib.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           range,
           documentation: "🔗 Get output from specific node",
