@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useFlow, useGitStatus, useAddNode } from "@/store/flows";
 import { useQueryClient } from "@tanstack/react-query";
 import { configApi } from "@/api/config";
+import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 import { AIAgentNode } from "../../components/app/AIAgentNode";
 import { BasicNode } from "../../components/app/BasicNode";
 import { ConnectionLine } from "../../components/app/ConnectionLine";
@@ -430,7 +431,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     if (!workflow?.nodes) return;
 
     const nodeTypes = new Set(workflow.nodes.map((node: any) => node.type));
-    const CORE_API = 'http://localhost:7576';
 
     // Load metadata for all unique node types
     Promise.all(
@@ -438,7 +438,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         if (nodeMetadata[nodeType]) return null; // Already loaded
 
         try {
-          const res = await fetch(`${CORE_API}/nodes/${encodeURIComponent(nodeType)}/defaults`);
+          const res = await fetch(`${CORE_API_URL}/nodes/${encodeURIComponent(nodeType)}/defaults`);
           if (!res.ok) return null;
 
           const data = await res.json();
@@ -1383,7 +1383,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             console.log('[FlowEditor] Creating position patch:', patch);
             localHistory.addPatch(patch);
 
-            const response = await fetch(`http://localhost:7575/configs/${flowId}/nodes/${nodeId}`, {
+            const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/nodes/${nodeId}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -1630,7 +1630,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             sourcePortId: dragState.sourcePortId,
           });
 
-          const response = await fetch(`http://localhost:7575/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
+          const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/edges/${fromNodeId}/${toNodeId}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1959,7 +1959,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   };
 
   // Delete selected nodes
-  const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
 
   const handleDeleteNodes = async () => {
     if (selectedNodes.size === 0 && selectedConnections.size === 0) return;
@@ -3441,7 +3440,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
                 try {
                   // Use /webhook-test/ for test mode (with pinData support)
-                  const response = await fetch(`http://localhost:7576/webhook-test/${cleanPath}`, {
+                  const response = await fetch(`${CORE_API_URL}/webhook-test/${cleanPath}`, {
                     method: httpMethod,
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ triggered: true, timestamp: Date.now() }),

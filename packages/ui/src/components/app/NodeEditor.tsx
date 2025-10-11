@@ -22,6 +22,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { ExpressionEditor, type ExecutionContextData } from "./ExpressionEditor";
 import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/executionContext";
+import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 
 // Recursive parameter form component
 interface ParameterFormProps {
@@ -340,8 +341,6 @@ interface NodeEditorProps {
   workflowData?: any; // Pass workflow directly (for readonly mode)
 }
 
-const CONFIG_API = import.meta.env.VITE_CONFIG_API || "http://localhost:7575";
-const CORE_API = import.meta.env.VITE_CORE_API || "http://localhost:7576";
 
 export const NodeEditor: React.FC<NodeEditorProps> = ({
   node,
@@ -386,7 +385,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
           setWorkflow(workflowData);
         } else {
           // Load from API
-          const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+          const workflowRes = await fetch(`${CONFIG_API_URL}/configs/${workflowId}`);
           if (workflowRes.ok) {
             const workflowDataFromAPI = await workflowRes.json();
             setWorkflow(workflowDataFromAPI);
@@ -394,7 +393,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
         }
 
         // Load node parameters
-        const nodeRes = await fetch(`${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`);
+        const nodeRes = await fetch(`${CONFIG_API_URL}/configs/${workflowId}/nodes/${node.id}`);
         if (nodeRes.ok) {
           const nodeData = await nodeRes.json();
           const initialParams = nodeData.parameters || {};
@@ -403,7 +402,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
         }
 
         // Load node defaults and properties from Core API
-        const defaultsRes = await fetch(`${CORE_API}/nodes/${encodeURIComponent(node.type)}/defaults`);
+        const defaultsRes = await fetch(`${CORE_API_URL}/nodes/${encodeURIComponent(node.type)}/defaults`);
         if (defaultsRes.ok) {
           const defaultsData = await defaultsRes.json();
           const nodeDefaults = defaultsData.defaults || {};
@@ -428,7 +427,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
       if (!node || newName === node.name || !newName.trim()) return;
 
       const trimmedName = newName.trim();
-      const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
+      const url = `${CONFIG_API_URL}/configs/${workflowId}/nodes/${node.id}`;
       const payload = { name: trimmedName };
 
       console.log("Renaming node:", { url, payload });
@@ -469,7 +468,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const handleSave = useCallback(async () => {
     if (!node || !isDirty) return;
 
-    const url = `${CONFIG_API}/configs/${workflowId}/nodes/${node.id}`;
+    const url = `${CONFIG_API_URL}/configs/${workflowId}/nodes/${node.id}`;
     const payload = {
       parameters,
     };
@@ -670,7 +669,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const handlePinData = useCallback(async () => {
     if (!node || !displayOutput) return;
 
-    const url = `${CONFIG_API}/configs/${workflowId}?partial=true`;
+    const url = `${CONFIG_API_URL}/configs/${workflowId}?partial=true`;
 
     try {
       // Update pinData (use node.output if available, otherwise keep existing pinData)
@@ -705,7 +704,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const handlePinToWorkflow = useCallback(async () => {
     if (!node || !executionMode || !displayOutput) return;
 
-    const url = `${CORE_API}/api/executions/${executionMode.executionId}/pin-node`;
+    const url = `${CORE_API_URL}/api/executions/${executionMode.executionId}/pin-node`;
 
     try {
       const response = await fetch(url, {
@@ -726,7 +725,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
       toast.success(result.message || `Pinned output to workflow for "${node.name}"`);
 
       // Reload workflow to get updated pinData
-      const workflowRes = await fetch(`${CONFIG_API}/configs/${workflowId}`);
+      const workflowRes = await fetch(`${CONFIG_API_URL}/configs/${workflowId}`);
       if (workflowRes.ok) {
         const workflowData = await workflowRes.json();
         setWorkflow(workflowData);
@@ -741,7 +740,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   const handleUnpinFromWorkflow = useCallback(async () => {
     if (!node || !workflow) return;
 
-    const url = `${CONFIG_API}/configs/${workflowId}?partial=true`;
+    const url = `${CONFIG_API_URL}/configs/${workflowId}?partial=true`;
 
     try {
       // Remove pinData for this node

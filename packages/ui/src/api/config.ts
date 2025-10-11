@@ -1,5 +1,4 @@
-const CONFIG_SERVER_URL = import.meta.env.VITE_CONFIG_API || 'http://localhost:7575';
-
+import { CONFIG_API_URL, CORE_API_URL } from '../config/api';
 import type { DrawingsData } from '../types/drawings';
 
 export interface N8nWorkflow {
@@ -18,7 +17,7 @@ export interface N8nWorkflow {
 
 export const configApi = {
   async getWorkflows(): Promise<N8nWorkflow[]> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs`);
+    const response = await fetch(`${CONFIG_API_URL}/configs`);
     if (!response.ok) {
       throw new Error(`Failed to fetch workflows: ${response.statusText}`);
     }
@@ -26,7 +25,7 @@ export const configApi = {
   },
 
   async getWorkflow(id: string): Promise<N8nWorkflow> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${id}`);
+    const response = await fetch(`${CONFIG_API_URL}/configs/${id}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch workflow ${id}: ${response.statusText}`);
     }
@@ -34,7 +33,7 @@ export const configApi = {
   },
 
   async updateWorkflow(id: string, workflow: N8nWorkflow): Promise<void> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${id}`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(workflow),
@@ -45,7 +44,7 @@ export const configApi = {
   },
 
   async validateWorkflow(id: string, workflow?: N8nWorkflow): Promise<{ valid: boolean; errors: any[] }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${id}/validate`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${id}/validate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: workflow ? JSON.stringify(workflow) : '',
@@ -57,7 +56,7 @@ export const configApi = {
   },
 
   async prepareCommit(): Promise<{ message: string; diff: string; status: string }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/commit`, {
+    const response = await fetch(`${CONFIG_API_URL}/commit`, {
       method: 'POST',
     });
     if (!response.ok) {
@@ -68,7 +67,7 @@ export const configApi = {
   },
 
   async approveCommit(message: string): Promise<{ success: boolean; message: string }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/approve-commit`, {
+    const response = await fetch(`${CONFIG_API_URL}/approve-commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message }),
@@ -81,7 +80,7 @@ export const configApi = {
   },
 
   async cancelCommit(): Promise<{ success: boolean }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/cancel-commit`, {
+    const response = await fetch(`${CONFIG_API_URL}/cancel-commit`, {
       method: 'POST',
     });
     if (!response.ok) {
@@ -91,7 +90,7 @@ export const configApi = {
   },
 
   async createWorkflow(name: string): Promise<{ id: string }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
@@ -103,7 +102,7 @@ export const configApi = {
   },
 
   async getStatus(): Promise<{ status: string; hasChanges: boolean }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/status`);
+    const response = await fetch(`${CONFIG_API_URL}/status`);
     if (!response.ok) {
       throw new Error(`Failed to get status: ${response.statusText}`);
     }
@@ -111,7 +110,7 @@ export const configApi = {
   },
 
   async deleteWorkflow(id: string): Promise<{ success: boolean }> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${id}`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${id}`, {
       method: 'DELETE',
     });
     if (!response.ok) {
@@ -130,7 +129,7 @@ export const configApi = {
       typeVersion?: number;
     }
   ): Promise<any> {
-    const response = await fetch(`${CONFIG_SERVER_URL}/configs/${workflowId}/nodes`, {
+    const response = await fetch(`${CONFIG_API_URL}/configs/${workflowId}/nodes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(nodeData),
@@ -142,7 +141,7 @@ export const configApi = {
   },
 
   async getAvailableNodes(): Promise<{ nodes: string[] }> {
-    const response = await fetch('http://localhost:7576/nodes');
+    const response = await fetch(`${CORE_API_URL}/nodes`);
     if (!response.ok) {
       throw new Error(`Failed to fetch available nodes: ${response.statusText}`);
     }

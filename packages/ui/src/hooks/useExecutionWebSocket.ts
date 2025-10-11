@@ -3,6 +3,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { CORE_WS_URL } from "@/config/api";
 
 export type ExecutionStatusMessage =
   | {
@@ -88,7 +89,7 @@ export interface UseExecutionWebSocketOptions {
 }
 
 const DEFAULT_WS_URL =
-  import.meta.env.VITE_WS_EXECUTION_URL || "ws://localhost:7576/ws/execution";
+  import.meta.env.VITE_WS_EXECUTION_URL || `${CORE_WS_URL}/ws/execution`;
 
 export function useExecutionWebSocket(
   options: UseExecutionWebSocketOptions = {}

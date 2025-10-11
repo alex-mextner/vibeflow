@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { configApi, type N8nWorkflow } from "../api/config";
+import { CONFIG_API_URL } from "../config/api";
 
 export interface Flow {
   id: string;
@@ -74,7 +75,7 @@ export const useGitStatus = (workflowId?: string) => {
     queryFn: async () => {
       if (workflowId) {
         // Get status for specific workflow
-        const response = await fetch(`http://localhost:7575/status/${workflowId}`);
+        const response = await fetch(`${CONFIG_API_URL}/status/${workflowId}`);
         if (!response.ok) {
           throw new Error("Failed to fetch git status");
         }
