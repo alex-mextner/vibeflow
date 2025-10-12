@@ -6,6 +6,7 @@ import { useLocalStorage } from "react-use";
 import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
 import { useLocalHistory } from "@/hooks/useLocalHistory";
+import { useOperationHistory } from "@/hooks/useOperationHistory";
 import { revertPatch, applyPatch, createNodePatch, createRootPatch } from "@/utils/patchWorkflow";
 import { generateUniqueNodeName, generateUniqueNodeNameFromExisting } from "@/utils/nodeNames";
 import {
@@ -281,6 +282,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   // Local history for undo/redo
   const localHistory = useLocalHistory();
 
+  // Track AI operations and convert to LocalPatch
+  useOperationHistory({
+    workflow,
+    localHistory,
+  });
+
   // Clear history and reset pan when switching workflows
   useEffect(() => {
     if (flowId) {
@@ -483,6 +490,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
 
   // Cursor mode: "pan" (default) or "select"
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
+
+  // AI Chat expanded state
+  const [isAIChatExpanded, setIsAIChatExpanded] = useState(false);
 
   // Drawing tool state
   const { activeTool, setActiveTool } = useDrawingTool();
@@ -2879,8 +2889,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       e.preventDefault();
       handleCopy();
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
-    [handleCopy, selectedNode, readonly],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
+    [handleCopy, selectedNode, readonly, isAIChatExpanded],
   );
 
   // Cut hotkey: Cmd+X
@@ -2894,8 +2904,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
-    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode, readonly],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
+    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode, readonly, isAIChatExpanded],
   );
 
   // Paste hotkey: Cmd+V
@@ -2905,8 +2915,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       e.preventDefault();
       handlePaste();
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
-    [handlePaste, selectedNode, readonly],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
+    [handlePaste, selectedNode, readonly, isAIChatExpanded],
   );
 
   // Select all hotkey: Cmd+A
@@ -3796,10 +3806,16 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
 
       <AIChat
         workflowId={workflow?.id}
+        workflowName={workflow?.name}
+        selectedNodeId={selectedNode?.id}
+        selectedNodeName={selectedNode?.name}
+        selectedNodeType={selectedNode?.type}
         onWorkflowChange={() => {
           // Refetch workflow when AI makes changes
           queryClient.invalidateQueries({ queryKey: ['workflow', workflow?.id] });
         }}
+        onOpenNodesPalette={() => setNodesPaletteOpen(true)}
+        onExpandedChange={setIsAIChatExpanded}
         className="ai-chat-container"
       />
       <BottomToolbar

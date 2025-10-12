@@ -591,6 +591,22 @@ server.setRequestHandler(ListPromptsRequestSchema, async () => {
           { name: 'description', description: 'Describe the test data', required: true },
         ],
       },
+      {
+        name: 'inspect_node',
+        description: 'Get detailed information about a specific node',
+        arguments: [
+          { name: 'workflowId', description: 'Workflow ID', required: true },
+          { name: 'nodeId', description: 'Node ID', required: true },
+        ],
+      },
+      {
+        name: 'find_nodes_by_type',
+        description: 'Find all nodes of a specific type in a workflow',
+        arguments: [
+          { name: 'workflowId', description: 'Workflow ID', required: true },
+          { name: 'nodeType', description: 'Node type (e.g., n8n-nodes-base.code)', required: true },
+        ],
+      },
     ],
   };
 });
@@ -696,6 +712,71 @@ Description: ${description}
 
 Generate appropriate test data in n8n format: [[{ json: { ... } }]]
 Use the "pin_node_data" tool to save it.`,
+            },
+          },
+        ],
+      };
+    }
+
+    case 'inspect_node': {
+      const workflowId = args?.workflowId;
+      const nodeId = args?.nodeId;
+
+      if (!workflowId || !nodeId) {
+        throw new Error('workflowId and nodeId are required');
+      }
+
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Provide detailed information about node ${nodeId} in workflow ${workflowId}:
+
+1. Use get_node_parameters to get all parameters
+2. If it's a Code node, use get_node_code to get the code
+3. If it's a StickyNote, use get_node_content to get the content
+4. Present the information in a friendly format:
+   - 📝 Node name and type
+   - ⚙️ Key parameters (don't show all, just important ones)
+   - 📄 Code/content preview (if applicable)
+   - 🔗 Connection points (inputs/outputs)
+
+Be concise and highlight only the most important details!`,
+            },
+          },
+        ],
+      };
+    }
+
+    case 'find_nodes_by_type': {
+      const workflowId = args?.workflowId;
+      const nodeType = args?.nodeType;
+
+      if (!workflowId || !nodeType) {
+        throw new Error('workflowId and nodeType are required');
+      }
+
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Find all nodes of type "${nodeType}" in workflow ${workflowId}:
+
+1. First, get the workflow using flow-editor's get_workflow tool
+2. Filter nodes by type (check node.type field)
+3. For each matching node, show:
+   - 📝 Node name (node ID)
+   - 📍 Position in workflow
+4. Present results like:
+   "Found 3 ${nodeType} nodes:
+   📝 "Process Data" at position (250, 300)
+   📝 "Transform Result" at position (400, 300)"
+
+If no nodes found, suggest what the user might want to do next (e.g., "Would you like to add one?").`,
             },
           },
         ],

@@ -117,6 +117,7 @@ export class AIChatService {
 
       // Build system message with context
       let systemMessage = 'You are a helpful AI assistant for VibeFlow workflow automation platform. ';
+      systemMessage += 'IMPORTANT: Always respond in the same language as the user\'s message. If the user writes in Russian, respond in Russian. If in English, respond in English. ';
 
       if (workflowId) {
         systemMessage += `The user is currently editing workflow "${workflowName || workflowId}" (ID: ${workflowId}). `;
@@ -130,74 +131,149 @@ export class AIChatService {
         systemMessage += '. ';
       }
 
-      systemMessage += 'Use the available MCP tools to help the user create, modify, and execute workflows. Be concise and helpful. When user says "this workflow" or "this node", they refer to the current context mentioned above.';
+      systemMessage += 'Use the available MCP tools to help the user create, modify, and execute workflows. ';
+      systemMessage += '\n\n**IMPORTANT BATCH OPERATIONS**: When moving multiple nodes, ALWAYS use move_nodes tool instead of calling move_node multiple times. This is much faster and more efficient. ';
+      systemMessage += 'For example, to arrange 5 nodes in a circle, calculate all positions first, then call move_nodes once with all positions.\n\n';
+      systemMessage += '**IMPORTANT COMPLETION RULE**: Never stop or give a final response until you have COMPLETELY finished the requested task. ';
+      systemMessage += 'If user asks to arrange 10 nodes, you must arrange ALL 10 nodes, not just some of them. ';
+      systemMessage += 'If you need to perform multiple operations (e.g., get workflow, then move nodes, then report results), complete ALL steps before responding. ';
+      systemMessage += 'Do not give partial results or say "I can help with that" without actually doing the work.\n\n';
+      systemMessage += '**IMPORTANT PARAMETER EDITING RULE**: Before modifying ANY node parameter, you MUST first call get_node_parameters tool to understand:\n';
+      systemMessage += '- Available parameter names and their exact paths\n';
+      systemMessage += '- Parameter types (string, number, boolean, enum, etc.)\n';
+      systemMessage += '- Valid value ranges (min/max for numbers, enum options for enums)\n';
+      systemMessage += '- Default values\n';
+      systemMessage += '- Required fields\n\n';
+      systemMessage += 'For example, if user asks to "change sticky note color to red":\n';
+      systemMessage += '1. First call: get_node_parameters(workflowId, nodeId) to see available color options\n';
+      systemMessage += '2. Check the properties array for the "color" parameter\n';
+      systemMessage += '3. Look at parameter.options array to see valid enum values (e.g., [{name: "Red", value: "#ff0000"}, ...])\n';
+      systemMessage += '4. Then call: update_node_parameter(workflowId, nodeId, "color", "#ff0000")\n\n';
+      systemMessage += 'Never guess parameter names or values - always fetch the schema first!\n\n';
+      systemMessage += 'After executing tools, always explain the results in human-readable format with emojis (📋 for workflows, 📝 for nodes, ✅ for success, ❌ for errors). ';
+      systemMessage += 'Don\'t just repeat raw JSON - interpret it for the user in a friendly way. ';
+      systemMessage += 'Be concise and helpful. When user says "this workflow" or "this node", they refer to the current context mentioned above.';
 
       // Convert messages to Anthropic format
-      const anthropicMessages = messages.map(msg => ({
+      let anthropicMessages: any[] = messages.map(msg => ({
         role: msg.role,
         content: msg.content,
       }));
 
-      // Stream response from Claude
-      const stream = await this.anthropic.messages.stream({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 4096,
-        system: systemMessage,
-        messages: anthropicMessages,
-        tools: anthropicTools.length > 0 ? anthropicTools : undefined,
-      });
+      // Tool calling loop - continue until Claude gives a final text response
+      let maxIterations = 15; // Allow multiple tool calls for complex operations
+      let iteration = 0;
 
-      // Process stream
-      for await (const event of stream) {
-        if (event.type === 'content_block_delta') {
-          if (event.delta.type === 'text_delta') {
+      while (iteration < maxIterations) {
+        iteration++;
+
+        // Create streaming request to Claude
+        const response = await this.anthropic.messages.create({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 4096,
+          system: systemMessage,
+          messages: anthropicMessages,
+          tools: anthropicTools.length > 0 ? anthropicTools : undefined,
+        });
+
+        // Check if Claude wants to use tools
+        const toolUseBlocks = response.content.filter(block => block.type === 'tool_use');
+        const textBlocks = response.content.filter(block => block.type === 'text');
+
+        // Stream text blocks if any
+        for (const block of textBlocks) {
+          if (block.type === 'text') {
             yield {
               type: 'text',
-              data: event.delta.text,
+              data: block.text,
             };
           }
-        } else if (event.type === 'content_block_start') {
-          if (event.content_block.type === 'tool_use') {
+        }
+
+        // If no tool use, we're done
+        if (toolUseBlocks.length === 0) {
+          break;
+        }
+
+        // Execute all tools
+        const toolResults: any[] = [];
+
+        for (const toolUse of toolUseBlocks) {
+          if (toolUse.type !== 'tool_use') continue;
+
+          // Notify UI about tool use
+          yield {
+            type: 'tool_use',
+            data: {
+              id: toolUse.id,
+              name: toolUse.name,
+              input: toolUse.input,
+            },
+          };
+
+          // Execute tool
+          try {
+            const toolName = `mcp__${toolUse.name}`;
+            const tool = (await this.mcpManager!.getAllTools()).find(t => t.name === toolName);
+
+            if (!tool) {
+              throw new Error(`Tool ${toolName} not found`);
+            }
+
+            const result = await tool.invoke(toolUse.input);
+
+            // Notify UI about result (full result)
             yield {
-              type: 'tool_use',
+              type: 'tool_result',
               data: {
-                id: event.content_block.id,
-                name: event.content_block.name,
-                input: event.content_block.input,
+                id: toolUse.id,
+                name: toolUse.name,
+                result: result,
               },
             };
 
-            // Execute tool
-            try {
-              const toolName = `mcp__${event.content_block.name}`;
-              const tool = (await this.mcpManager!.getAllTools()).find(t => t.name === toolName);
+            // Store full result for Claude
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolUse.id,
+              content: result,
+            });
 
-              if (!tool) {
-                throw new Error(`Tool ${toolName} not found`);
-              }
+          } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
 
-              const result = await tool.invoke(event.content_block.input);
+            // Notify UI about error
+            yield {
+              type: 'tool_result',
+              data: {
+                id: toolUse.id,
+                name: toolUse.name,
+                error: errorMessage,
+              },
+            };
 
-              yield {
-                type: 'tool_result',
-                data: {
-                  id: event.content_block.id,
-                  name: event.content_block.name,
-                  result: result.substring(0, 500), // Truncate for display
-                },
-              };
-            } catch (error) {
-              yield {
-                type: 'tool_result',
-                data: {
-                  id: event.content_block.id,
-                  name: event.content_block.name,
-                  error: error instanceof Error ? error.message : String(error),
-                },
-              };
-            }
+            // Store error for Claude
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolUse.id,
+              content: `Error: ${errorMessage}`,
+              is_error: true,
+            });
           }
         }
+
+        // Add Claude's response and tool results to conversation history
+        anthropicMessages.push({
+          role: 'assistant',
+          content: response.content,
+        });
+
+        anthropicMessages.push({
+          role: 'user',
+          content: toolResults,
+        });
+
+        // Continue loop - Claude will analyze results and respond
       }
 
       yield { type: 'done', data: {} };

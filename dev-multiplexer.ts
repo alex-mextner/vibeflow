@@ -53,6 +53,12 @@ const servers: DevServer[] = [
     command: ["bun", "run", "dev"],
     color: COLORS.magenta,
   },
+  {
+    name: "AI",
+    cwd: path.join(import.meta.dir, "packages/ai-server"),
+    command: ["bun", "run", "dev"],
+    color: COLORS.blue,
+  },
 ];
 
 const processes: any[] = [];

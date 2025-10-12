@@ -1,0 +1,566 @@
+/**
+ * AI Server - SSE streaming with full chat history
+ */
+
+import Anthropic from '@anthropic-ai/sdk';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { ChatDatabase } from './database';
+
+const PORT = parseInt(process.env.AI_SERVER_PORT || '7579');
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const DB_PATH = process.env.AI_DB_PATH || './data/ai-chat.db';
+const CONFIG_API_URL = process.env.CONFIG_API_URL || 'http://localhost:7575';
+
+if (!ANTHROPIC_API_KEY) {
+  console.error('❌ ANTHROPIC_API_KEY is required');
+  process.exit(1);
+}
+
+const anthropic = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
+const db = new ChatDatabase(DB_PATH);
+
+// MCP clients for VibeFlow tools
+const mcpClients = new Map<string, Client>();
+const mcpTools = new Map<string, Tool>();
+
+async function initMcpClients() {
+  const servers = [
+    {
+      name: 'vibeflow-flow-editor',
+      command: 'bun',
+      args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/flow-editor/src/index.ts'],
+      env: { CONFIG_API_URL },
+    },
+    {
+      name: 'vibeflow-node-editor',
+      command: 'bun',
+      args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/node-editor/src/index.ts'],
+      env: { CONFIG_API_URL },
+    },
+    {
+      name: 'vibeflow-executor',
+      command: 'bun',
+      args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/executor/src/index.ts'],
+      env: { CONFIG_API_URL },
+    },
+  ];
+
+  for (const server of servers) {
+    try {
+      const client = new Client(
+        { name: 'vibeflow-ai-server', version: '1.0.0' },
+        { capabilities: {} }
+      );
+
+      const transport = new StdioClientTransport({
+        command: server.command,
+        args: server.args,
+        env: { ...process.env, ...server.env },
+      });
+
+      await client.connect(transport);
+      mcpClients.set(server.name, client);
+
+      // Load tools from this server
+      const toolsList = await client.listTools();
+      for (const tool of toolsList.tools) {
+        mcpTools.set(tool.name, tool);
+      }
+
+      console.log(`✅ Connected to ${server.name} (${toolsList.tools.length} tools)`);
+      console.log(`   Tools: ${toolsList.tools.map(t => t.name).join(', ')}`);
+    } catch (error) {
+      console.error(`❌ Failed to connect to ${server.name}:`, error);
+    }
+  }
+
+  console.log(`\n📋 Total tools loaded: ${mcpTools.size}`);
+  if (mcpTools.size === 0) {
+    console.warn('⚠️  WARNING: No MCP tools loaded! AI will not be able to execute any operations.');
+  }
+}
+
+// Initialize MCP clients on startup
+await initMcpClients();
+
+// CORS headers
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+// WebSocket clients for operation tracking
+const wsClients = new Set<any>();
+
+function broadcastOperation(operation: any) {
+  console.log(`[WS] Broadcasting operation to ${wsClients.size} clients:`, operation.tool);
+  const message = JSON.stringify(operation);
+  for (const ws of wsClients) {
+    try {
+      ws.send(message);
+    } catch (error) {
+      console.error('[WS] Failed to send to client:', error);
+    }
+  }
+}
+
+const server = Bun.serve({
+  port: PORT,
+  async fetch(req, server) {
+    const url = new URL(req.url);
+
+    // WebSocket upgrade for operation tracking
+    if (url.pathname === '/operations' && server.upgrade(req)) {
+      return; // Upgraded to WebSocket
+    }
+
+    // CORS preflight
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    // === API Endpoints ===
+
+    // Health check
+    if (url.pathname === '/health') {
+      return Response.json({ status: 'ok' }, { headers: corsHeaders });
+    }
+
+    // List loaded tools
+    if (url.pathname === '/tools') {
+      const tools = Array.from(mcpTools.values()).map(tool => ({
+        name: tool.name,
+        description: tool.description,
+      }));
+      return Response.json({
+        count: tools.length,
+        tools,
+      }, { headers: corsHeaders });
+    }
+
+    // Create session
+    if (url.pathname === '/sessions' && req.method === 'POST') {
+      const body = await req.json() as { workflowId?: string; workflowName?: string };
+      const session = db.createSession({
+        id: crypto.randomUUID(),
+        workflowId: body.workflowId,
+        workflowName: body.workflowName,
+      });
+
+      return Response.json(session, { headers: corsHeaders });
+    }
+
+    // Get session
+    if (url.pathname.match(/^\/sessions\/[^/]+$/) && req.method === 'GET') {
+      const parts = url.pathname.split('/');
+      const sessionId = parts[2];
+      if (!sessionId) {
+        return Response.json({ error: 'Invalid session ID' }, { status: 400, headers: corsHeaders });
+      }
+
+      const session = db.getSession(sessionId);
+      if (!session) {
+        return Response.json({ error: 'Session not found' }, { status: 404, headers: corsHeaders });
+      }
+
+      return Response.json(session, { headers: corsHeaders });
+    }
+
+    // List sessions
+    if (url.pathname === '/sessions' && req.method === 'GET') {
+      const sessions = db.listSessions();
+      return Response.json(sessions, { headers: corsHeaders });
+    }
+
+    // Get messages
+    if (url.pathname.match(/^\/sessions\/[^/]+\/messages$/) && req.method === 'GET') {
+      const parts = url.pathname.split('/');
+      const sessionId = parts[2];
+      if (!sessionId) {
+        return Response.json({ error: 'Invalid session ID' }, { status: 400, headers: corsHeaders });
+      }
+
+      const messages = db.getMessages(sessionId);
+      return Response.json(messages, { headers: corsHeaders });
+    }
+
+    // Chat with SSE streaming
+    if (url.pathname === '/chat' && req.method === 'POST') {
+      return handleChatSSE(req);
+    }
+
+    return new Response('AI Server', { status: 200, headers: corsHeaders });
+  },
+
+  websocket: {
+    open(ws) {
+      wsClients.add(ws);
+      console.log(`[WS] Client connected (total: ${wsClients.size})`);
+    },
+
+    message(ws, message) {
+      // Clients can send commands if needed in the future
+      console.log('[WS] Received message:', message);
+    },
+
+    close(ws) {
+      wsClients.delete(ws);
+      console.log(`[WS] Client disconnected (total: ${wsClients.size})`);
+    },
+  },
+});
+
+async function handleChatSSE(req: Request): Promise<Response> {
+  const body = await req.json() as {
+    sessionId: string;
+    message: string;
+    workflowId?: string;
+    workflowName?: string;
+  };
+
+  const { sessionId, message, workflowId, workflowName } = body;
+
+  // Create or get session
+  let session = db.getSession(sessionId);
+  if (!session) {
+    session = db.createSession({
+      id: sessionId,
+      workflowId,
+      workflowName,
+    });
+  }
+
+  // Save user message
+  const userMessageId = crypto.randomUUID();
+  db.addMessage({
+    id: userMessageId,
+    sessionId,
+    role: 'user',
+    content: message,
+  });
+
+  // Get conversation history
+  const history = db.getMessages(sessionId);
+  const messages = history.map(m => ({
+    role: m.role as 'user' | 'assistant',
+    content: m.content,
+  }));
+
+  // Build system prompt
+  let systemMessage = 'You are a helpful AI assistant for VibeFlow workflow automation platform. ';
+  systemMessage += 'IMPORTANT: Always respond in the same language as the user\'s message. ';
+  systemMessage += 'You have access to web search to find current information when needed. ';
+
+  if (workflowId) {
+    systemMessage += `The user is editing workflow "${workflowName || workflowId}" (ID: ${workflowId}). `;
+  }
+
+  systemMessage += '\n\n**BATCH OPERATIONS**: Use move_nodes for multiple nodes at once. ';
+  systemMessage += '\n\n**COMPLETION**: Never stop until the task is COMPLETELY finished. ';
+
+  // Convert MCP tools to Anthropic format
+  const anthropicTools: any[] = Array.from(mcpTools.values()).map(tool => ({
+    name: tool.name,
+    description: tool.description || '',
+    input_schema: tool.inputSchema,
+  }));
+
+  // Add Anthropic's built-in web search tool
+  anthropicTools.push({
+    type: 'web_search_20250305',
+    name: 'web_search',
+    max_uses: 5,
+  });
+
+  console.log(`[Chat] Sending ${anthropicTools.length} tools to Anthropic (${mcpTools.size} MCP + 1 web_search)`);
+  console.log('[Chat] First 3 MCP tools:', JSON.stringify(anthropicTools.slice(0, 3).map(t => ({ name: t.name, hasInputSchema: !!t.input_schema })), null, 2));
+  console.log('[Chat] Last 2 tools (including web_search):', JSON.stringify(anthropicTools.slice(-2).map(t => ({ name: t.name, type: t.type, hasInputSchema: !!t.input_schema })), null, 2));
+
+  // Find update_node_content specifically
+  const updateNodeContentTool = anthropicTools.find(t => t.name === 'update_node_content');
+  if (updateNodeContentTool) {
+    console.log('[Chat] update_node_content tool details:', JSON.stringify(updateNodeContentTool, null, 2));
+  } else {
+    console.warn('[Chat] WARNING: update_node_content NOT found in anthropicTools array!');
+  }
+
+  // SSE stream
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
+
+      function send(event: string, data: any) {
+        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      }
+
+      try {
+        let assistantMessage = '';
+        const assistantMessageId = crypto.randomUUID();
+        let iteration = 0;
+        const maxIterations = 15;
+        let conversationMessages = [...messages];
+
+        while (iteration < maxIterations) {
+          iteration++;
+
+          console.log(`[Chat] Starting iteration ${iteration}, sending ${conversationMessages.length} messages to Claude`);
+
+          let response;
+          try {
+            response = await anthropic.messages.create({
+              model: 'claude-3-5-sonnet-20241022',
+              max_tokens: 4096,
+              system: systemMessage,
+              messages: conversationMessages as any,
+              tools: anthropicTools.length > 0 ? anthropicTools : undefined,
+              stream: true,
+            });
+          } catch (error) {
+            console.error('[Chat] Error calling Anthropic API:', error);
+            throw error;
+          }
+
+          let currentText = '';
+          const toolUses: Array<{ id: string; name: string; input: any }> = [];
+          const currentToolUse: { id?: string; name?: string; input?: string } = {};
+
+          // Stream response
+          for await (const event of response) {
+            if (event.type === 'content_block_start') {
+              if (event.content_block.type === 'text') {
+                send('text_start', {});
+              } else if (event.content_block.type === 'tool_use') {
+                currentToolUse.id = event.content_block.id;
+                currentToolUse.name = event.content_block.name;
+                currentToolUse.input = '';
+                send('tool_start', {
+                  id: event.content_block.id,
+                  tool: event.content_block.name,
+                });
+              }
+            }
+
+            if (event.type === 'content_block_delta') {
+              if (event.delta.type === 'text_delta') {
+                currentText += event.delta.text;
+                assistantMessage += event.delta.text;
+                send('token', { text: event.delta.text });
+              } else if (event.delta.type === 'input_json_delta') {
+                // Accumulate tool input JSON
+                if (currentToolUse.input !== undefined) {
+                  currentToolUse.input += event.delta.partial_json;
+                }
+              }
+            }
+
+            if (event.type === 'content_block_stop') {
+              // Finalize tool use
+              if (currentToolUse.id && currentToolUse.name && currentToolUse.input !== undefined) {
+                try {
+                  const input = JSON.parse(currentToolUse.input);
+                  toolUses.push({
+                    id: currentToolUse.id,
+                    name: currentToolUse.name,
+                    input,
+                  });
+                } catch (e) {
+                  console.error('[AI Server] Failed to parse tool input:', e);
+                }
+                // Reset for next tool
+                currentToolUse.id = undefined;
+                currentToolUse.name = undefined;
+                currentToolUse.input = undefined;
+              }
+            }
+          }
+
+          // Check if there are tool uses
+          if (toolUses.length === 0) {
+            // No more tools - done
+            send('done', {});
+
+            // Save assistant message
+            db.addMessage({
+              id: assistantMessageId,
+              sessionId,
+              role: 'assistant',
+              content: assistantMessage,
+            });
+
+            break;
+          }
+
+          // Execute tools
+          const toolResults: any[] = [];
+
+          console.log(`[Chat] Claude wants to execute ${toolUses.length} tools:`, toolUses.map(tu => tu.name));
+
+          for (const toolUse of toolUses) {
+            console.log(`[Chat] Processing tool call: ${toolUse.name}`);
+
+            send('tool_call', {
+              id: toolUse.id,
+              tool: toolUse.name,
+              input: toolUse.input,
+            });
+
+            // Save tool call to DB
+            const toolCallId = crypto.randomUUID();
+            db.addToolCall({
+              id: toolCallId,
+              messageId: assistantMessageId,
+              sessionId,
+              tool: toolUse.name,
+              input: JSON.stringify(toolUse.input),
+              status: 'pending',
+            });
+
+            // Execute tool via MCP
+            try {
+              const result = await executeMCPTool(toolUse.name, toolUse.input);
+
+              send('tool_result', {
+                id: toolUse.id,
+                tool: toolUse.name,
+                result,
+              });
+
+              // Update tool call
+              db.updateToolCall(toolCallId, {
+                result: JSON.stringify(result),
+                status: 'success',
+              });
+
+              // Broadcast operation for undo/redo tracking (only mutating operations)
+              const isMutatingOperation = !toolUse.name.startsWith('get_') &&
+                                          !toolUse.name.startsWith('list_') &&
+                                          !toolUse.name.startsWith('search_') &&
+                                          !toolUse.name.startsWith('validate_') &&
+                                          !toolUse.name.startsWith('evaluate_');
+
+              if (isMutatingOperation) {
+                console.log(`[Chat] Broadcasting mutating operation: ${toolUse.name}`);
+                broadcastOperation({
+                  type: 'tool_executed',
+                  id: toolCallId,
+                  tool: toolUse.name,
+                  input: toolUse.input,
+                  result,
+                  timestamp: Date.now(),
+                  sessionId,
+                });
+              } else {
+                console.log(`[Chat] Skipping broadcast for read-only operation: ${toolUse.name}`);
+              }
+
+              toolResults.push({
+                type: 'tool_result',
+                tool_use_id: toolUse.id,
+                content: JSON.stringify(result),
+              });
+            } catch (error) {
+              const errorMsg = error instanceof Error ? error.message : String(error);
+
+              send('tool_error', {
+                id: toolUse.id,
+                tool: toolUse.name,
+                error: errorMsg,
+              });
+
+              db.updateToolCall(toolCallId, {
+                result: JSON.stringify({ error: errorMsg }),
+                status: 'error',
+              });
+
+              toolResults.push({
+                type: 'tool_result',
+                tool_use_id: toolUse.id,
+                content: JSON.stringify({ error: errorMsg }),
+                is_error: true,
+              });
+            }
+          }
+
+          // Continue conversation with tool results
+          conversationMessages.push({
+            role: 'assistant',
+            content: toolUses.map(tu => ({
+              type: 'tool_use',
+              id: tu.id,
+              name: tu.name,
+              input: tu.input,
+            })) as any,
+          });
+
+          conversationMessages.push({
+            role: 'user',
+            content: toolResults as any,
+          });
+        }
+
+        controller.close();
+      } catch (error) {
+        send('error', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+    },
+  });
+}
+
+// Execute MCP tool via MCP SDK
+async function executeMCPTool(toolName: string, input: Record<string, unknown>): Promise<string> {
+  console.log(`[executeMCPTool] Executing tool: ${toolName}`);
+  console.log(`[executeMCPTool] Available tools in mcpTools:`, Array.from(mcpTools.keys()).slice(0, 5));
+
+  const tool = mcpTools.get(toolName);
+  if (!tool) {
+    console.error(`[executeMCPTool] Tool ${toolName} NOT FOUND in mcpTools map!`);
+    console.error(`[executeMCPTool] All available tools:`, Array.from(mcpTools.keys()));
+    throw new Error(`Tool ${toolName} not found`);
+  }
+
+  console.log(`[executeMCPTool] Tool found in mcpTools, trying to execute via MCP clients...`);
+
+  // Find which client owns this tool
+  for (const client of mcpClients.values()) {
+    try {
+      const result = await client.callTool({ name: toolName, arguments: input });
+
+      if (result.isError) {
+        const content = result.content as Array<{ type: string; text?: string }>;
+        throw new Error(content[0]?.text || 'Tool execution failed');
+      }
+
+      // Return the text content
+      const content = result.content as Array<{ type: string; text?: string }>;
+      return content[0]?.text || JSON.stringify(result.content);
+    } catch (error) {
+      // Try next client if this one doesn't have the tool
+      if (error instanceof Error && error.message.includes('not found')) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new Error(`No MCP client found for tool ${toolName}`);
+}
+
+console.log(`🤖 AI Server running on http://localhost:${PORT}`);
+console.log(`   Chat (SSE): POST http://localhost:${PORT}/chat`);
+console.log(`   Sessions: GET/POST http://localhost:${PORT}/sessions`);
+console.log(`   Database: ${DB_PATH}`);

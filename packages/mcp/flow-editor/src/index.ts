@@ -78,6 +78,14 @@ const MoveNodeSchema = z.object({
   position: z.tuple([z.number(), z.number()]).describe('New position [x, y]'),
 });
 
+const MoveNodesSchema = z.object({
+  workflowId: z.string().describe('Workflow ID'),
+  positions: z.array(z.object({
+    nodeId: z.string().describe('Node ID'),
+    position: z.tuple([z.number(), z.number()]).describe('Position [x, y]'),
+  })).describe('Array of node positions to update'),
+});
+
 const RenameNodeSchema = z.object({
   workflowId: z.string().describe('Workflow ID'),
   nodeId: z.string().describe('Node ID'),
@@ -215,6 +223,29 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             position: { type: 'array', items: { type: 'number' }, description: 'New position [x, y]' },
           },
           required: ['workflowId', 'nodeId', 'position'],
+        },
+      },
+      {
+        name: 'move_nodes',
+        description: 'Move multiple nodes to new positions (batch update). Use this instead of calling move_node multiple times for better performance.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            workflowId: { type: 'string', description: 'Workflow ID' },
+            positions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  nodeId: { type: 'string', description: 'Node ID' },
+                  position: { type: 'array', items: { type: 'number' }, description: 'Position [x, y]' },
+                },
+                required: ['nodeId', 'position'],
+              },
+              description: 'Array of node positions to update',
+            },
+          },
+          required: ['workflowId', 'positions'],
         },
       },
       {
@@ -374,6 +405,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case 'move_node': {
         const args = MoveNodeSchema.parse(request.params.arguments);
         const result = await flowManager.moveNode(args.workflowId, args.nodeId, args.position);
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result) }],
+        };
+      }
+
+      case 'move_nodes': {
+        const args = MoveNodesSchema.parse(request.params.arguments);
+        const result = await flowManager.moveNodes(args.workflowId, args.positions);
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
         };
@@ -585,6 +624,22 @@ server.setRequestHandler(ListPromptsRequestSchema, async () => {
           },
         ],
       },
+      {
+        name: 'analyze_workflow',
+        description: 'Analyze workflow structure and provide detailed statistics',
+        arguments: [
+          {
+            name: 'workflowId',
+            description: 'Workflow ID to analyze',
+            required: true,
+          },
+        ],
+      },
+      {
+        name: 'format_workflow_list',
+        description: 'Format list of workflows in a human-readable way',
+        arguments: [],
+      },
     ],
   };
 });
@@ -678,6 +733,74 @@ Use the flow-editor tools to accomplish this.`,
             content: {
               type: 'text',
               text: `Organize workflow ${workflowId} by applying auto-layout to arrange all nodes in a clear, readable structure.`,
+            },
+          },
+        ],
+      };
+    }
+
+    case 'analyze_workflow': {
+      const workflowId = args?.workflowId;
+
+      if (!workflowId) {
+        throw new Error('workflowId is required');
+      }
+
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Analyze workflow ${workflowId} and provide a detailed summary:
+
+1. Use get_workflow to fetch the workflow data
+2. Count total nodes and group by type
+3. Count total connections
+4. List all node types present
+5. Check for any disconnected nodes (nodes with no connections)
+6. Present the summary in a friendly format with emojis:
+   - 📋 Workflow name
+   - 🔢 Total nodes
+   - 🔗 Total connections
+   - 📝 Node types breakdown
+   - ⚠️ Any issues found
+
+Be concise and helpful!`,
+            },
+          },
+        ],
+      };
+    }
+
+    case 'format_workflow_list': {
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `List all workflows in a beautiful format:
+
+1. Use list_workflows to get all workflows
+2. For each workflow, show:
+   - 📋 Workflow name (with ID in parentheses)
+   - Show first 3-4 nodes if available
+3. Group by:
+   - ✅ Active workflows (if active field exists)
+   - 📝 Draft/inactive workflows
+4. Add total count at the end
+
+Example format:
+✅ **Active Workflows**
+📋 "My API Flow" (flow-123)
+   ↳ Contains: Webhook, HTTP Request, Code
+
+📝 **Draft Workflows**
+📋 "Test Flow" (test-456)
+   ↳ Empty workflow
+
+**Total:** 2 workflows`,
             },
           },
         ],

@@ -3,6 +3,7 @@ import { GitService } from "./git-service";
 import { ConfigDatabase } from "./database";
 import { NpmRegistryClient } from "./npm-registry";
 import type { ServerWebSocket } from "bun";
+import type { N8nWorkflow } from "./types";
 import { join, resolve, relative } from 'node:path';
 import { existsSync } from 'node:fs';
 
@@ -10,6 +11,64 @@ const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 const DB_PATH = process.env.DB_PATH || "./data/database.db";
 const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:7576";
+
+/**
+ * Deep merge objects with array merging by 'id' field
+ * Arrays are merged by id - items with same id are merged, new items are added
+ */
+function deepMerge(target: any, source: any): any {
+  if (!source || typeof source !== 'object') {
+    return source;
+  }
+
+  if (Array.isArray(source)) {
+    // If source is array and target is array with items having 'id'
+    if (Array.isArray(target) && target.length > 0 && 'id' in target[0]) {
+      // Merge arrays by id, preserving target order
+      const result = target.map((targetItem: any) => {
+        // Find matching source item by id
+        const sourceItem = source.find((s: any) => 'id' in s && s.id === targetItem.id);
+
+        if (sourceItem) {
+          // Merge: target fields + source fields (source overrides)
+          return { ...targetItem, ...sourceItem };
+        }
+
+        // No match, keep target item as is
+        return targetItem;
+      });
+
+      // Add new items from source that don't exist in target
+      for (const sourceItem of source) {
+        if ('id' in sourceItem && !result.find((r: any) => r.id === sourceItem.id)) {
+          result.push(sourceItem);
+        }
+      }
+
+      return result;
+    }
+
+    // Otherwise just replace array
+    return source;
+  }
+
+  // Merge objects recursively
+  const result = { ...target };
+  for (const key in source) {
+    if (Array.isArray(source[key])) {
+      // Handle array merging
+      result[key] = deepMerge(result[key], source[key]);
+    } else if (typeof source[key] === 'object' && source[key] !== null) {
+      // Handle object merging
+      result[key] = deepMerge(result[key] || {}, source[key]);
+    } else {
+      // Primitive value - just replace
+      result[key] = source[key];
+    }
+  }
+
+  return result;
+}
 
 // Initialize database service
 const dbService = new ConfigDatabase(DB_PATH);
@@ -92,15 +151,32 @@ const server = Bun.serve({
 
     // POST /configs - create new workflow
     if (url.pathname === "/configs" && method === "POST") {
-      const body = await req.json() as { name?: string };
+      const body = await req.json() as Partial<N8nWorkflow> & { name?: string };
       if (!body.name) {
         return jsonResponse({ error: "Name is required" }, 400);
       }
+
+      // Create empty workflow first
       const result = await manager.create(body.name);
-      
+
+      // If full workflow data provided, merge it in
+      if (body.nodes || body.connections || body.settings) {
+        const workflow = await manager.read(result.id);
+        if (workflow) {
+          const updated = {
+            ...workflow,
+            ...(body.nodes && { nodes: body.nodes }),
+            ...(body.connections && { connections: body.connections }),
+            ...(body.settings && { settings: body.settings }),
+            ...(body.active !== undefined && { active: body.active }),
+          };
+          await manager.write(result.id, updated);
+        }
+      }
+
       // Sync metadata to database
-      dbService.upsertWorkflow(result.id, body.name, false);
-      
+      dbService.upsertWorkflow(result.id, body.name, body.active ?? false);
+
       return jsonResponse(result);
     }
 
@@ -194,6 +270,9 @@ const server = Bun.serve({
       const isPartial = url.searchParams.get("partial") === "true";
       const updates = await req.json() as Record<string, unknown>;
 
+      console.log(`[Config API] PATCH /configs/${id}?partial=${isPartial}`);
+      console.log(`[Config API] Updates:`, JSON.stringify(updates, null, 2));
+
       if (isPartial) {
         // Partial update - merge with existing workflow
         const existing = await manager.read(id);
@@ -201,8 +280,26 @@ const server = Bun.serve({
           return jsonResponse({ error: "Workflow not found" }, 404);
         }
 
-        const workflow = { ...existing, ...updates };
+        console.log(`[Config API] Existing nodes count: ${existing.nodes?.length || 0}`);
+        console.log(`[Config API] Update nodes count: ${(updates.nodes as any[])?.length || 0}`);
+
+        // Validate partial update (only validates present fields, checks for unexpected fields)
+        const partialValidation = manager.validatePartial(updates);
+        if (!partialValidation.valid) {
+          console.error(`[Config API] Validation failed:`, partialValidation.errors);
+          return jsonResponse({
+            error: "Partial validation failed",
+            details: partialValidation.errors
+          }, 400);
+        }
+
+        // Deep merge with array merging by id
+        const workflow = deepMerge(existing, updates);
+        console.log(`[Config API] Merged workflow nodes count: ${workflow.nodes?.length || 0}`);
+        console.log(`[Config API] Node positions after merge:`, workflow.nodes?.map((n: any) => ({ id: n.id, name: n.name, position: n.position })));
+
         await manager.write(id, workflow);
+        console.log(`[Config API] Workflow written to disk`);
 
         // Sync metadata to database if name or active changed
         if ('name' in updates || 'active' in updates) {

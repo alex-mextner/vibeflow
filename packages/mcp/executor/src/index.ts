@@ -522,6 +522,14 @@ server.setRequestHandler(ListPromptsRequestSchema, async () => {
         description: 'Validate workflow before running',
         arguments: [{ name: 'workflowId', description: 'Workflow ID', required: true }],
       },
+      {
+        name: 'show_execution_history',
+        description: 'Show recent execution history with stats',
+        arguments: [
+          { name: 'workflowId', description: 'Optional: filter by workflow ID', required: false },
+          { name: 'limit', description: 'Number of executions to show (default: 10)', required: false },
+        ],
+      },
     ],
   };
 });
@@ -625,6 +633,45 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 4. Check for missing required parameters
 5. Report validation results
 6. If valid, suggest next steps to execute`,
+            },
+          },
+        ],
+      };
+    }
+
+    case 'show_execution_history': {
+      const workflowId = args?.workflowId;
+      const limit = args?.limit || 10;
+
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Show execution history${workflowId ? ` for workflow ${workflowId}` : ' (all workflows)'}:
+
+1. Use list_executions${workflowId ? ` with workflowId="${workflowId}"` : ''} and limit=${limit}
+2. For each execution, show:
+   - 🔄 Execution ID (truncated)
+   - 📋 Workflow name (if available)
+   - Status: ✅ completed, ❌ error, ⏸️ waiting, 🔄 running
+   - ⏱️ Start time (human-readable)
+3. Calculate stats:
+   - Total executions shown
+   - Success rate (percentage)
+   - Most recent status
+4. Present in a table-like format:
+
+**Recent Executions:**
+✅ exec_abc... | "My Workflow" | Completed | 2 minutes ago
+❌ exec_def... | "Test Flow" | Error | 5 minutes ago
+
+**Stats:**
+Total: 10 executions
+Success rate: 80%
+
+If there are failed executions, suggest: "Use debug_execution to investigate errors."`,
             },
           },
         ],

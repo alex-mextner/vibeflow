@@ -176,6 +176,32 @@ export class FlowManager {
   }
 
   /**
+   * Move multiple nodes to new positions (batch update)
+   */
+  async moveNodes(
+    workflowId: string,
+    positions: Array<{ nodeId: string; position: [number, number] }>
+  ): Promise<{ success: boolean; moved: number }> {
+    // Convert nodeId to id for partial merge
+    const positionUpdates = positions.map(p => ({
+      id: p.nodeId,
+      position: p.position,
+    }));
+
+    const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nodes: positionUpdates }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to move nodes: ${response.statusText}`);
+    }
+
+    return { success: true, moved: positions.length };
+  }
+
+  /**
    * Rename node
    */
   async renameNode(workflowId: string, nodeId: string, newName: string): Promise<{ success: boolean }> {
@@ -310,16 +336,38 @@ export class FlowManager {
    * Auto-layout nodes in workflow
    */
   async autoLayout(workflowId: string, algorithm: 'dagre' | 'simple' = 'simple'): Promise<{ success: boolean }> {
+    console.log(`[FlowManager] Auto-layout started: workflow=${workflowId}, algorithm=${algorithm}`);
+
     const workflow = await this.getWorkflow(workflowId);
+    console.log(`[FlowManager] Loaded workflow with ${workflow.nodes.length} nodes`);
 
     if (algorithm === 'simple') {
       // Simple layout: arrange nodes in columns based on depth
       const positioned = this.simpleLayout(workflow);
+      console.log(`[FlowManager] Calculated positions for ${positioned.length} nodes`);
 
-      // Update all node positions
-      for (const node of positioned) {
-        await this.moveNode(workflowId, node.id, node.position);
+      // Batch update node positions using partial merge by id
+      // Only send id and position for efficient partial update
+      const positionUpdates = positioned.map(node => ({
+        id: node.id,
+        position: node.position,
+      }));
+
+      console.log(`[FlowManager] Sending position updates:`, JSON.stringify(positionUpdates, null, 2));
+
+      const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nodes: positionUpdates }),
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        console.error(`[FlowManager] Failed to update positions:`, error);
+        throw new Error(`Failed to update node positions: ${error}`);
       }
+
+      console.log(`[FlowManager] Position updates sent successfully`);
     }
 
     return { success: true };

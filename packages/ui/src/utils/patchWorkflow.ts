@@ -52,6 +52,43 @@ export function applyPatch(workflow: N8nWorkflow, patch: LocalPatch): N8nWorkflo
     const lastKey = keys[keys.length - 1];
     console.log('[applyPatch] Setting root', lastKey, 'from', current[lastKey], 'to', patch.newValue);
     current[lastKey] = patch.newValue;
+  } else if (patch.type === 'deleteNodes') {
+    // Apply node deletion - remove nodes
+    console.log('[applyPatch] Deleting', patch.nodes.length, 'nodes');
+    const nodeIds = patch.nodes.map((n) => n.id);
+    newWorkflow.nodes = newWorkflow.nodes.filter((n) => !nodeIds.includes(n.id));
+    // Remove connections
+    const nodeNames = patch.nodes.map((n) => n.name);
+    for (const nodeName of nodeNames) {
+      delete newWorkflow.connections[nodeName];
+    }
+  } else if (patch.type === 'createNodes') {
+    // Apply node creation - this is no-op for redo (nodes already exist)
+    console.log('[applyPatch] createNodes is a no-op (nodes already created)');
+  } else if (patch.type === 'deleteConnections') {
+    // Apply connection deletion - remove connections
+    console.log('[applyPatch] Deleting', patch.connections.length, 'connections');
+    for (const conn of patch.connections) {
+      if (newWorkflow.connections[conn.sourceName]?.[conn.outputType]) {
+        (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] = (
+          (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] as any[]
+        ).filter((connectionGroup: any[]) =>
+          connectionGroup.some((c: any) => c.node !== conn.targetName)
+        );
+      }
+    }
+  } else if (patch.type === 'createConnections') {
+    // Apply connection creation - add connections
+    console.log('[applyPatch] Creating', patch.connections.length, 'connections');
+    for (const conn of patch.connections) {
+      if (!newWorkflow.connections[conn.sourceName]) {
+        newWorkflow.connections[conn.sourceName] = {};
+      }
+      if (!(newWorkflow.connections[conn.sourceName] as any)[conn.outputType]) {
+        (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] = [];
+      }
+      (newWorkflow.connections[conn.sourceName] as any)[conn.outputType].push([conn.connectionData]);
+    }
   }
 
   console.log('[applyPatch] Returning modified workflow');
@@ -105,6 +142,57 @@ export function revertPatch(workflow: N8nWorkflow, patch: LocalPatch): N8nWorkfl
     const lastKey = keys[keys.length - 1];
     console.log('[revertPatch] Setting root', lastKey, 'from', current[lastKey], 'to', patch.oldValue);
     current[lastKey] = patch.oldValue;
+  } else if (patch.type === 'deleteNodes') {
+    // Revert node deletion - restore deleted nodes
+    console.log('[revertPatch] Restoring', patch.nodes.length, 'deleted nodes');
+    newWorkflow.nodes.push(...patch.nodes);
+    // Restore connections
+    if (patch.connections) {
+      newWorkflow.connections = {
+        ...newWorkflow.connections,
+        ...patch.connections,
+      };
+    }
+  } else if (patch.type === 'createNodes') {
+    // Revert node creation - remove created nodes
+    console.log('[revertPatch] Removing', patch.nodeIds.length, 'created nodes');
+    newWorkflow.nodes = newWorkflow.nodes.filter((n) => !patch.nodeIds.includes(n.id));
+    // Remove connections to/from deleted nodes
+    for (const nodeName of patch.nodeNames) {
+      delete newWorkflow.connections[nodeName];
+    }
+    // Remove connections from other nodes to deleted nodes
+    for (const [sourceName, sourceConnections] of Object.entries(newWorkflow.connections)) {
+      for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
+        (newWorkflow.connections[sourceName] as any)[outputType] = (outputConnections as any[]).map((connectionGroup: any[]) =>
+          connectionGroup.filter((conn: any) => !patch.nodeNames.includes(conn.node))
+        ).filter((group: any[]) => group.length > 0);
+      }
+    }
+  } else if (patch.type === 'deleteConnections') {
+    // Revert connection deletion - restore connections
+    console.log('[revertPatch] Restoring', patch.connections.length, 'deleted connections');
+    for (const conn of patch.connections) {
+      if (!newWorkflow.connections[conn.sourceName]) {
+        newWorkflow.connections[conn.sourceName] = {};
+      }
+      if (!(newWorkflow.connections[conn.sourceName] as any)[conn.outputType]) {
+        (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] = [];
+      }
+      (newWorkflow.connections[conn.sourceName] as any)[conn.outputType].push([conn.connectionData]);
+    }
+  } else if (patch.type === 'createConnections') {
+    // Revert connection creation - remove connections
+    console.log('[revertPatch] Removing', patch.connections.length, 'created connections');
+    for (const conn of patch.connections) {
+      if (newWorkflow.connections[conn.sourceName]?.[conn.outputType]) {
+        (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] = (
+          (newWorkflow.connections[conn.sourceName] as any)[conn.outputType] as any[]
+        ).filter((connectionGroup: any[]) =>
+          connectionGroup.some((c: any) => c.node !== conn.targetName)
+        );
+      }
+    }
   }
 
   console.log('[revertPatch] Returning modified workflow');

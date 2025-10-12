@@ -8,8 +8,8 @@
 			"type": "n8n-nodes-base.webhook",
 			"typeVersion": 1,
 			"position": [
-				250,
-				300
+				200,
+				100
 			],
 			"parameters": {}
 		},
@@ -19,8 +19,8 @@
 			"type": "@brave/n8n-nodes-brave-search.braveSearch",
 			"typeVersion": 1,
 			"position": [
-				450,
-				300
+				600,
+				100
 			],
 			"parameters": {}
 		},
@@ -30,7 +30,7 @@
 			"type": "n8n-nodes-base.splitInBatches",
 			"typeVersion": 1,
 			"position": [
-				650,
+				200,
 				300
 			],
 			"parameters": {}
@@ -41,7 +41,7 @@
 			"type": "n8n-nodes-base.httpRequest",
 			"typeVersion": 1,
 			"position": [
-				850,
+				600,
 				300
 			],
 			"parameters": {}
@@ -52,8 +52,8 @@
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 1,
 			"position": [
-				1050,
-				300
+				200,
+				500
 			],
 			"parameters": {}
 		},
@@ -63,8 +63,8 @@
 			"type": "n8n-nodes-base.if",
 			"typeVersion": 1,
 			"position": [
-				1250,
-				300
+				600,
+				500
 			],
 			"parameters": {}
 		},
@@ -74,8 +74,8 @@
 			"type": "n8n-nodes-base.telegram",
 			"typeVersion": 1,
 			"position": [
-				1440,
-				200
+				200,
+				700
 			],
 			"parameters": {}
 		},
@@ -85,8 +85,67 @@
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 1,
 			"position": [
-				1440,
+				600,
+				700
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760271202716-892uv0lt2",
+			"name": "Note1",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				400,
+				60
+			],
+			"parameters": {
+				"content": "пусто =)"
+			}
+		},
+		{
+			"id": "node-1760271213374-xvr1ktfqq",
+			"name": "Note5",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				400,
+				800
+			],
+			"parameters": {
+				"content": "не пусто"
+			}
+		},
+		{
+			"id": "node-1760271210730-x94r1wri0",
+			"name": "Note4",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				750,
+				600
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760271208060-8pt3nq41a",
+			"name": "Note3",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				350,
 				400
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760271205390-2wm05ug5w",
+			"name": "Note2",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				800,
+				200
 			],
 			"parameters": {}
 		}
@@ -166,6 +225,6 @@
 			]
 		}
 	},
-	"active": false,
+	"active": true,
 	"settings": {}
 }

@@ -21,38 +21,6 @@
 			"id": "22caaabb-35bf-41d1-9641-03f1f6388627"
 		},
 		{
-			"name": "Sticky Note",
-			"type": "n8n-nodes-base.stickyNote",
-			"position": [
-				540,
-				-680
-			],
-			"parameters": {
-				"content": "# Sticker\nDouble click",
-				"color": 3,
-				"width": 240,
-				"height": 160
-			},
-			"typeVersion": 1,
-			"id": "74d6cb97-beb7-403e-a59a-9088f7d11deb"
-		},
-		{
-			"name": "Sticky Note 1",
-			"type": "n8n-nodes-base.stickyNote",
-			"position": [
-				960,
-				-680
-			],
-			"parameters": {
-				"content": "# Sticker\n\n- [ ] **dfdsf**\n- [ ] *dfsfs*\n- [ ] fsfsf\n- ваыа\n* dsfs\n* fdsfsdf\n\n## sdfdsffs\n\n> sfdfsfs\n",
-				"color": 0,
-				"width": 240,
-				"height": 280
-			},
-			"typeVersion": 1,
-			"id": "ca6878da-1622-438e-bba2-7365a08b00c2"
-		},
-		{
 			"name": "If",
 			"type": "n8n-nodes-base.if",
 			"position": [
@@ -93,6 +61,55 @@
 				"options": {
 					"waitForSubWorkflow": true
 				}
+			}
+		},
+		{
+			"id": "node-1760261889304-k7zft2ars",
+			"name": "Spring Poem",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				260,
+				-760
+			],
+			"parameters": {
+				"noteColor": "green",
+				"width": 260,
+				"height": 200,
+				"content": "🌸 Spring Morning 🌸\n\nBirds sing sweetly in the trees,\nFresh flowers dance in morning breeze,\nSpring has come with gentle touch,\nNature's beauty means so much."
+			}
+		},
+		{
+			"id": "node-1760261954044-p5uhc81l1",
+			"name": "Purple Poem",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				620,
+				-700
+			],
+			"parameters": {
+				"height": 160,
+				"width": 240,
+				"style": "purple",
+				"content": "# Весна\n\n*Уж тает снег, бегут ручьи,*\n*В окно повеяло весною...*\n*Засвищут скоро соловьи,*\n*И лес оденется листвою!*",
+				"noteColor": "pink"
+			}
+		},
+		{
+			"id": "node-1760261960035-wgnq5s0n9",
+			"name": "Blue Poem",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				880,
+				-700
+			],
+			"parameters": {
+				"height": 180,
+				"width": 260,
+				"style": "blue",
+				"content": "# Зимний вечер\n\n*Мороз и ночь; по улицам метель метет.*\n*Метель лепит на стекла узоры.*\n*В печи дрова весело трещат,*\n*Согревая дом в морозный вечер.*"
 			}
 		}
 	],

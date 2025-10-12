@@ -156,6 +156,109 @@ export class ConfigManager {
 		return { id };
 	}
 
+	/**
+	 * Validate partial workflow update
+	 * Only validates fields that are present, doesn't require all fields
+	 * Also checks for unexpected fields
+	 */
+	validatePartial(partial: Partial<N8nWorkflow>): ValidationResult {
+		const errors: ValidationError[] = [];
+
+		// Check for unexpected top-level fields
+		const allowedFields = new Set(['id', 'name', 'nodes', 'connections', 'active', 'settings', 'staticData', 'pinData', 'versionId', 'meta', 'tags', 'belongsTo']);
+		const providedFields = Object.keys(partial);
+		const unexpectedFields = providedFields.filter(f => !allowedFields.has(f));
+
+		if (unexpectedFields.length > 0) {
+			errors.push({
+				field: 'workflow',
+				message: `Unexpected fields: ${unexpectedFields.join(', ')}`
+			});
+		}
+
+		// Only validate fields that are present
+		if ('id' in partial && !partial.id) {
+			errors.push({ field: 'id', message: 'Workflow ID cannot be empty' });
+		}
+
+		if ('name' in partial && !partial.name) {
+			errors.push({ field: 'name', message: 'Workflow name cannot be empty' });
+		}
+
+		if ('nodes' in partial) {
+			if (!Array.isArray(partial.nodes)) {
+				errors.push({ field: 'nodes', message: 'Nodes must be an array' });
+				return { valid: false, errors };
+			}
+
+			// Build maps for validation
+			const nodeIds = new Set<string>();
+			const nodeNames = new Set<string>();
+
+			// Validate only the fields that are present in each node
+			partial.nodes.forEach((node, i) => {
+				// Check for unexpected node fields
+				const allowedNodeFields = new Set(['id', 'name', 'type', 'typeVersion', 'position', 'parameters', 'credentials', 'disabled', 'notes', 'notesInFlow', 'retryOnFail', 'maxTries', 'waitBetweenTries', 'alwaysOutputData', 'executeOnce', 'onError', 'continueOnFail', 'webhookId']);
+				const providedNodeFields = Object.keys(node);
+				const unexpectedNodeFields = providedNodeFields.filter(f => !allowedNodeFields.has(f));
+
+				if (unexpectedNodeFields.length > 0) {
+					errors.push({
+						field: `nodes[${i}]`,
+						message: `Unexpected node fields: ${unexpectedNodeFields.join(', ')}`
+					});
+				}
+
+				// id is optional in partial update, but if present must be valid
+				if ('id' in node) {
+					if (!node.id) {
+						errors.push({ field: `nodes[${i}].id`, message: 'Node ID cannot be empty if provided' });
+					} else if (nodeIds.has(node.id)) {
+						errors.push({ field: `nodes[${i}].id`, message: `Duplicate node ID: ${node.id}` });
+					} else {
+						nodeIds.add(node.id);
+					}
+				}
+
+				// name is optional in partial, but if present must be valid
+				if ('name' in node) {
+					if (!node.name) {
+						errors.push({ field: `nodes[${i}].name`, message: 'Node name cannot be empty if provided' });
+					} else if (nodeNames.has(node.name)) {
+						errors.push({ field: `nodes[${i}].name`, message: `Duplicate node name: ${node.name}` });
+					} else {
+						nodeNames.add(node.name);
+					}
+				}
+
+				// type is optional in partial, but if present must be string
+				if ('type' in node && !node.type) {
+					errors.push({ field: `nodes[${i}].type`, message: 'Node type cannot be empty if provided' });
+				}
+
+				// position is optional in partial, but if present must be valid array
+				if ('position' in node && (!Array.isArray(node.position) || node.position.length !== 2)) {
+					errors.push({ field: `nodes[${i}].position`, message: 'Node position must be [x, y] array if provided' });
+				}
+
+				// parameters is optional in partial, but if present must be object
+				if ('parameters' in node && (node.parameters === undefined || typeof node.parameters !== 'object')) {
+					errors.push({ field: `nodes[${i}].parameters`, message: 'Node parameters must be an object if provided' });
+				}
+			});
+		}
+
+		// connections validation (if present)
+		if ('connections' in partial && partial.connections !== undefined && typeof partial.connections !== 'object') {
+			errors.push({ field: 'connections', message: 'Connections must be an object' });
+		}
+
+		return {
+			valid: errors.length === 0,
+			errors
+		};
+	}
+
 	validate(workflow: N8nWorkflow): ValidationResult {
 		const errors: ValidationError[] = [];
 
