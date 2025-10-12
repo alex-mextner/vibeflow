@@ -38,7 +38,14 @@ interface WorkflowSelectorProps {
   currentWorkflowName?: string;
 }
 
-const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, isDark, onNavigate, currentWorkflowId, currentWorkflowName }) => {
+const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({
+  value,
+  onChange,
+  isDark,
+  onNavigate,
+  currentWorkflowId,
+  currentWorkflowName,
+}) => {
   const [workflows, setWorkflows] = useState<N8nWorkflow[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -50,7 +57,7 @@ const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, is
         const allWorkflows = await configApi.getWorkflows();
         setWorkflows(allWorkflows);
       } catch (error) {
-        console.error('Failed to load workflows:', error);
+        console.error("Failed to load workflows:", error);
       } finally {
         setLoading(false);
       }
@@ -58,25 +65,26 @@ const WorkflowSelector: React.FC<WorkflowSelectorProps> = ({ value, onChange, is
     loadWorkflows();
   }, []);
 
-  const handleGoToSubflow = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (value && currentWorkflowId) {
-      onNavigate?.(); // Close NodeEditor before navigating
-      navigate(`/flows/${value}`, {
-        state: {
-          parentWorkflowId: currentWorkflowId,
-          parentWorkflowName: currentWorkflowName,
-        },
-      });
-    }
-  }, [value, navigate, onNavigate, currentWorkflowId, currentWorkflowName]);
+  const handleGoToSubflow = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (value && currentWorkflowId) {
+        onNavigate?.(); // Close NodeEditor before navigating
+        navigate(`/flows/${value}`, {
+          state: {
+            parentWorkflowId: currentWorkflowId,
+            parentWorkflowName: currentWorkflowName,
+          },
+        });
+      }
+    },
+    [value, navigate, onNavigate, currentWorkflowId, currentWorkflowName],
+  );
 
   if (loading) {
     return (
-      <div className={`text-xs px-2 py-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-        Loading workflows...
-      </div>
+      <div className={`text-xs px-2 py-1 ${isDark ? "text-gray-400" : "text-gray-500"}`}>Loading workflows...</div>
     );
   }
 
@@ -148,12 +156,15 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 
   // Memoize propertyDefaults to avoid recalculating on every render
   const propertyDefaults = useMemo(() => {
-    return properties.reduce((acc, prop) => {
-      if (prop.default !== undefined && prop.name !== 'name') {
-        acc[prop.name] = prop.default;
-      }
-      return acc;
-    }, {} as Record<string, any>);
+    return properties.reduce(
+      (acc, prop) => {
+        if (prop.default !== undefined && prop.name !== "name") {
+          acc[prop.name] = prop.default;
+        }
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
   }, [properties]);
 
   const renderField = (key: string, value: any, path: string) => {
@@ -193,9 +204,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
 
       return (
         <div key={path} className="space-y-1">
-          <label className={`text-xs font-medium ${isDark ? "text-gray-200" : "text-gray-700"}`}>
-            {displayLabel}
-          </label>
+          <label className={`text-xs font-medium ${isDark ? "text-gray-200" : "text-gray-700"}`}>{displayLabel}</label>
           <FilterParameter
             value={value || { conditions: [], combinator: "and", options: { caseSensitive: true } }}
             onChange={(newValue) => onChange(path, newValue)}
@@ -488,7 +497,6 @@ interface NodeEditorProps {
   workflowData?: any; // Pass workflow directly (for readonly mode)
 }
 
-
 export const NodeEditor: React.FC<NodeEditorProps> = ({
   node,
   workflowId,
@@ -721,19 +729,23 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     // Prevent Enter from bubbling up to parent handlers
     const editorDomNode = editor.getDomNode();
     if (editorDomNode) {
-      editorDomNode.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key === 'Enter') {
-          e.stopPropagation();
-        }
-      }, { capture: true });
+      editorDomNode.addEventListener(
+        "keydown",
+        (e: KeyboardEvent) => {
+          if (e.key === "Enter") {
+            e.stopPropagation();
+          }
+        },
+        { capture: true },
+      );
     }
 
     // Add markdown formatting commands for StickyNote
     if (isStickyNote) {
       // Cmd+B - Bold
       editor.addAction({
-        id: 'markdown-bold',
-        label: 'Toggle Bold',
+        id: "markdown-bold",
+        label: "Toggle Bold",
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB],
         run: (ed) => {
           const selection = ed.getSelection();
@@ -741,20 +753,22 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
           const text = ed.getModel()?.getValueInRange(selection);
           if (text) {
-            const isBold = text.startsWith('**') && text.endsWith('**');
+            const isBold = text.startsWith("**") && text.endsWith("**");
             const newText = isBold ? text.slice(2, -2) : `**${text}**`;
-            ed.executeEdits('', [{
-              range: selection,
-              text: newText,
-            }]);
+            ed.executeEdits("", [
+              {
+                range: selection,
+                text: newText,
+              },
+            ]);
           }
         },
       });
 
       // Cmd+I - Italic
       editor.addAction({
-        id: 'markdown-italic',
-        label: 'Toggle Italic',
+        id: "markdown-italic",
+        label: "Toggle Italic",
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI],
         run: (ed) => {
           const selection = ed.getSelection();
@@ -762,12 +776,14 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
           const text = ed.getModel()?.getValueInRange(selection);
           if (text) {
-            const isItalic = text.startsWith('*') && text.endsWith('*') && !text.startsWith('**');
+            const isItalic = text.startsWith("*") && text.endsWith("*") && !text.startsWith("**");
             const newText = isItalic ? text.slice(1, -1) : `*${text}*`;
-            ed.executeEdits('', [{
-              range: selection,
-              text: newText,
-            }]);
+            ed.executeEdits("", [
+              {
+                range: selection,
+                text: newText,
+              },
+            ]);
           }
         },
       });
@@ -793,7 +809,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
             const currentLineContent = model.getLineContent(position.lineNumber);
 
             // Only auto-continue if current line is empty
-            if (currentLineContent.trim() === '') {
+            if (currentLineContent.trim() === "") {
               // Check for unordered list (-, *, +)
               const unorderedMatch = prevLineContent.match(/^(\s*)([-*+])\s+(.*)$/);
               if (unorderedMatch) {
@@ -801,30 +817,34 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
                 // If previous line is empty (just bullet), remove bullet from prev line
                 if (!content.trim()) {
-                  editor.executeEdits('', [{
-                    range: {
-                      startLineNumber: prevLineNumber,
-                      startColumn: 1,
-                      endLineNumber: prevLineNumber,
-                      endColumn: prevLineContent.length + 1,
+                  editor.executeEdits("", [
+                    {
+                      range: {
+                        startLineNumber: prevLineNumber,
+                        startColumn: 1,
+                        endLineNumber: prevLineNumber,
+                        endColumn: prevLineContent.length + 1,
+                      },
+                      text: indent,
                     },
-                    text: indent,
-                  }]);
+                  ]);
                 } else {
                   // Continue list
                   const newText = `${indent}${bullet} `;
-                  editor.executeEdits('', [{
-                    range: {
-                      startLineNumber: position.lineNumber,
-                      startColumn: 1,
-                      endLineNumber: position.lineNumber,
-                      endColumn: 1,
+                  editor.executeEdits("", [
+                    {
+                      range: {
+                        startLineNumber: position.lineNumber,
+                        startColumn: 1,
+                        endLineNumber: position.lineNumber,
+                        endColumn: 1,
+                      },
+                      text: newText,
                     },
-                    text: newText,
-                  }]);
+                  ]);
                   editor.setPosition({
                     lineNumber: position.lineNumber,
-                    column: newText.length + 1
+                    column: newText.length + 1,
                   });
                 }
                 lastLineCount = currentLineCount;
@@ -838,31 +858,35 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
                 // If previous line is empty (just number), remove number from prev line
                 if (!content.trim()) {
-                  editor.executeEdits('', [{
-                    range: {
-                      startLineNumber: prevLineNumber,
-                      startColumn: 1,
-                      endLineNumber: prevLineNumber,
-                      endColumn: prevLineContent.length + 1,
+                  editor.executeEdits("", [
+                    {
+                      range: {
+                        startLineNumber: prevLineNumber,
+                        startColumn: 1,
+                        endLineNumber: prevLineNumber,
+                        endColumn: prevLineContent.length + 1,
+                      },
+                      text: indent,
                     },
-                    text: indent,
-                  }]);
+                  ]);
                 } else {
                   // Continue list with incremented number
                   const nextNum = parseInt(num) + 1;
                   const newText = `${indent}${nextNum}. `;
-                  editor.executeEdits('', [{
-                    range: {
-                      startLineNumber: position.lineNumber,
-                      startColumn: 1,
-                      endLineNumber: position.lineNumber,
-                      endColumn: 1,
+                  editor.executeEdits("", [
+                    {
+                      range: {
+                        startLineNumber: position.lineNumber,
+                        startColumn: 1,
+                        endLineNumber: position.lineNumber,
+                        endColumn: 1,
+                      },
+                      text: newText,
                     },
-                    text: newText,
-                  }]);
+                  ]);
                   editor.setPosition({
                     lineNumber: position.lineNumber,
-                    column: newText.length + 1
+                    column: newText.length + 1,
                   });
                 }
                 lastLineCount = currentLineCount;
@@ -1092,7 +1116,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   if (!node) return null;
 
   // Check if this is a code node (has jsCode parameter)
-  const isCodeNode = parameters.jsCode !== undefined;
+  const isCodeNode = parameters.jsCode !== undefined || node.type === "n8n-nodes-base.code";
   const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
   return (
@@ -1186,13 +1210,13 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                 </button>
                 {/* Row 1: Yellow, Orange, Red | Row 2: Grey, Green, Blue, Purple */}
                 {[
-                  { stickyIndex: 0, drawingColor: '#FFD700' }, // Yellow
-                  { stickyIndex: 2, drawingColor: '#FF8C00' }, // Orange
-                  { stickyIndex: 3, drawingColor: '#FF4444' }, // Red
-                  { stickyIndex: 7, drawingColor: '#888888' }, // Grey
-                  { stickyIndex: 4, drawingColor: '#00D084' }, // Green
-                  { stickyIndex: 5, drawingColor: '#4DA6FF' }, // Blue
-                  { stickyIndex: 6, drawingColor: '#B366FF' }, // Purple
+                  { stickyIndex: 0, drawingColor: "#FFD700" }, // Yellow
+                  { stickyIndex: 2, drawingColor: "#FF8C00" }, // Orange
+                  { stickyIndex: 3, drawingColor: "#FF4444" }, // Red
+                  { stickyIndex: 7, drawingColor: "#888888" }, // Grey
+                  { stickyIndex: 4, drawingColor: "#00D084" }, // Green
+                  { stickyIndex: 5, drawingColor: "#4DA6FF" }, // Blue
+                  { stickyIndex: 6, drawingColor: "#B366FF" }, // Purple
                 ].map(({ stickyIndex, drawingColor }) => {
                   const isSelected = (parameters.color ?? 0) === stickyIndex;
                   return (
@@ -1200,7 +1224,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
                       key={`color-${stickyIndex}-${drawingColor}`}
                       type="button"
                       onClick={() => handleFormChange("color", stickyIndex)}
-                      className={`sticky-color-button ${isSelected ? 'selected' : ''}`}
+                      className={`sticky-color-button ${isSelected ? "selected" : ""}`}
                       style={{ background: drawingColor }}
                     />
                   );
@@ -1547,9 +1571,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
         <AlertDialogContent className="z-[150]">
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have unsaved changes. Discard changes and close?
-            </AlertDialogDescription>
+            <AlertDialogDescription>You have unsaved changes. Discard changes and close?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -1563,9 +1585,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
         <AlertDialogContent className="z-[150]">
           <AlertDialogHeader>
             <AlertDialogTitle>Save Changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have unsaved changes. Save before closing?
-            </AlertDialogDescription>
+            <AlertDialogDescription>You have unsaved changes. Save before closing?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={handleDiscardAndClose}>Don't Save</AlertDialogCancel>
