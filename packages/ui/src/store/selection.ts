@@ -12,6 +12,7 @@ export const selectedConnectionIds = signal<Set<string>>(new Set());
 export const activeWorkflowId = signal<string | null>(null);
 export const activeWorkflowName = signal<string | null>(null);
 export const activeWorkflowNodeIds = signal<string[]>([]); // All node IDs in current workflow
+export const openedNodeId = signal<string | null>(null); // Currently opened node in NodeEditor
 
 // Actions
 export const selectNodes = (nodeIds: string[], replace = true) => {
@@ -59,6 +60,10 @@ export const setActiveWorkflow = (id: string | null, name: string | null, nodeId
   activeWorkflowNodeIds.value = nodeIds;
   // Clear selection when switching workflows
   clearSelection();
+};
+
+export const setOpenedNode = (nodeId: string | null) => {
+  openedNodeId.value = nodeId;
 };
 
 // Helper to check if a node is selected

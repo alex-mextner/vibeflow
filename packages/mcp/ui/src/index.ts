@@ -20,6 +20,7 @@ interface UIState {
   activeWorkflowName: string | null;
   selectedNodeIds: string[];
   selectedConnectionIds: string[];
+  openedNodeId: string | null;
 }
 
 // Create MCP Server
@@ -56,6 +57,8 @@ const SelectConnectionsSchema = z.object({
 
 const SelectAllNodesSchema = z.object({});
 
+const GetOpenedNodeSchema = z.object({});
+
 /**
  * List available tools
  */
@@ -73,6 +76,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'get_selected_nodes',
         description: 'Get currently selected nodes and connections',
+        inputSchema: {
+          type: 'object',
+          properties: {},
+        },
+      },
+      {
+        name: 'get_opened_node',
+        description: 'Get currently opened node in NodeEditor (null if no node is opened)',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -176,6 +187,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           text: JSON.stringify({
             nodeIds: uiState.selectedNodeIds,
             connectionIds: uiState.selectedConnectionIds,
+          }, null, 2),
+        }],
+      };
+    }
+
+    case 'get_opened_node': {
+      GetOpenedNodeSchema.parse(request.params.arguments);
+      const response = await fetch(`${AI_SERVER_URL}/ui-state`);
+      if (!response.ok) {
+        throw new Error(`Failed to get UI state: ${response.statusText}`);
+      }
+      const uiState = await response.json() as UIState;
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            openedNodeId: uiState.openedNodeId,
           }, null, 2),
         }],
       };

@@ -78,6 +78,7 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
             activeWorkflowName: selection.activeWorkflowName.value,
             selectedNodeIds: Array.from(selection.selectedNodeIds.value),
             selectedConnectionIds: Array.from(selection.selectedConnectionIds.value),
+            openedNodeId: selection.openedNodeId.value,
           }),
         });
       } catch (error) {
@@ -92,6 +93,7 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
     // Track changes to Set contents
     selection.selectedNodeIds.value.size,
     selection.selectedConnectionIds.value.size,
+    selection.openedNodeId.value,
   ]);
 
   return <>{children}</>;

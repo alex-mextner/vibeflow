@@ -86,6 +86,7 @@ export class ChatDatabase {
         activeWorkflowName TEXT,
         selectedNodeIds TEXT NOT NULL DEFAULT '[]',
         selectedConnectionIds TEXT NOT NULL DEFAULT '[]',
+        openedNodeId TEXT,
         updatedAt INTEGER NOT NULL
       )
     `);
@@ -95,6 +96,14 @@ export class ChatDatabase {
       INSERT OR IGNORE INTO ui_state (id, selectedNodeIds, selectedConnectionIds, updatedAt)
       VALUES (1, '[]', '[]', ${Date.now()})
     `);
+
+    // Migrate: add openedNodeId column if it doesn't exist
+    try {
+      this.db.run(`ALTER TABLE ui_state ADD COLUMN openedNodeId TEXT`);
+      console.log('✅ Migration: Added openedNodeId column to ui_state');
+    } catch (err) {
+      // Column already exists, ignore
+    }
 
     // Create indexes
     this.db.run('CREATE INDEX IF NOT EXISTS idx_messages_session ON chat_messages(sessionId, timestamp)');
@@ -201,12 +210,14 @@ export class ChatDatabase {
     activeWorkflowName: string | null;
     selectedNodeIds: string[];
     selectedConnectionIds: string[];
+    openedNodeId: string | null;
   } {
     const row = this.db.query('SELECT * FROM ui_state WHERE id = 1').get() as {
       activeWorkflowId: string | null;
       activeWorkflowName: string | null;
       selectedNodeIds: string;
       selectedConnectionIds: string;
+      openedNodeId: string | null;
     };
 
     return {
@@ -214,6 +225,7 @@ export class ChatDatabase {
       activeWorkflowName: row.activeWorkflowName,
       selectedNodeIds: JSON.parse(row.selectedNodeIds),
       selectedConnectionIds: JSON.parse(row.selectedConnectionIds),
+      openedNodeId: row.openedNodeId,
     };
   }
 
@@ -222,9 +234,10 @@ export class ChatDatabase {
     activeWorkflowName?: string | null;
     selectedNodeIds?: string[];
     selectedConnectionIds?: string[];
+    openedNodeId?: string | null;
   }) {
     const fields: string[] = [];
-    const values: any[] = [];
+    const values: (string | number | null)[] = [];
 
     if (updates.activeWorkflowId !== undefined) {
       fields.push('activeWorkflowId = ?');
@@ -241,6 +254,10 @@ export class ChatDatabase {
     if (updates.selectedConnectionIds !== undefined) {
       fields.push('selectedConnectionIds = ?');
       values.push(JSON.stringify(updates.selectedConnectionIds));
+    }
+    if (updates.openedNodeId !== undefined) {
+      fields.push('openedNodeId = ?');
+      values.push(updates.openedNodeId);
     }
 
     if (fields.length > 0) {

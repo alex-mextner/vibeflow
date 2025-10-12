@@ -252,6 +252,7 @@ const server = Bun.serve<WebSocketData>({
         activeWorkflowName: update.activeWorkflowName,
         selectedNodeIds: update.selectedNodeIds,
         selectedConnectionIds: update.selectedConnectionIds,
+        openedNodeId: update.openedNodeId,
       });
 
       return Response.json({ success: true }, { headers: corsHeaders });

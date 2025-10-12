@@ -11,6 +11,7 @@ import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
 import type { useLocalHistory } from "@/hooks/useLocalHistory";
 import { getAllNodeOutputs, getExecutedNodes } from "@/utils/executionContext";
 import { createNodePatch } from "@/utils/patchWorkflow";
+import * as selection from "@/store/selection";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -528,6 +529,19 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
 
   // Check if there are unsaved changes
   const isDirty = JSON.stringify(parameters) !== JSON.stringify(originalParameters);
+
+  // Set openedNodeId when component mounts, clear when unmounts
+  useEffect(() => {
+    if (!node) return;
+
+    // Set opened node in store
+    selection.setOpenedNode(node.id);
+
+    // Clear on unmount
+    return () => {
+      selection.setOpenedNode(null);
+    };
+  }, [node]);
 
   useEffect(() => {
     if (!node) return;
