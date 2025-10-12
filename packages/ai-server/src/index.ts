@@ -48,6 +48,12 @@ async function initMcpClients() {
       args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/executor/src/index.ts'],
       env: { CONFIG_API_URL },
     },
+    {
+      name: 'vibeflow-ui',
+      command: 'bun',
+      args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/ui/src/index.ts'],
+      env: { AI_SERVER_URL: `http://localhost:${PORT}` },
+    },
   ];
 
   for (const server of servers) {
@@ -112,6 +118,7 @@ function broadcastOperation(operation: any) {
 
 const server = Bun.serve({
   port: PORT,
+  idleTimeout: 120, // 2 minutes for SSE streaming
   async fetch(req, server) {
     const url = new URL(req.url);
 
@@ -178,6 +185,18 @@ const server = Bun.serve({
       return Response.json(sessions, { headers: corsHeaders });
     }
 
+    // Create new session
+    if (url.pathname === '/sessions/new' && req.method === 'POST') {
+      const newSessionId = `session-${Date.now()}`;
+      const session = db.createSession({
+        id: newSessionId,
+        workflowId: null,
+        workflowName: null,
+      });
+      console.log('[AI Server] Created new session:', newSessionId);
+      return Response.json(session, { headers: corsHeaders });
+    }
+
     // Get all history (latest session)
     if (url.pathname === '/history' && req.method === 'GET') {
       const sessions = db.listSessions(1); // Get latest session
@@ -201,6 +220,40 @@ const server = Bun.serve({
       return Response.json(messages, { headers: corsHeaders });
     }
 
+    // Get UI state
+    if (url.pathname === '/ui-state' && req.method === 'GET') {
+      const uiState = db.getUIState();
+      return Response.json(uiState, { headers: corsHeaders });
+    }
+
+    // Update UI state (from frontend)
+    if (url.pathname === '/ui-state' && req.method === 'POST') {
+      const update = await req.json();
+      console.log('[AI Server] Updating UI state:', update);
+
+      db.updateUIState({
+        activeWorkflowId: update.activeWorkflowId,
+        activeWorkflowName: update.activeWorkflowName,
+        selectedNodeIds: update.selectedNodeIds,
+        selectedConnectionIds: update.selectedConnectionIds,
+      });
+
+      return Response.json({ success: true }, { headers: corsHeaders });
+    }
+
+    // Send UI command (for AI to control UI)
+    if (url.pathname === '/ui-command' && req.method === 'POST') {
+      const command = await req.json();
+      console.log('[AI Server] Broadcasting UI command:', command);
+
+      // Broadcast command to all connected WS clients
+      for (const client of wsClients) {
+        client.send(JSON.stringify(command));
+      }
+
+      return Response.json({ success: true }, { headers: corsHeaders });
+    }
+
     // Chat with SSE streaming
     if (url.pathname === '/chat' && req.method === 'POST') {
       return handleChatSSE(req);
@@ -216,8 +269,8 @@ const server = Bun.serve({
     },
 
     message(ws, message) {
-      // Clients can send commands if needed in the future
-      console.log('[WS] Received message:', message);
+      // WebSocket is only for sending commands from backend to frontend
+      console.log('[WS] Received unexpected message from client:', message.toString());
     },
 
     close(ws) {
@@ -291,11 +344,7 @@ async function handleChatSSE(req: Request): Promise<Response> {
   let systemMessage = 'You are a helpful AI assistant for VibeFlow workflow automation platform. ';
   systemMessage += 'IMPORTANT: Always respond in the same language as the user\'s message. ';
   systemMessage += 'You have access to web search to find current information when needed. ';
-
-  if (workflowId) {
-    systemMessage += `The user is editing workflow "${workflowName || workflowId}" (ID: ${workflowId}). `;
-  }
-
+  systemMessage += 'Use get_active_workflow tool to see which workflow is currently open in the UI. ';
   systemMessage += '\n\n**BATCH OPERATIONS**: Use move_nodes for multiple nodes at once. ';
   systemMessage += '\n\n**COMPLETION**: Never stop until the task is COMPLETELY finished. ';
 
@@ -326,6 +375,15 @@ async function handleChatSSE(req: Request): Promise<Response> {
       function send(event: string, data: any) {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       }
+
+      // Keep-alive ping every 5 seconds to prevent timeout
+      const keepAliveInterval = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(`: keep-alive\n\n`));
+        } catch {
+          clearInterval(keepAliveInterval);
+        }
+      }, 5000);
 
       try {
         let assistantMessage = '';
@@ -567,8 +625,10 @@ async function handleChatSSE(req: Request): Promise<Response> {
           assistantMessageId = crypto.randomUUID();
         }
 
+        clearInterval(keepAliveInterval);
         controller.close();
       } catch (error) {
+        clearInterval(keepAliveInterval);
         send('error', {
           error: error instanceof Error ? error.message : String(error),
         });

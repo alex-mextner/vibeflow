@@ -79,6 +79,23 @@ export class ChatDatabase {
       )
     `);
 
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS ui_state (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        activeWorkflowId TEXT,
+        activeWorkflowName TEXT,
+        selectedNodeIds TEXT NOT NULL DEFAULT '[]',
+        selectedConnectionIds TEXT NOT NULL DEFAULT '[]',
+        updatedAt INTEGER NOT NULL
+      )
+    `);
+
+    // Insert default UI state if not exists
+    this.db.run(`
+      INSERT OR IGNORE INTO ui_state (id, selectedNodeIds, selectedConnectionIds, updatedAt)
+      VALUES (1, '[]', '[]', ${Date.now()})
+    `);
+
     // Create indexes
     this.db.run('CREATE INDEX IF NOT EXISTS idx_messages_session ON chat_messages(sessionId, timestamp)');
     this.db.run('CREATE INDEX IF NOT EXISTS idx_tool_calls_session ON tool_calls(sessionId, timestamp)');
@@ -175,6 +192,62 @@ export class ChatDatabase {
 
   getToolCalls(sessionId: string): ToolCall[] {
     return this.db.query('SELECT * FROM tool_calls WHERE sessionId = ? ORDER BY timestamp ASC').all(sessionId) as ToolCall[];
+  }
+
+  // === UI State ===
+
+  getUIState(): {
+    activeWorkflowId: string | null;
+    activeWorkflowName: string | null;
+    selectedNodeIds: string[];
+    selectedConnectionIds: string[];
+  } {
+    const row = this.db.query('SELECT * FROM ui_state WHERE id = 1').get() as {
+      activeWorkflowId: string | null;
+      activeWorkflowName: string | null;
+      selectedNodeIds: string;
+      selectedConnectionIds: string;
+    };
+
+    return {
+      activeWorkflowId: row.activeWorkflowId,
+      activeWorkflowName: row.activeWorkflowName,
+      selectedNodeIds: JSON.parse(row.selectedNodeIds),
+      selectedConnectionIds: JSON.parse(row.selectedConnectionIds),
+    };
+  }
+
+  updateUIState(updates: {
+    activeWorkflowId?: string | null;
+    activeWorkflowName?: string | null;
+    selectedNodeIds?: string[];
+    selectedConnectionIds?: string[];
+  }) {
+    const fields: string[] = [];
+    const values: any[] = [];
+
+    if (updates.activeWorkflowId !== undefined) {
+      fields.push('activeWorkflowId = ?');
+      values.push(updates.activeWorkflowId);
+    }
+    if (updates.activeWorkflowName !== undefined) {
+      fields.push('activeWorkflowName = ?');
+      values.push(updates.activeWorkflowName);
+    }
+    if (updates.selectedNodeIds !== undefined) {
+      fields.push('selectedNodeIds = ?');
+      values.push(JSON.stringify(updates.selectedNodeIds));
+    }
+    if (updates.selectedConnectionIds !== undefined) {
+      fields.push('selectedConnectionIds = ?');
+      values.push(JSON.stringify(updates.selectedConnectionIds));
+    }
+
+    if (fields.length > 0) {
+      fields.push('updatedAt = ?');
+      values.push(Date.now());
+      this.db.run(`UPDATE ui_state SET ${fields.join(', ')} WHERE id = 1`, values);
+    }
   }
 
   // === Cleanup ===

@@ -6,6 +6,7 @@ import { useLocalStorage } from "react-use";
 import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
 import { useLocalHistory } from "@/hooks/useLocalHistory";
+import { useUIState } from "@/contexts/UIStateContext";
 import { useOperationHistory } from "@/hooks/useOperationHistory";
 import { revertPatch, applyPatch, createNodePatch, createRootPatch } from "@/utils/patchWorkflow";
 import { generateUniqueNodeName, generateUniqueNodeNameFromExisting } from "@/utils/nodeNames";
@@ -36,7 +37,6 @@ import { SubConnectionLine } from "../../components/app/SubConnectionLine";
 import { SubNode } from "../../components/app/SubNode";
 import { AgentIterationPanel } from "../../components/AgentIterationPanel";
 import { NodesPalette } from "../../components/app/NodesPalette";
-import { AIChat } from "../../components/app/AIChat";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
@@ -144,6 +144,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   const { flowId } = useParams<{ flowId: string }>();
   const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
+  const { setActiveWorkflow, setSelection } = useUIState();
 
   const { data: loadedWorkflow } = useFlow(flowId || "");
   const { data: gitStatus } = useGitStatus(flowId);
@@ -322,6 +323,25 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   // Selected connections (edges) - stored as "fromNode->toNode" strings
   const [selectedConnections, setSelectedConnections] = useState<Set<string>>(new Set());
 
+  // Sync workflow info to UI state context
+  useEffect(() => {
+    if (workflow) {
+      console.log('[FlowEditor] Syncing workflow to UI state:', workflow.id, workflow.name);
+      setActiveWorkflow(workflow.id || null, workflow.name || null);
+    }
+
+    // Clear workflow info when component unmounts
+    return () => {
+      console.log('[FlowEditor] Clearing workflow from UI state');
+      setActiveWorkflow(null, null);
+    };
+  }, [workflow?.id, workflow?.name, setActiveWorkflow]);
+
+  // Sync selection to UI state context
+  useEffect(() => {
+    setSelection(Array.from(selectedNodes), Array.from(selectedConnections));
+  }, [selectedNodes, selectedConnections, setSelection]);
+
   // Last mouse position in canvas coordinates (for paste)
   const [lastMouseCanvasPos, setLastMouseCanvasPos] = useState<{ x: number; y: number } | null>(null);
 
@@ -490,9 +510,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
 
   // Cursor mode: "pan" (default) or "select"
   const [cursorMode, setCursorMode] = useState<"pan" | "select">("pan");
-
-  // AI Chat expanded state
-  const [isAIChatExpanded, setIsAIChatExpanded] = useState(false);
 
   // Drawing tool state
   const { activeTool, setActiveTool } = useDrawingTool();
@@ -2895,8 +2912,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       e.preventDefault();
       handleCopy();
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
-    [handleCopy, selectedNode, readonly, isAIChatExpanded],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handleCopy, selectedNode, readonly],
   );
 
   // Cut hotkey: Cmd+X
@@ -2910,8 +2927,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
         handleDeleteNodes();
       }
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
-    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode, readonly, isAIChatExpanded],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handleCopy, handleDeleteNodes, selectedNodes, selectedConnections, selectedNode, readonly],
   );
 
   // Paste hotkey: Cmd+V
@@ -2921,8 +2938,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       e.preventDefault();
       handlePaste();
     },
-    { enableOnFormTags: false, enabled: !selectedNode && !readonly && !isAIChatExpanded },
-    [handlePaste, selectedNode, readonly, isAIChatExpanded],
+    { enableOnFormTags: false, enabled: !selectedNode && !readonly },
+    [handlePaste, selectedNode, readonly],
   );
 
   // Select all hotkey: Cmd+A
@@ -3810,20 +3827,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
         </SimpleContextMenu>
       </div>
 
-      <AIChat
-        workflowId={workflow?.id}
-        workflowName={workflow?.name}
-        selectedNodeId={selectedNode?.id}
-        selectedNodeName={selectedNode?.name}
-        selectedNodeType={selectedNode?.type}
-        onWorkflowChange={() => {
-          // Refetch workflow when AI makes changes
-          queryClient.invalidateQueries({ queryKey: ['workflow', workflow?.id] });
-        }}
-        onOpenNodesPalette={() => setNodesPaletteOpen(true)}
-        onExpandedChange={setIsAIChatExpanded}
-        className="ai-chat-container"
-      />
       <BottomToolbar
         sidebarCollapsed={sidebarCollapsed}
         cursorMode={cursorMode}

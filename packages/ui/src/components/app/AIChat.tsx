@@ -408,6 +408,11 @@ export function AIChat({
         buffer = lines.pop() || '';
 
         for (const line of lines) {
+          // Ignore SSE comments (keep-alive pings)
+          if (line.startsWith(':')) {
+            continue;
+          }
+
           if (line.startsWith('event: ')) {
             currentEvent = line.slice(7).trim();
           } else if (line.startsWith('data: ')) {
@@ -544,11 +549,22 @@ export function AIChat({
   };
 
   // Start new chat
-  const startNewChat = () => {
+  const startNewChat = async () => {
     saveCurrentChat();
     setMessages([]);
     setCurrentChatId(null);
     setShowHistory(false);
+
+    // Tell backend to start a new session
+    try {
+      await fetch('http://localhost:7579/sessions/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      console.log('[AIChat] New session created on backend');
+    } catch (error) {
+      console.error('[AIChat] Failed to create new session:', error);
+    }
   };
 
   // Load chat from history
