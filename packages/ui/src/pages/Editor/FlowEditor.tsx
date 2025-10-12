@@ -77,8 +77,13 @@ function getNodeVariant(
 // Pure function to determine subnode type from node type
 // Tool nodes: contain "Tool" (e.g., .braveSearchTool, .toolCode)
 // Model nodes: contain "Chat" or "Model" (e.g., .lmChatOpenRouter)
-// Parser nodes: contain "Parser" (e.g., .outputParserStructured)
+// Parser nodes: contain "Parser" (EXCEPT outputParserStructured which renders as BasicNode)
 function getSubNodeType(nodeType: string, parameters?: any): "tool" | "model" | "parser" | undefined {
+  // outputParserStructured renders as BasicNode with special ports, not SubNode
+  if (nodeType === "@n8n/n8n-nodes-langchain.outputParserStructured") {
+    return undefined;
+  }
+
   // Check if node is langchain node (but not agent)
   if (nodeType.startsWith("@n8n/n8n-nodes-langchain.") && nodeType !== "@n8n/n8n-nodes-langchain.agent") {
     // Determine subnode type based on type string
@@ -1483,7 +1488,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
           const sourceSubNodeType = getSubNodeType(sourceNode.type, sourceNode.parameters);
           const targetSubNodeType = getSubNodeType(targetNode.type, targetNode.parameters);
 
-          // Check direction: Subnode -> AI Agent OR AI Agent -> Subnode OR Subnode -> Subnode
+          // Check direction: Subnode -> AI Agent OR AI Agent -> Subnode OR Subnode -> Subnode OR BasicNode -> SubNode
           if (
             (dragState.sourcePortType === "top" || dragState.sourcePortType === "bottom") &&
             targetPortId.startsWith("ai_")
@@ -1510,6 +1515,18 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
               toast.error("Invalid subnode connection");
               return;
             }
+          } else if (
+            dragState.sourcePortType === "bottom" &&
+            targetPortId === "output" &&
+            sourceNode.type === "@n8n/n8n-nodes-langchain.outputParserStructured" &&
+            targetSubNodeType &&
+            (targetSubNodeType === "model" || targetSubNodeType === "tool")
+          ) {
+            // Case 4: BasicNode (outputParserStructured bottom port) -> SubNode (Model/Tool top port)
+            // Connection goes FROM Model TO Parser in n8n format
+            fromNodeName = targetNode.name; // Model/Tool is the source in config
+            toNodeName = sourceNode.name; // outputParserStructured is the target in config
+            connectionType = targetSubNodeType === "model" ? "ai_languageModel" : "ai_tool";
           } else {
             endDrag();
             toast.error("Invalid AI connection direction");
@@ -3125,6 +3142,9 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
         // Get output count from metadata
         const outputCount = nodeMetadata[node.type]?.outputs?.length || 1;
 
+        // Check if node has bottom port (outputParserStructured)
+        const hasBottomPort = node.type === "@n8n/n8n-nodes-langchain.outputParserStructured";
+
         return [
           node.name,
           {
@@ -3134,6 +3154,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
             isAI: node.type === "@n8n/n8n-nodes-langchain.agent",
             isIf: node.type === "n8n-nodes-base.if",
             outputCount,
+            hasBottomPort,
           },
         ];
       }),
@@ -3207,10 +3228,18 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
             if (!toNode) return;
 
             // Sub-nodes are 64px wide, 40px tall
+            // BasicNode (outputParserStructured) is 100px wide, 100px tall
             const subNodeWidth = 64;
             const subNodeHeight = SUBNODE_HEIGHT;
+            const basicNodeWidth = 100;
+            const basicNodeHeight = 100;
             const aiNodeWidth = 200;
             const aiNodeHeight = 100;
+
+            // Check if source node (fromNode) is BasicNode with bottom port
+            const fromNodeIsBasic = fromNode.hasBottomPort;
+            const fromNodeWidth = fromNodeIsBasic ? basicNodeWidth : subNodeWidth;
+            const fromNodeHeight = fromNodeIsBasic ? basicNodeHeight : subNodeHeight;
 
             // Check if toNode is AI Agent or subnode
             const toNodeIsAI = toNode.isAI;
@@ -3220,6 +3249,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
             // Определяем позиции выхода/входа в зависимости от типа соединения
             let exitX = toNode.x + toNodeWidth / 2; // По умолчанию центр
             let exitY = toNode.y + toNodeHeight; // По умолчанию снизу
+            let entryX = fromNode.x + fromNodeWidth / 2; // По умолчанию центр
             let entryY = fromNode.y; // По умолчанию сверху саб-ноды (source)
             let exitFromTop = false; // Выход снизу target ноды
             let entryFromTop = true; // Вход сверху source ноды
@@ -3233,19 +3263,57 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
               } else if (connType === "ai_outputParser") {
                 exitX = toNode.x + aiNodeWidth * 0.75; // ¾ от ширины AI ноды
                 exitY = toNode.y; // Выход сверху AI ноды
-                entryY = fromNode.y + subNodeHeight; // Вход снизу саб-ноды
+
+                if (fromNodeIsBasic) {
+                  // Source is BasicNode with bottom port (outputParserStructured)
+                  entryX = fromNode.x + fromNodeWidth; // Right side of BasicNode
+                  entryY = fromNode.y + fromNodeHeight / 2; // Middle height
+                  entryFromTop = false; // Entry from right side (will use ConnectionLine)
+                } else {
+                  // Source is SubNode
+                  entryY = fromNode.y + subNodeHeight; // Вход снизу саб-ноды
+                  entryFromTop = false; // Вход снизу саб-ноды
+                }
                 exitFromTop = true; // Выход сверху AI ноды
-                entryFromTop = false; // Вход снизу саб-ноды
               }
             } else {
-              // Target is subnode (e.g., Parser) - use subnode port positions
-              if (connType === "ai_languageModel" || connType === "ai_tool") {
-                // Model/Tool -> Parser: line exits from bottom of Parser -20, enters top of Model +20
-                exitX = toNode.x + subNodeWidth / 2;
-                exitY = toNode.y + SUBNODE_HEIGHT; // Entry 20px below top of target subnode (Model/Tool)
-                entryY = fromNode.y + subNodeHeight - SUBNODE_HEIGHT; // Exit 20px above bottom of source subnode (Parser)
-                exitFromTop = false; // Entry from top
-                entryFromTop = true; // Exit from bottom
+              // Target is subnode or BasicNode with bottom port
+              const toNodeIsBasic = toNode.hasBottomPort;
+
+              if (toNodeIsBasic) {
+                // Target is outputParserStructured (BasicNode with bottom port)
+                // Line enters bottom of target, exits TOP of source (lmChatOpenRouter)
+                exitX = toNode.x + basicNodeWidth / 2; // Center of BasicNode (x1)
+                exitY = toNode.y + basicNodeHeight; // Bottom of BasicNode (y1) - line arrives here
+                entryX = fromNode.x + fromNodeWidth / 2; // Center of source SubNode (x2)
+                entryY = fromNode.y; // TOP of source SubNode (y2) - line starts here
+                // SubConnectionLine: x1,y1=target bottom, x2,y2=source top
+                exitFromTop = false; // Control at target (x1 bottom) goes down - line arrives from above
+                entryFromTop = true; // Control at source (x2 top) goes up - line exits upward
+              } else if (connType === "ai_languageModel" || connType === "ai_tool") {
+                // Target is subnode (tool or model)
+                if (fromNodeIsBasic) {
+                  // Source is outputParserStructured -> Target is tool/model
+                  // SubConnectionLine draws from target to source (backwards!)
+                  // So x1,y1 = target (where line visually arrives), x2,y2 = source (where line starts)
+                  exitX = toNode.x + subNodeWidth / 2; // Center of target subnode (x1)
+                  exitY = toNode.y; // Top of target subnode (y1) - line arrives here
+                  entryX = fromNode.x + fromNodeWidth / 2; // Center of BasicNode (x2)
+                  entryY = fromNode.y + basicNodeHeight; // Bottom of BasicNode (y2) - line starts here
+                  // SubConnectionLine: x1,y1=target, x2,y2=source (backwards)
+                  // control1 at x1 (target top) - exitTop=true means control above (line enters from above)
+                  // control2 at x2 (source bottom) - entryTop=false means control below (line exits from below)
+                  exitFromTop = true; // Line enters target from above
+                  entryFromTop = false; // Line exits source from below
+                } else {
+                  // Source is subnode -> Target is subnode
+                  // Model/Tool -> Parser: line exits from bottom of Parser -20, enters top of Model +20
+                  exitX = toNode.x + subNodeWidth / 2;
+                  exitY = toNode.y + SUBNODE_HEIGHT; // Entry 20px below top of target subnode (Model/Tool)
+                  entryY = fromNode.y + subNodeHeight - SUBNODE_HEIGHT; // Exit 20px above bottom of source subnode (Parser)
+                  exitFromTop = false; // Entry from top
+                  entryFromTop = true; // Exit from bottom
+                }
               }
             }
 
@@ -3254,22 +3322,41 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
             const isSelected = selectedConnections.has(connectionId);
             const isHovered = hoveredConnection === connectionId;
 
-            lines.push(
-              <SubConnectionLine
-                key={`${fromNodeName}-${conn.node}-${connType}-${outputIndex}-${connIndex}`}
-                x1={exitX}
-                y1={exitY}
-                x2={fromNode.x + subNodeWidth / 2}
-                y2={entryY}
-                exitTop={exitFromTop}
-                entryTop={entryFromTop}
-                isSelected={isSelected}
-                isHovered={isHovered}
-                connectionId={connectionId}
-                zIndex={isSelected || isHovered ? 100 : 1}
-                readonly={readonly}
-              />,
-            );
+            // For outputParserStructured -> AI Agent, use ConnectionLine instead of SubConnectionLine
+            if (fromNodeIsBasic && toNodeIsAI && connType === "ai_outputParser") {
+              lines.push(
+                <ConnectionLine
+                  key={`${fromNodeName}-${conn.node}-${connType}-${outputIndex}-${connIndex}`}
+                  x1={entryX}
+                  y1={entryY}
+                  x2={exitX}
+                  y2={exitY}
+                  entryTop={true}
+                  isSelected={isSelected}
+                  isHovered={isHovered}
+                  connectionId={connectionId}
+                  zIndex={isSelected || isHovered ? 100 : 1}
+                  readonly={readonly}
+                />,
+              );
+            } else {
+              lines.push(
+                <SubConnectionLine
+                  key={`${fromNodeName}-${conn.node}-${connType}-${outputIndex}-${connIndex}`}
+                  x1={exitX}
+                  y1={exitY}
+                  x2={entryX}
+                  y2={entryY}
+                  exitTop={exitFromTop}
+                  entryTop={entryFromTop}
+                  isSelected={isSelected}
+                  isHovered={isHovered}
+                  connectionId={connectionId}
+                  zIndex={isSelected || isHovered ? 100 : 1}
+                  readonly={readonly}
+                />,
+              );
+            }
           });
         });
       });
@@ -3769,6 +3856,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
                           showPlayButton={isWebhook && hoveredWebhook === nodeId}
                           onPlayClick={handleWebhookTrigger}
                           nodeId={nodeId}
+                          nodeType={node.type}
                           onPortMouseDown={handlePortMouseDown}
                           onPortMouseEnter={handlePortMouseEnter}
                           onPortMouseLeave={handlePortMouseLeave}

@@ -13,6 +13,7 @@ interface BasicNodeProps {
   showPlayButton?: boolean;
   onPlayClick?: (e: React.MouseEvent) => void;
   nodeId?: string;
+  nodeType?: string; // Node type for special port handling (e.g., outputParserStructured)
   onPortMouseDown?: (nodeId: string, portId: string, portType: PortType, event: React.MouseEvent) => void;
   onPortMouseEnter?: (nodeId: string, portId: string, portType: PortType) => void;
   onPortMouseLeave?: () => void;
@@ -166,6 +167,7 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   showPlayButton = false,
   onPlayClick,
   nodeId = "",
+  nodeType,
   onPortMouseDown,
   onPortMouseEnter,
   onPortMouseLeave,
@@ -181,12 +183,15 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   showGoToSubflow = false,
   onGoToSubflow,
 }) => {
-  const handlePortMouseDown = (portId: string, portType: "input" | "output") => (e: React.MouseEvent) => {
+  // Check if this node needs bottom port (tools) instead of left input port
+  const hasBottomPort = nodeType === "@n8n/n8n-nodes-langchain.outputParserStructured";
+
+  const handlePortMouseDown = (portId: string, portType: PortType) => (e: React.MouseEvent) => {
     e.stopPropagation();
     onPortMouseDown?.(nodeId, portId, portType, e);
   };
 
-  const handlePortMouseEnter = (portId: string, portType: "input" | "output") => () => {
+  const handlePortMouseEnter = (portId: string, portType: PortType) => () => {
     // Only trigger hover for compatible ports during dragging
     if (isDragging) {
       onPortMouseEnter?.(nodeId, portId, portType);
@@ -202,21 +207,25 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
   const isPortConnected = (portId: string) => connectedPorts.has(portId);
 
   // Check if specific port type is hovered (to distinguish input from output with same portId)
-  const isPortHoveredByType = (portId: string, portType: "input" | "output") => {
+  const isPortHoveredByType = (portId: string, portType: PortType) => {
     if (hoveredPortId !== portId) return false;
     // Only highlight the compatible port type during drag
     if (!isDragging || !dragSourcePortType) return true;
     // Don't highlight ports on source node
     if (dragSourceNodeId === nodeId) return false;
     // Only highlight compatible ports
+    // Regular ports: input <-> output
+    // AI ports: bottom <-> top
     return (
       (dragSourcePortType === "output" && portType === "input") ||
-      (dragSourcePortType === "input" && portType === "output")
+      (dragSourcePortType === "input" && portType === "output") ||
+      (dragSourcePortType === "bottom" && portType === "top") ||
+      (dragSourcePortType === "top" && portType === "bottom")
     );
   };
 
   // Check if specific port type is approaching (to distinguish input from output with same portId)
-  const isPortApproachingByType = (portId: string, portType: "input" | "output") => {
+  const isPortApproachingByType = (portId: string, portType: PortType) => {
     if (approachingPortId !== portId) return false;
     // Only highlight the compatible port type during drag
     if (!isDragging || !dragSourcePortType) return false;
@@ -225,19 +234,23 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
     // Only highlight compatible ports
     return (
       (dragSourcePortType === "output" && portType === "input") ||
-      (dragSourcePortType === "input" && portType === "output")
+      (dragSourcePortType === "input" && portType === "output") ||
+      (dragSourcePortType === "bottom" && portType === "top") ||
+      (dragSourcePortType === "top" && portType === "bottom")
     );
   };
 
   // Check if port is compatible with current drag (should be active)
-  const isPortActive = (portType: "input" | "output") => {
+  const isPortActive = (portType: PortType) => {
     if (!isDragging || !dragSourcePortType) return false;
     // Don't activate ports on the source node itself
     if (dragSourceNodeId === nodeId) return false;
-    // Input ports are active when dragging from output, and vice versa
+    // Compatible port combinations
     return (
       (dragSourcePortType === "output" && portType === "input") ||
-      (dragSourcePortType === "input" && portType === "output")
+      (dragSourcePortType === "input" && portType === "output") ||
+      (dragSourcePortType === "bottom" && portType === "top") ||
+      (dragSourcePortType === "top" && portType === "bottom")
     );
   };
 
@@ -281,7 +294,8 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
         ) : (
           <NodeIcon variant={variant} />
         )}
-        {!hideInputPort && (
+        {/* Input port (left) or bottom port for special nodes */}
+        {!hideInputPort && !hasBottomPort && (
           <div
             className={cn(
               "connection-port connection-port-left",
@@ -296,6 +310,26 @@ const BasicNodeComponent: React.FC<BasicNodeProps> = ({
             data-is-active={isPortActive("input")}
             onMouseDown={readonly ? undefined : handlePortMouseDown("main", "input")}
             onMouseEnter={readonly ? undefined : handlePortMouseEnter("main", "input")}
+            onMouseLeave={readonly ? undefined : handlePortMouseLeave}
+            style={{ pointerEvents: readonly ? "none" : "auto" }}
+          />
+        )}
+        {/* Bottom port for tools (outputParserStructured) */}
+        {hasBottomPort && (
+          <div
+            className={cn(
+              "connection-port connection-port-bottom",
+              !isPortConnected("tools") && "transparent",
+              isPortActive("bottom") && "active",
+              isPortApproachingByType("tools", "bottom") && "approaching",
+              isPortHoveredByType("tools", "bottom") && "hovered",
+            )}
+            data-port-id="tools"
+            data-port-type="bottom"
+            data-node-id={nodeId}
+            data-is-active={isPortActive("bottom")}
+            onMouseDown={readonly ? undefined : handlePortMouseDown("tools", "bottom")}
+            onMouseEnter={readonly ? undefined : handlePortMouseEnter("tools", "bottom")}
             onMouseLeave={readonly ? undefined : handlePortMouseLeave}
             style={{ pointerEvents: readonly ? "none" : "auto" }}
           />
@@ -364,6 +398,7 @@ export const BasicNode = memo(BasicNodeComponent, (prevProps, nextProps) => {
     prevProps.status === nextProps.status &&
     prevProps.showPlayButton === nextProps.showPlayButton &&
     prevProps.nodeId === nextProps.nodeId &&
+    prevProps.nodeType === nextProps.nodeType &&
     prevProps.hideInputPort === nextProps.hideInputPort &&
     prevProps.hoveredPortId === nextProps.hoveredPortId &&
     prevProps.approachingPortId === nextProps.approachingPortId &&

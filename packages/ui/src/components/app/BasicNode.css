@@ -132,6 +132,14 @@
   border-radius: 2px !important;
 }
 
+.connection-port-bottom.approaching,
+.connection-port-bottom.hovered {
+  width: 12px !important;
+  height: 12px !important;
+  bottom: -7px !important;
+  border-radius: 2px !important;
+}
+
 .connection-port-left {
   width: 4px;
   height: 12px;
@@ -159,6 +167,21 @@
   width: 12px;
   height: 12px;
   right: -7px;
+  border-radius: 2px;
+}
+
+.connection-port-bottom {
+  width: 12px;
+  height: 4px;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.connection-port-bottom:hover {
+  width: 12px;
+  height: 12px;
+  bottom: -7px;
   border-radius: 2px;
 }
 

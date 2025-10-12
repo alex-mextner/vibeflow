@@ -171,6 +171,7 @@ interface ConnectionLineProps {
   zIndex?: number; // z-index для временных линий
   disablePointerEvents?: boolean; // Полностью отключить pointer events (для временных линий)
   readonly?: boolean; // Readonly mode - disable all interactions
+  entryTop?: boolean; // Вход в целевую ноду сверху (вместо слева)
 }
 
 const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
@@ -186,6 +187,7 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
   connectionId,
   zIndex = 1,
   readonly = false,
+  entryTop = false,
 }) => {
   // Защита от NaN и Infinity - если координаты невалидные, ставим 0
   const validX1 = Number.isFinite(x1) ? x1 : 0;
@@ -343,7 +345,7 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
 
     localPath += `L${x4} ${y3}`; // Финальная горизонталь до цели
   } else {
-    // РЕЖИМ 3: Стандартный Z-изгиб с 2 скругленными углами
+    // РЕЖИМ 3: Стандартный Z-изгиб с 2-3 скругленными углами
 
     const x1 = validX1 - left; // Начало
     const y1 = validY1 - top;
@@ -354,14 +356,24 @@ const ConnectionLineComponent: React.FC<ConnectionLineProps> = ({
     const goingDown = y2 > y1; // Определяем направление (вниз или вверх)
     const r = cornerRadius;
 
-    // Путь: горизонталь вправо -> поворот вниз/вверх -> вертикаль -> поворот -> горизонталь к цели
-    localPath =
-      `M${x1} ${y1}` + // Начало
-      `L${x2 - r} ${y1}` + // Горизонталь до угла
-      `Q${x2} ${y1} ${x2} ${y1 + (goingDown ? r : -r)}` + // Угол 1: поворот вниз/вверх
-      `L${x2} ${y2 - (goingDown ? r : -r)}` + // Вертикаль
-      `Q${x2} ${y2} ${x2 + r} ${y2}` + // Угол 2: поворот к цели
-      `L${x3} ${y2}`; // Горизонталь до конца
+    if (entryTop) {
+      // Вход сверху в целевую ноду: простая линия - горизонталь вправо -> вертикаль вниз к цели
+      // Путь: начало -> горизонталь вправо до позиции над целью -> поворот -> вертикаль вниз к цели
+      localPath =
+        `M${x1} ${y1}` + // Начало
+        `L${x3 - r} ${y1}` + // Горизонталь до позиции над целью
+        `Q${x3} ${y1} ${x3} ${y1 + r}` + // Поворот вниз
+        `L${x3} ${y2}`; // Вертикаль вниз к цели
+    } else {
+      // Стандартный вход слева: горизонталь -> вертикаль -> горизонталь к цели
+      localPath =
+        `M${x1} ${y1}` + // Начало
+        `L${x2 - r} ${y1}` + // Горизонталь до угла
+        `Q${x2} ${y1} ${x2} ${y1 + (goingDown ? r : -r)}` + // Угол 1: поворот вниз/вверх
+        `L${x2} ${y2 - (goingDown ? r : -r)}` + // Вертикаль
+        `Q${x2} ${y2} ${x2 + r} ${y2}` + // Угол 2: поворот к цели
+        `L${x3} ${y2}`; // Горизонталь до конца
+    }
   }
 
   // Применяем толщину и цвет при выделении или ховере
