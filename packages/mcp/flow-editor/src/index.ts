@@ -380,9 +380,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'list_workflows': {
-        const result = await flowManager.listWorkflows();
+        const workflows = await flowManager.listWorkflows();
+        // Return only essential info to reduce token usage
+        const summary = workflows.map(w => ({
+          id: w.id,
+          name: w.name,
+          active: w.active,
+          nodeCount: w.nodes?.length || 0,
+          connectionCount: Object.keys(w.connections || {}).length,
+        }));
         return {
-          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+          content: [{ type: 'text', text: JSON.stringify(summary, null, 2) }],
         };
       }
 
