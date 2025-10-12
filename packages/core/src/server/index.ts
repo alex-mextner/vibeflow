@@ -255,8 +255,16 @@ export class VibeflowServer {
       (node: any) => node.type === "n8n-nodes-base.webhook"
     ) || [];
 
+    // Check if workflow has executeWorkflowTrigger (subflow)
+    const hasExecuteWorkflowTrigger = workflow.nodes?.some(
+      (node: any) => node.type === "n8n-nodes-base.executeWorkflowTrigger"
+    );
+
+    // Skip activation if no webhooks and no executeWorkflowTrigger
     if (webhookNodes.length === 0) {
-      console.warn(`No webhook nodes found in workflow: ${workflow.name || 'unnamed'}`);
+      if (!hasExecuteWorkflowTrigger) {
+        console.warn(`No webhook nodes or executeWorkflowTrigger found in workflow: ${workflow.name || 'unnamed'}`);
+      }
       return;
     }
 
