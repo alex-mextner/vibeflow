@@ -23,10 +23,10 @@ MCP server for workflow execution control, monitoring, and node registry.
 - `test_node_with_input` - Test node with custom input
 - `dry_run_workflow` - Validate without executing
 
-**Node Registry:**
+**Node Store:**
 - `list_available_nodes` - List all available node types
 - `get_node_definition` - Get node type definition
-- `search_nodes` - Search nodes by query
+- `search_store_nodes` - Search available node types (smart, fuzzy)
 
 ### Resources
 
@@ -190,6 +190,64 @@ const workflowExecs = await callTool('list_executions', {
   limit: 10
 });
 ```
+
+### Search Store Nodes
+
+**NEW: Smart search for available node types (NOT workflow nodes)**
+
+```typescript
+// Search by keyword
+const httpNodes = await callTool('search_store_nodes', {
+  query: 'http'
+});
+// Returns: [
+//   { type: 'n8n-nodes-base.httpRequest', category: 'action', score: 100 },
+//   ...
+// ]
+
+// Search by category
+const triggers = await callTool('search_store_nodes', {
+  query: 'trigger'
+});
+// Returns all webhook/timer/trigger node types
+
+// AI/LangChain node types
+const aiNodes = await callTool('search_store_nodes', {
+  query: 'ai'
+});
+// or
+const langchainNodes = await callTool('search_store_nodes', {
+  query: 'langchain'
+});
+
+// Fuzzy search (typo-tolerant)
+const codeNode = await callTool('search_store_nodes', {
+  query: 'cod'  // finds "code"
+});
+
+// List all available node types categorized
+const allNodes = await callTool('search_store_nodes', {
+  query: ''  // empty query returns everything
+});
+```
+
+**Categories:**
+- `trigger` - Webhooks, timers, triggers
+- `action` - HTTP, Telegram, API calls
+- `ai` - LangChain, LLM, agents
+- `logic` - Code, If, Switch
+- `data` - Split, Merge, Filter
+- `flow-control` - Wait, Delay
+- `automation` - Playwright, browser
+- `other` - Everything else
+
+**Search strategies (in order):**
+1. **Exact match** (score: 100+) - "http" finds "httpRequest"
+2. **Word match** (score: 50-80) - "http request" finds "httpRequest"
+3. **Fuzzy match** (score: 20-40) - "htpreq" finds "httpRequest"
+4. **Category match** (score: 30) - "trigger" finds all trigger nodes
+
+Results are sorted by score (highest first).
 
 ### Get Logs
 

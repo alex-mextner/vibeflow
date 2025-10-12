@@ -274,12 +274,41 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         },
       },
       {
-        name: 'search_nodes',
-        description: 'Search for node types by name, description, or group',
+        name: 'search_store_nodes',
+        description: `🔍 Search available node types in the node store (NOT workflow nodes)
+
+RETURNS: [{ type: "n8n-nodes-base.code", category: "logic", score: 100 }, ...]
+
+HOW TO USE:
+1. Search by keyword: query="http" → finds HTTP Request node type
+2. Search by category: query="trigger" → finds all webhook/timer types
+3. Fuzzy search: query="telegr" → finds Telegram node type
+4. List all: query="" → returns all available node types with categories
+
+CATEGORIES (use as search queries):
+• trigger - Webhooks, timers
+• action - HTTP, Telegram, Brave Search
+• ai - LangChain, LLM, agents, embeddings
+• logic - Code, If, Switch
+• data - Split, Markdown, Filter
+• flow-control - Wait, Delay
+• automation - Playwright
+
+EXAMPLES:
+query="code" → { type: "n8n-nodes-base.code", category: "logic", score: 100 }
+query="webhook" → All webhook node types (high scores first)
+query="langchain" → All AI/LangChain node types
+query="trigger" → All trigger category node types
+query="" → ALL available node types (26+) grouped by category
+
+💡 TIP: Use .type from results to add nodes to workflows via flow-editor tools`,
         inputSchema: {
           type: 'object',
           properties: {
-            query: { type: 'string', description: 'Search query' },
+            query: {
+              type: 'string',
+              description: 'Search query (keyword, partial name, or category). Empty = list all nodes.',
+            },
           },
           required: ['query'],
         },
@@ -398,7 +427,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'search_nodes': {
+      case 'search_store_nodes': {
         const args = SearchNodesSchema.parse(request.params.arguments);
         const result = await executionManager.searchNodes(args.query);
         return {
