@@ -39,14 +39,14 @@ export class ParameterManager {
 
   /**
    * Get node parameters with defaults and schema
+   * Returns actual values (from node or defaults) for each parameter
    */
   async getNodeParameters(
     workflowId: string,
     nodeId: string,
   ): Promise<{
     parameters: Record<string, any>;
-    defaults: Record<string, any>;
-    properties: NodeProperty[];
+    properties: Array<NodeProperty & { value: any }>;
   }> {
     // Get current node data
     const nodeResponse = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`);
@@ -62,10 +62,24 @@ export class ParameterManager {
     }
     const defaultsData: NodeDefaults = await defaultsResponse.json();
 
+    const currentParams = nodeData.parameters || {};
+    const defaults = defaultsData.defaults || {};
+    const properties = defaultsData.properties || [];
+
+    // Enrich properties with actual values
+    const enrichedProperties = properties.map((prop) => {
+      const actualValue = getValueAtPath(currentParams, prop.name);
+      const defaultValue = getValueAtPath(defaults, prop.name);
+
+      return {
+        ...prop,
+        value: actualValue !== undefined ? actualValue : defaultValue,
+      };
+    });
+
     return {
-      parameters: nodeData.parameters || {},
-      defaults: defaultsData.defaults || {},
-      properties: defaultsData.properties || [],
+      parameters: currentParams,
+      properties: enrichedProperties,
     };
   }
 
