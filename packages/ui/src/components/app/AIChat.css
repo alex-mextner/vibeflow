@@ -18,6 +18,9 @@
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
+  width: fit-content;
+  height: fit-content;
+  overflow: visible;
 }
 
 .ai-chat-popup.expanded {
