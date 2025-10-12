@@ -228,8 +228,8 @@ function operationToPatch(
       };
     }
 
-    // Unknown operation
-    console.warn('[Operation History] Unknown tool:', tool);
+    // Unknown operation - this is now an error since non-mutating ops go to /commands WS
+    console.warn('[Operation History] Unknown mutating tool:', tool);
     return null;
   } catch (error) {
     console.error('[Operation History] Failed to convert operation to patch:', error);
@@ -275,9 +275,8 @@ export function useOperationHistory(options: UseOperationHistoryOptions) {
           if (patch) {
             console.log('[Operation History] Created patch:', patch);
             localHistoryRef.current.addPatch(patch);
-          } else {
-            console.log('[Operation History] Skipped operation (no patch created)');
           }
+          // No else - navigation ops don't need patches
         }
       } catch (error) {
         console.error('[Operation History] Failed to process operation:', error);

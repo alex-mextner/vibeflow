@@ -34,7 +34,7 @@ interface UIStateContextValue {
 
 const UIStateContext = createContext<UIStateContextValue | null>(null);
 
-const AI_SERVER_WS_URL = 'ws://localhost:7579';
+const AI_SERVER_COMMANDS_WS_URL = 'ws://localhost:7579/commands';
 
 export function UIStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UIState>({
@@ -55,12 +55,12 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
 
   const navigate = useNavigate();
 
-  // Connect to AI server WebSocket (receive commands only)
+  // Connect to AI server commands WebSocket (receive UI commands only)
   useEffect(() => {
-    const ws = new WebSocket(AI_SERVER_WS_URL);
+    const ws = new WebSocket(AI_SERVER_COMMANDS_WS_URL);
 
     ws.onopen = () => {
-      console.log('[UIState] WebSocket connected to AI server');
+      console.log('[UIState] Connected to AI commands WebSocket');
     };
 
     ws.onmessage = (event) => {
@@ -80,6 +80,10 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
 
           case 'select_connections':
             selectConnections(command.connectionIds, command.replace ?? true);
+            break;
+
+          case 'tool_executed':
+            // Ignore tool execution events - they're for debugging, not UI commands
             break;
 
           default:

@@ -101,29 +101,54 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-// WebSocket clients for operation tracking
-const wsClients = new Set<any>();
+// WebSocket data type
+interface WebSocketData {
+  type: 'operations' | 'commands';
+}
+
+// WebSocket clients for operation tracking (undo/redo)
+const operationClients = new Set<any>();
+
+// WebSocket clients for commands (navigation, queries)
+const commandClients = new Set<any>();
 
 function broadcastOperation(operation: any) {
-  console.log(`[WS] Broadcasting operation to ${wsClients.size} clients:`, operation.tool);
+  console.log(`[WS Operations] Broadcasting to ${operationClients.size} clients:`, operation.tool);
   const message = JSON.stringify(operation);
-  for (const ws of wsClients) {
+  for (const ws of operationClients) {
     try {
       ws.send(message);
     } catch (error) {
-      console.error('[WS] Failed to send to client:', error);
+      console.error('[WS Operations] Failed to send to client:', error);
     }
   }
 }
 
-const server = Bun.serve({
+function broadcastCommand(command: any) {
+  console.log(`[WS Commands] Broadcasting to ${commandClients.size} clients:`, command.tool);
+  const message = JSON.stringify(command);
+  for (const ws of commandClients) {
+    try {
+      ws.send(message);
+    } catch (error) {
+      console.error('[WS Commands] Failed to send to client:', error);
+    }
+  }
+}
+
+const server = Bun.serve<WebSocketData>({
   port: PORT,
   idleTimeout: 120, // 2 minutes for SSE streaming
   async fetch(req, server) {
     const url = new URL(req.url);
 
-    // WebSocket upgrade for operation tracking
-    if (url.pathname === '/operations' && server.upgrade(req)) {
+    // WebSocket upgrade for operation tracking (undo/redo)
+    if (url.pathname === '/operations' && server.upgrade(req, { data: { type: 'operations' } })) {
+      return; // Upgraded to WebSocket
+    }
+
+    // WebSocket upgrade for commands (navigation, queries)
+    if (url.pathname === '/commands' && server.upgrade(req, { data: { type: 'commands' } })) {
       return; // Upgraded to WebSocket
     }
 
@@ -246,8 +271,8 @@ const server = Bun.serve({
       const command = await req.json();
       console.log('[AI Server] Broadcasting UI command:', command);
 
-      // Broadcast command to all connected WS clients
-      for (const client of wsClients) {
+      // Broadcast command to all connected command clients
+      for (const client of commandClients) {
         client.send(JSON.stringify(command));
       }
 
@@ -264,18 +289,35 @@ const server = Bun.serve({
 
   websocket: {
     open(ws) {
-      wsClients.add(ws);
-      console.log(`[WS] Client connected (total: ${wsClients.size})`);
+      const wsType = ws.data?.type || 'unknown';
+
+      if (wsType === 'operations') {
+        operationClients.add(ws);
+        console.log(`[WS Operations] Client connected (total: ${operationClients.size})`);
+      } else if (wsType === 'commands') {
+        commandClients.add(ws);
+        console.log(`[WS Commands] Client connected (total: ${commandClients.size})`);
+      } else {
+        console.warn(`[WS] Unknown client type: ${wsType}`);
+      }
     },
 
     message(ws, message) {
-      // WebSocket is only for sending commands from backend to frontend
-      console.log('[WS] Received unexpected message from client:', message.toString());
+      // WebSocket is only for sending from backend to frontend
+      const wsType = ws.data?.type || 'unknown';
+      console.log(`[WS ${wsType}] Received unexpected message from client:`, message.toString());
     },
 
     close(ws) {
-      wsClients.delete(ws);
-      console.log(`[WS] Client disconnected (total: ${wsClients.size})`);
+      const wsType = ws.data?.type || 'unknown';
+
+      if (wsType === 'operations') {
+        operationClients.delete(ws);
+        console.log(`[WS Operations] Client disconnected (total: ${operationClients.size})`);
+      } else if (wsType === 'commands') {
+        commandClients.delete(ws);
+        console.log(`[WS Commands] Client disconnected (total: ${commandClients.size})`);
+      }
     },
   },
 });
@@ -539,26 +581,30 @@ async function handleChatSSE(req: Request): Promise<Response> {
                 status: 'success',
               });
 
-              // Broadcast operation for undo/redo tracking (only mutating operations)
+              // Broadcast to appropriate WS channel
               const isMutatingOperation = !toolUse.name.startsWith('get_') &&
                                           !toolUse.name.startsWith('list_') &&
                                           !toolUse.name.startsWith('search_') &&
                                           !toolUse.name.startsWith('validate_') &&
-                                          !toolUse.name.startsWith('evaluate_');
+                                          !toolUse.name.startsWith('evaluate_') &&
+                                          !toolUse.name.startsWith('open_');
+
+              const eventData = {
+                type: 'tool_executed',
+                id: toolCallId,
+                tool: toolUse.name,
+                input: toolUse.input,
+                result,
+                timestamp: Date.now(),
+                sessionId,
+              };
 
               if (isMutatingOperation) {
                 console.log(`[Chat] Broadcasting mutating operation: ${toolUse.name}`);
-                broadcastOperation({
-                  type: 'tool_executed',
-                  id: toolCallId,
-                  tool: toolUse.name,
-                  input: toolUse.input,
-                  result,
-                  timestamp: Date.now(),
-                  sessionId,
-                });
+                broadcastOperation(eventData);
               } else {
-                console.log(`[Chat] Skipping broadcast for read-only operation: ${toolUse.name}`);
+                console.log(`[Chat] Broadcasting command: ${toolUse.name}`);
+                broadcastCommand(eventData);
               }
 
               toolResults.push({
