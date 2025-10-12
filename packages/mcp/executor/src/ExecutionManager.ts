@@ -409,8 +409,8 @@ export class ExecutionManager {
 
     return allNodes.filter(
       (node) =>
-        node.displayName.toLowerCase().includes(lowerQuery) ||
-        node.name.toLowerCase().includes(lowerQuery) ||
+        node.displayName?.toLowerCase().includes(lowerQuery) ||
+        node.name?.toLowerCase().includes(lowerQuery) ||
         node.description?.toLowerCase().includes(lowerQuery) ||
         node.group?.some((g) => g.toLowerCase().includes(lowerQuery)),
     );
