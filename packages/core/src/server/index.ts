@@ -1013,6 +1013,87 @@ export class VibeflowServer {
           );
         }
 
+        // AI Chat route: POST /api/chat
+        // Streams chat response using Claude SDK with MCP tools
+        if (req.method === "POST" && path === "/api/chat") {
+          try {
+            const body = await req.json() as {
+              messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+              workflowId?: string;
+              workflowName?: string;
+              selectedNodeId?: string;
+              selectedNodeName?: string;
+              selectedNodeType?: string;
+              enableMcpTools?: boolean;
+              mcpToolsConfig?: 'vibeflow' | 'flow-editor' | 'node-editor' | 'executor';
+            };
+            const {
+              messages,
+              workflowId,
+              workflowName,
+              selectedNodeId,
+              selectedNodeName,
+              selectedNodeType,
+              enableMcpTools = true,
+              mcpToolsConfig = 'vibeflow'
+            } = body;
+
+            if (!messages || !Array.isArray(messages)) {
+              return jsonResponse({ error: "Missing 'messages' field (array)" }, 400);
+            }
+
+            // Import AI Chat service
+            const { AIChatService } = await import('../services/ai-chat.ts');
+            const chatService = new AIChatService();
+
+            // Create SSE stream
+            const stream = new ReadableStream({
+              async start(controller) {
+                try {
+                  // Stream chat response
+                  for await (const chunk of chatService.chat(messages, {
+                    workflowId,
+                    workflowName,
+                    selectedNodeId,
+                    selectedNodeName,
+                    selectedNodeType,
+                    enableMcpTools,
+                    mcpToolsConfig,
+                  })) {
+                    const data = `data: ${JSON.stringify(chunk)}\n\n`;
+                    controller.enqueue(new TextEncoder().encode(data));
+                  }
+
+                  controller.close();
+                } catch (error) {
+                  console.error('[AI Chat] Stream error:', error);
+                  const errorData = `data: ${JSON.stringify({
+                    type: 'error',
+                    data: { error: error instanceof Error ? error.message : String(error) }
+                  })}\n\n`;
+                  controller.enqueue(new TextEncoder().encode(errorData));
+                  controller.close();
+                }
+              },
+            });
+
+            return new Response(stream, {
+              headers: {
+                "Content-Type": "text/event-stream",
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                ...corsHeaders,
+              },
+            });
+
+          } catch (error) {
+            console.error('[AI Chat] Error:', error);
+            return jsonResponse({
+              error: error instanceof Error ? error.message : String(error)
+            }, 500);
+          }
+        }
+
         // Nodes route: GET /nodes
         if (req.method === "GET" && path === "/nodes") {
           return new Response(

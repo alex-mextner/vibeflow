@@ -32,5 +32,9 @@ export { EmbeddingsHuggingFaceInference } from './embeddings/EmbeddingsHuggingFa
 // Text Splitter Nodes
 export { TextSplitterCharacterTextSplitter } from './text_splitter/TextSplitterCharacterTextSplitter.ts';
 
+// Tool Nodes
+export { MCPToolNode, MCPToolManager, VIBEFLOW_MCP_SERVERS } from './tool/MCPTool.ts';
+export type { MCPServerConfig } from './tool/MCPTool.ts';
+
 // Utils
 export { LangfuseTracing } from './utils/LangfuseTracing.ts';
