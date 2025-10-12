@@ -1,11 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Outlet, useOutletContext } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { useSignals } from "@preact/signals-react/runtime";
-import { AppBar } from "./AppBar";
-import { MenuBar } from "./MenuBar";
-import { AIChat } from "./app/AIChat";
 import { activeWorkflowId, activeWorkflowName } from "@/store/selection";
+import { AppBar } from "./AppBar";
+import { AIChat } from "./app/AIChat";
+import { MenuBar } from "./MenuBar";
 
 type LayoutContext = {
   sidebarCollapsed: boolean;
