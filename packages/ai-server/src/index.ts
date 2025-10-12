@@ -550,7 +550,10 @@ async function executeMCPTool(toolName: string, input: Record<string, unknown>):
       return content[0]?.text || JSON.stringify(result.content);
     } catch (error) {
       // Try next client if this one doesn't have the tool
-      if (error instanceof Error && error.message.includes('not found')) {
+      if (error instanceof Error && (
+        error.message.includes('not found') ||
+        error.message.includes('Unknown tool')
+      )) {
         continue;
       }
       throw error;
