@@ -11,21 +11,10 @@
 }
 
 .ai-chat-popup {
-  width: 400px;
-  height: 0;
   flex-shrink: 0;
   position: absolute;
-  left: 13px;
-  top: 520px;
-  opacity: 0;
-  transition: height 0.3s ease, top 0.3s ease, opacity 0.3s ease;
-}
-
-.ai-chat-popup {
-  flex-shrink: 0;
-  position: absolute;
-  left: 13px;
-  bottom: 0;
+  right: 0;
+  bottom: 90px;
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
@@ -34,7 +23,6 @@
 .ai-chat-popup.expanded {
   opacity: 1;
   pointer-events: auto;
-  height: fit-content;
 }
 
 .ai-popup-window {
