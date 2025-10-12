@@ -90,6 +90,26 @@
   }
 }
 
+.ai-feature-suggestion {
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.1s ease;
+}
+
+.ai-feature-suggestion:hover {
+  color: #007aff;
+  transform: translateX(2px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-feature-suggestion:hover {
+    color: #0a84ff;
+  }
+}
+
+.ai-feature-suggestion:active {
+  transform: translateX(0);
+}
+
 /* Chat history area */
 .ai-chat-history {
   position: absolute;
@@ -348,6 +368,18 @@
   line-height: 22px;
   letter-spacing: -0.08px;
   mix-blend-mode: plus-darker;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.search-icon:hover {
+  color: #666;
+}
+
+@media (prefers-color-scheme: dark) {
+  .search-icon:hover {
+    color: #bbb;
+  }
 }
 
 .search-input-wrapper {

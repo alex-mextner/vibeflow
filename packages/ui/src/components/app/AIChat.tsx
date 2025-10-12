@@ -620,6 +620,11 @@ export function AIChat({
     setCurrentChatId(null);
     setShowHistory(false);
 
+    // Focus input after clearing
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 0);
+
     // Tell backend to start a new session
     try {
       await fetch('http://localhost:7579/sessions/new', {
@@ -930,14 +935,78 @@ export function AIChat({
                 </svg>
               </div>
               <div className="ai-features-text">
-                <div>Add / Remove Nodes...</div>
-                <div>Edit Node Params...</div>
-                <div>Ask about Flow...</div>
-                <div>Find anything across any Flows...</div>
-                <div>Tidy up keeping your style...</div>
-                <div>Scaffold entire flow!..</div>
-                <div>Browse data, templates and more...</div>
-                <div>And just talk =)</div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Add a new node');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Add / Remove Nodes...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Edit node parameters');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Edit Node Params...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('What does this flow do?');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Ask about Flow...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Find ');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Find anything across any Flows...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Tidy up the flow');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Tidy up keeping your style...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Create a workflow that ');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Scaffold entire flow!..
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('Browse ');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  Browse data, templates and more...
+                </div>
+                <div
+                  className="ai-feature-suggestion"
+                  onClick={() => {
+                    setInput('');
+                    setTimeout(() => inputRef.current?.focus(), 0);
+                  }}
+                >
+                  And just talk =)
+                </div>
               </div>
             </>
           )}
@@ -948,7 +1017,14 @@ export function AIChat({
       <div className="ai-chat-toolbar">
         <div className="search-field-container">
           <div className="search-field-input">
-            <div className="sf-symbol search-icon">􀆿</div>
+            <div
+              className="sf-symbol search-icon"
+              onClick={() => {
+                setTimeout(() => inputRef.current?.focus(), 0);
+              }}
+            >
+              􀆿
+            </div>
             <div className="search-input-wrapper">
               <input
                 ref={inputRef}
