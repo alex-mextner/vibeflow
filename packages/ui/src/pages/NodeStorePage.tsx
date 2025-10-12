@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLayout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   useInstalledNodes,
   useSearchNodes,
@@ -24,6 +25,32 @@ interface NodeCardProps {
   isInstalling?: boolean;
   isUninstalling?: boolean;
   isUpdating?: boolean;
+}
+
+function NodeCardSkeleton() {
+  return (
+    <div className="node-card">
+      <div className="node-card-header">
+        <div className="node-info">
+          <Skeleton className="h-[22px] w-[280px] mb-1" />
+          <div className="node-meta">
+            <Skeleton className="h-[18px] w-[60px]" />
+            <Skeleton className="h-[18px] w-[100px]" />
+          </div>
+        </div>
+        <div className="node-actions">
+          <Skeleton className="h-8 w-[90px]" />
+        </div>
+      </div>
+      <Skeleton className="h-[20px] w-full mb-3" />
+      <Skeleton className="h-[20px] w-[80%] mb-3" />
+      <div className="node-stats flex gap-4">
+        <Skeleton className="h-[18px] w-[120px]" />
+        <Skeleton className="h-[18px] w-[100px]" />
+        <Skeleton className="h-[18px] w-[110px]" />
+      </div>
+    </div>
+  );
 }
 
 function NodeCard({ node, onInstall, onUninstall, onUpdate, isInstalling, isUninstalling, isUpdating }: NodeCardProps) {
@@ -259,14 +286,6 @@ export function NodeStorePage() {
     }
   };
 
-  if (isLoadingInstalled) {
-    return <div className="p-4">Loading installed nodes...</div>;
-  }
-
-  if (installedError) {
-    return <div className="p-4 text-red-500">Error loading installed nodes: {installedError.message}</div>;
-  }
-
   return (
     <div className="node-store-container flex flex-col items-start gap-6">
       {/* Installed Nodes */}
@@ -282,10 +301,18 @@ export function NodeStorePage() {
             color: "var(--text-primary)",
           }}
         >
-          Installed Nodes ({installedNodes.length})
+          Installed Nodes {!isLoadingInstalled && `(${installedNodes.length})`}
         </h2>
         <div className="flex flex-col items-start gap-4 w-full">
-          {installedNodes.length > 0 ? (
+          {isLoadingInstalled ? (
+            <>
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+            </>
+          ) : installedError ? (
+            <p className="text-red-500 text-sm">Error loading installed nodes: {installedError.message}</p>
+          ) : installedNodes.length > 0 ? (
             installedNodes.map((node) => (
               <NodeCard
                 key={node.name}
@@ -346,7 +373,16 @@ export function NodeStorePage() {
         {/* Search Results */}
         <div className="flex flex-col items-start gap-4 w-full">
           {isSearching ? (
-            <p className="text-[#8C8C8C] text-sm">Searching...</p>
+            <>
+              <p className="text-[#8C8C8C] text-sm mb-2">
+                Searching npm registry... This may take a few moments.
+              </p>
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+              <NodeCardSkeleton />
+            </>
           ) : searchError ? (
             <p className="text-red-500 text-sm">Error: {searchError.message}</p>
           ) : searchResults.length > 0 ? (
@@ -374,8 +410,10 @@ export function NodeStorePage() {
                 </Button>
               )}
             </>
-          ) : (
+          ) : activeSearchQuery ? (
             <p className="text-[#8C8C8C] text-sm">No results found. Try a different search query.</p>
+          ) : (
+            <p className="text-[#8C8C8C] text-sm">Enter a search query to find available nodes</p>
           )}
         </div>
       </div>
