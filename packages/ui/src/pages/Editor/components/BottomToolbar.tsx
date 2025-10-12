@@ -231,7 +231,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           </ToolbarButton>
         </div>
         <div className="hotkeys-grid">
-          <span className="hotkey">0</span>
+          <span className="hotkey">Esc</span>
           <span className="hotkey">1</span>
 
           <span className="hotkey ml-[30px]">S</span>

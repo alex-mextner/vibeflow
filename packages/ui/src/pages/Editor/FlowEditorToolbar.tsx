@@ -27,6 +27,7 @@ interface FlowEditorToolbarProps {
   onCommitMessageChange?: (message: string) => void;
   onSave?: () => void;
   onCancelCommit?: () => void;
+  onHistoryOpenChange?: (open: boolean) => void;
 }
 
 export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
@@ -37,6 +38,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
   onCommitMessageChange,
   onSave,
   onCancelCommit,
+  onHistoryOpenChange,
 }) => {
   const { flowId } = useParams();
   const navigate = useNavigate();
@@ -144,7 +146,7 @@ export const FlowEditorToolbar: React.FC<FlowEditorToolbarProps> = ({
         </Button>
       )}
 
-      <WorkflowHistoryButton workflowId={flowId || ""} />
+      <WorkflowHistoryButton workflowId={flowId || ""} onOpenChange={onHistoryOpenChange} />
 
       <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <AlertDialogContent>

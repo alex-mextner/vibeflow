@@ -317,13 +317,26 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   }, []);
 
   // Use signals directly for selection (no local state)
-  const selectedNodes = selection.selectedNodeIds.value;
-  const selectedConnections = selection.selectedConnectionIds.value;
-  const setSelectedNodes = (nodes: Set<string>) => {
-    selection.selectedNodeIds.value = nodes;
+  // Ensure we always have a Set (defensive programming)
+  const selectedNodes: Set<string> = selection.selectedNodeIds.value instanceof Set
+    ? selection.selectedNodeIds.value
+    : new Set<string>();
+  const selectedConnections: Set<string> = selection.selectedConnectionIds.value instanceof Set
+    ? selection.selectedConnectionIds.value
+    : new Set<string>();
+  const setSelectedNodes = (nodes: Set<string> | ((prev: Set<string>) => Set<string>)) => {
+    if (typeof nodes === 'function') {
+      selection.selectedNodeIds.value = nodes(selection.selectedNodeIds.value);
+    } else {
+      selection.selectedNodeIds.value = nodes;
+    }
   };
-  const setSelectedConnections = (connections: Set<string>) => {
-    selection.selectedConnectionIds.value = connections;
+  const setSelectedConnections = (connections: Set<string> | ((prev: Set<string>) => Set<string>)) => {
+    if (typeof connections === 'function') {
+      selection.selectedConnectionIds.value = connections(selection.selectedConnectionIds.value);
+    } else {
+      selection.selectedConnectionIds.value = connections;
+    }
   };
 
   // Sync workflow to selection store
@@ -375,6 +388,25 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   // Nodes palette state
   const [nodesPaletteOpen, setNodesPaletteOpen] = useState(false);
   const addNodeMutation = useAddNode();
+
+  // Flow history state
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  // Use ref to track current state for hotkey checks (to avoid race conditions)
+  const isHistoryOpenRef = useRef(false);
+
+  const handleHistoryOpenChange = useCallback((open: boolean) => {
+    if (open) {
+      // When opening, update immediately
+      isHistoryOpenRef.current = true;
+    } else {
+      // When closing, delay slightly to let Esc event propagate first
+      setTimeout(() => {
+        isHistoryOpenRef.current = false;
+      }, 10);
+    }
+    setIsHistoryOpen(open);
+  }, []);
 
   // Saved selection for context menu (to preserve multi-selection)
   const [savedSelection, setSavedSelection] = useState<Set<string> | null>(null);
@@ -883,6 +915,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
         onCommitMessageChange={setCommitMessage}
         onSave={handleSave}
         onCancelCommit={handleCancelCommit}
+        onHistoryOpenChange={handleHistoryOpenChange}
       />,
     );
 
@@ -899,6 +932,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
     commitMessage,
     handleSave,
     handleCancelCommit,
+    handleHistoryOpenChange,
   ]);
 
   // Selection box state
@@ -2774,10 +2808,19 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   );
 
   // Cursor mode hotkeys (deactivate drawing tools when switching to cursor mode)
-  useHotkeys("0", () => {
-    setCursorMode("pan");
-    setActiveTool(null);
-  });
+  useHotkeys(
+    "escape",
+    () => {
+      // Check ref instead of state to avoid race condition with Sheet closing
+      if (nodesPaletteOpen || selectedNode || isHistoryOpenRef.current) {
+        return;
+      }
+      setCursorMode("pan");
+      setActiveTool(null);
+    },
+    { enableOnFormTags: false },
+    [nodesPaletteOpen, selectedNode],
+  );
   useHotkeys("1", () => {
     setCursorMode("select");
     setActiveTool(null);
@@ -2947,7 +2990,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
     (e) => {
       e.preventDefault();
       if (workflow?.nodes) {
-        const allNodeIds = new Set(workflow.nodes.map((n) => n.id || n.name));
+        const allNodeIds = new Set<string>(workflow.nodes.map((n) => n.id || n.name));
         setSelectedNodes(allNodeIds);
       }
     },
@@ -3300,7 +3343,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
           }}
           onSelectAll={() => {
             if (!readonly && workflow?.nodes) {
-              const allNodeIds = new Set(workflow.nodes.map((n) => n.id || n.name));
+              const allNodeIds = new Set<string>(workflow.nodes.map((n) => n.id || n.name));
               setSelectedNodes(allNodeIds);
             }
           }}

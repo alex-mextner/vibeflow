@@ -30,10 +30,16 @@ function formatTimeAgo(timestamp: number): string {
 
 interface WorkflowHistoryButtonProps {
   workflowId: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ workflowId }) => {
+export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ workflowId, onOpenChange }) => {
   const [open, setOpen] = useState(false);
+
+  const handleOpenChange = (newOpen: boolean) => {
+    setOpen(newOpen);
+    onOpenChange?.(newOpen);
+  };
   const { history, currentHistoryId, canUndo, canRedo, refreshHistory } = useWorkflowHistory({ workflowId });
   const [restoringId, setRestoringId] = useState<string | null>(null);
 
@@ -66,7 +72,7 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen} modal={false}>
+    <Sheet open={open} onOpenChange={handleOpenChange} modal={false}>
       <SheetTrigger asChild>
         <ToolbarButton>
           <HiOutlineClock className="w-5 h-5" />
