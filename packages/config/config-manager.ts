@@ -446,8 +446,14 @@ export class ConfigManager {
 
 		console.log(`➕ Adding node: ${newNode.id} (${newNode.name}) type ${newNode.type} to workflow ${workflowId}`);
 
-		workflow.nodes.push(newNode);
-		await this.write(workflowId, workflow);
+		// Create new workflow object with new node instead of mutating original
+		// This prevents state corruption if validation fails in write()
+		const updatedWorkflow = {
+			...workflow,
+			nodes: [...workflow.nodes, newNode],
+		};
+
+		await this.write(workflowId, updatedWorkflow);
 
 		console.log(`✅ Node added successfully: ${newNode.id}`);
 		return newNode;
@@ -532,7 +538,13 @@ export class ConfigManager {
 		if (index === -1) throw new Error(`Node ${nodeId} not found`);
 
 		const currentNode = workflow.nodes[index];
+		if (!currentNode) throw new Error(`Node at index ${index} not found`);
+
 		console.log(`🔄 Updating node: ${nodeId} (${currentNode.name}) in workflow ${workflowId}`);
+
+		// Create deep copy of workflow to avoid mutating original
+		// We need deep copy because renameNodeReferences mutates connections
+		const updatedWorkflow: N8nWorkflow = JSON.parse(JSON.stringify(workflow));
 
 		// Handle name change - validate uniqueness and update references
 		if (updates.name && updates.name !== currentNode.name) {
@@ -546,22 +558,36 @@ export class ConfigManager {
 
 			console.log(`  ↳ Renaming node from "${currentNode.name}" to "${newName}"`);
 
-			// Update all references before updating the node
-			this.renameNodeReferences(workflow, currentNode.name, newName);
+			// Update all references in the NEW workflow object
+			this.renameNodeReferences(updatedWorkflow, currentNode.name, newName);
 		}
 
 		// Deep merge parameters to avoid overwriting other parameter fields
-		workflow.nodes[index] = {
-			...currentNode,
-			...updates,
-			parameters: updates.parameters
-				? { ...currentNode.parameters, ...updates.parameters }
-				: currentNode.parameters
+		const updatedNode = updatedWorkflow.nodes[index];
+		if (!updatedNode) throw new Error(`Node at index ${index} not found in updated workflow`);
+
+		const mergedParameters = updates.parameters
+			? { ...updatedNode.parameters, ...updates.parameters }
+			: updatedNode.parameters;
+
+		// Filter out undefined values and parameters (handled separately)
+		const cleanUpdates: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(updates)) {
+			if (value !== undefined && key !== 'parameters') {
+				cleanUpdates[key] = value;
+			}
+		}
+
+		// Apply updates to the node in the cloned workflow
+		updatedWorkflow.nodes[index] = {
+			...updatedNode,
+			...cleanUpdates,
+			parameters: mergedParameters
 		};
 
 		console.log(`✅ Node updated successfully: ${nodeId}`);
-		await this.write(workflowId, workflow);
-		return workflow.nodes[index];
+		await this.write(workflowId, updatedWorkflow);
+		return updatedWorkflow.nodes[index];
 	}
 
 	async deleteNode(workflowId: string, nodeIdOrName: string) {
@@ -572,17 +598,24 @@ export class ConfigManager {
 		const index = workflow.nodes.findIndex((n) => n.id === nodeIdOrName || n.name === nodeIdOrName);
 		if (index === -1) throw new Error(`Node ${nodeIdOrName} not found`);
 
-		const nodeName = workflow.nodes[index].name;
-		const nodeId = workflow.nodes[index].id;
+		const nodeToDelete = workflow.nodes[index];
+		if (!nodeToDelete) throw new Error(`Node at index ${index} not found`);
+
+		const nodeName = nodeToDelete.name;
+		const nodeId = nodeToDelete.id;
 
 		console.log(`🗑️  Deleting node: ${nodeId} (${nodeName}) from workflow ${workflowId}`);
 
-		workflow.nodes.splice(index, 1);
+		// Create deep copy to avoid mutating connections object
+		const updatedWorkflow: N8nWorkflow = JSON.parse(JSON.stringify(workflow));
+
+		// Remove node from array
+		updatedWorkflow.nodes = updatedWorkflow.nodes.filter((_, i) => i !== index);
 
 		// Clean up connections using node name (connections use names as keys)
-		delete workflow.connections[nodeName];
+		delete updatedWorkflow.connections[nodeName];
 
-		for (const [, conns] of Object.entries(workflow.connections)) {
+		for (const [, conns] of Object.entries(updatedWorkflow.connections)) {
 			if (conns.main) {
 				conns.main = conns.main.map((group) =>
 					group.filter((conn) => conn.node !== nodeName)
@@ -592,7 +625,7 @@ export class ConfigManager {
 
 		console.log(`✅ Node deleted successfully: ${nodeId}`);
 
-		await this.write(workflowId, workflow);
+		await this.write(workflowId, updatedWorkflow);
 	}
 
 	// Edge operations
@@ -612,17 +645,22 @@ export class ConfigManager {
 
 		console.log(`➕ Adding edge: ${fromNode.id} (${fromNodeName}) -> ${toNode.id} (${toNodeName}) in workflow ${workflowId}`);
 
-		if (!workflow.connections[fromNodeName]) {
-			workflow.connections[fromNodeName] = { main: [] };
+		// Create deep copy to avoid mutating connections
+		const updatedWorkflow: N8nWorkflow = JSON.parse(JSON.stringify(workflow));
+
+		if (!updatedWorkflow.connections[fromNodeName]) {
+			updatedWorkflow.connections[fromNodeName] = { main: [] };
 		}
 
-		const mainConns = workflow.connections[fromNodeName].main!;
-		if (!mainConns[outputIndex]) {
-			mainConns[outputIndex] = [];
+		if (!updatedWorkflow.connections[fromNodeName].main) {
+			updatedWorkflow.connections[fromNodeName].main = [];
+		}
+		if (!updatedWorkflow.connections[fromNodeName].main[outputIndex]) {
+			updatedWorkflow.connections[fromNodeName].main[outputIndex] = [];
 		}
 
 		// Check if connection already exists
-		const connectionExists = mainConns[outputIndex].some(
+		const connectionExists = updatedWorkflow.connections[fromNodeName].main[outputIndex].some(
 			(conn) => conn.node === toNodeName && conn.index === inputIndex
 		);
 
@@ -630,14 +668,14 @@ export class ConfigManager {
 			throw new Error(`Connection already exists: ${fromNodeName} -> ${toNodeName} (output ${outputIndex} -> input ${inputIndex})`);
 		}
 
-		mainConns[outputIndex].push({
+		updatedWorkflow.connections[fromNodeName].main[outputIndex].push({
 			node: toNodeName,
 			type: 'main',
 			index: inputIndex,
 		});
 
 		console.log(`✅ Edge added successfully: ${fromNodeName} -> ${toNodeName}`);
-		await this.write(workflowId, workflow);
+		await this.write(workflowId, updatedWorkflow);
 	}
 
 	async deleteEdge(workflowId: string, fromNodeIdOrName: string, toNodeIdOrName: string) {
@@ -656,7 +694,10 @@ export class ConfigManager {
 
 		console.log(`🗑️  Deleting edge: ${fromNode.id} (${fromNodeName}) -> ${toNode.id} (${toNodeName}) in workflow ${workflowId}`);
 
-		const conns = workflow.connections[fromNodeName];
+		// Create deep copy to avoid mutating connections
+		const updatedWorkflow: N8nWorkflow = JSON.parse(JSON.stringify(workflow));
+
+		const conns = updatedWorkflow.connections[fromNodeName];
 		if (conns?.main) {
 			const beforeLength = conns.main.flat().length;
 			conns.main = conns.main.map((group) =>
@@ -673,7 +714,7 @@ export class ConfigManager {
 			console.warn(`⚠️  No connections found for node: ${fromNodeName}`);
 		}
 
-		await this.write(workflowId, workflow);
+		await this.write(workflowId, updatedWorkflow);
 	}
 
 	getEdges(workflowId: string, nodeName?: string) {
