@@ -55,14 +55,22 @@ const SUBNODE_HEIGHT = 40;
 function getNodeVariant(
   nodeType: string,
 ): "Webhook" | "Code" | "HTTP" | "If" | "Switch" | "Wait" | "Telegram" | "Default" {
-  if (nodeType === "n8n-nodes-base.code") return "Code";
-  if (nodeType === "n8n-nodes-base.httpRequest") return "HTTP";
-  if (nodeType === "n8n-nodes-base.if") return "If";
-  if (nodeType === "n8n-nodes-base.switch") return "Switch";
-  if (nodeType === "n8n-nodes-base.wait") return "Wait";
-  if (nodeType === "n8n-nodes-base.telegram") return "Telegram";
-  if (nodeType.includes("webhook")) return "Webhook";
-  return "Default";
+  switch (nodeType) {
+    case "n8n-nodes-base.code":
+      return "Code";
+    case "n8n-nodes-base.httpRequest":
+      return "HTTP";
+    case "n8n-nodes-base.if":
+      return "If";
+    case "n8n-nodes-base.switch":
+      return "Switch";
+    case "n8n-nodes-base.wait":
+      return "Wait";
+    case "n8n-nodes-base.telegram":
+      return "Telegram";
+    default:
+      return nodeType.includes("webhook") ? "Webhook" : "Default";
+  }
 }
 
 // Pure function to determine subnode type from node type
