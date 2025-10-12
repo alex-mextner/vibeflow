@@ -222,17 +222,6 @@ const server = Bun.serve<WebSocketData>({
       return Response.json(session, { headers: corsHeaders });
     }
 
-    // Get all history (latest session)
-    if (url.pathname === '/history' && req.method === 'GET') {
-      const sessions = db.listSessions(1); // Get latest session
-      if (sessions.length === 0) {
-        return Response.json([], { headers: corsHeaders });
-      }
-
-      const messages = db.getMessages(sessions[0].id);
-      return Response.json(messages, { headers: corsHeaders });
-    }
-
     // Get messages
     if (url.pathname.match(/^\/sessions\/[^/]+\/messages$/) && req.method === 'GET') {
       const parts = url.pathname.split('/');

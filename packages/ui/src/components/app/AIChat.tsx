@@ -198,68 +198,123 @@ export function AIChat({
     }
   });
 
-  // Load chat history on mount
+  // Load chat history on mount (only sessions list, not messages)
   useEffect(() => {
-    console.log('[AIChat] Loading history...');
+    console.log('[AIChat] Loading sessions...');
 
-    const loadHistory = async () => {
+    const loadSessions = async () => {
       try {
-        const response = await fetch('http://localhost:7579/history');
-        console.log('[AIChat] History response:', response.status);
+        const sessionsResponse = await fetch('http://localhost:7579/sessions');
+        console.log('[AIChat] Sessions response:', sessionsResponse.status);
 
-        if (!response.ok) {
-          console.log('[AIChat] Failed to load history, status:', response.status);
+        if (!sessionsResponse.ok) {
+          console.log('[AIChat] Failed to load sessions, status:', sessionsResponse.status);
           return;
         }
 
-        const dbMessages = await response.json();
-        console.log('[AIChat] Loaded messages:', dbMessages.length);
+        const sessions = await sessionsResponse.json();
+        console.log('[AIChat] Loaded sessions:', sessions.length);
 
-        // Convert database messages to UI format
-        const uiMessages: Message[] = dbMessages.map((msg: any) => {
-          let content = msg.content;
-          let toolCalls: ToolCall[] | undefined;
+        if (sessions.length === 0) {
+          console.log('[AIChat] No sessions found');
+          return;
+        }
 
-          // Parse content if it's JSON string
-          try {
-            const parsed = JSON.parse(msg.content);
-            if (Array.isArray(parsed)) {
-              // It's a structured content array (assistant message with tool_use or user with tool_result)
-              const textBlocks = parsed.filter((block: any) => block.type === 'text');
-              content = textBlocks.map((block: any) => block.text).join('\n');
+        // Create chat history entries with empty messages (will be loaded on demand)
+        const loadedHistory: ChatHistory[] = sessions.map((session: any) => ({
+          id: session.id,
+          title: session.workflowName || `Chat ${new Date(session.createdAt).toLocaleDateString()}`,
+          messages: [], // Empty - will load when user clicks
+          createdAt: new Date(session.createdAt),
+        }));
 
-              // Extract tool calls from tool_use blocks
-              const toolUseBlocks = parsed.filter((block: any) => block.type === 'tool_use');
-              if (toolUseBlocks.length > 0) {
-                toolCalls = toolUseBlocks.map((block: any) => ({
-                  tool: block.name,
-                  input: block.input,
-                  status: 'success' as const,
-                }));
-              }
-            }
-          } catch {
-            // Plain text content
-            content = msg.content;
-          }
+        console.log('[AIChat] Created history entries:', loadedHistory.length);
+        setChatHistory(loadedHistory);
 
-          return {
-            id: msg.id,
-            role: msg.role,
-            content,
-            timestamp: new Date(msg.timestamp),
-            toolCalls,
-          };
-        });
-
-        setMessages(uiMessages);
+        // Load messages for the most recent session only
+        if (sessions.length > 0) {
+          const latestSessionId = sessions[0].id;
+          loadChatMessages(latestSessionId);
+        }
       } catch (error) {
-        console.error('Failed to load chat history:', error);
+        console.error('Failed to load sessions:', error);
       }
     };
 
-    loadHistory();
+    loadSessions();
   }, []); // Load once on mount
+
+  // Helper function to convert DB messages to UI format
+  const convertDbMessagesToUI = (dbMessages: any[]): Message[] => {
+    return dbMessages.map((msg: any) => {
+      let content = msg.content;
+      let toolCalls: ToolCall[] | undefined;
+
+      // Parse content if it's JSON string
+      try {
+        const parsed = JSON.parse(msg.content);
+        if (Array.isArray(parsed)) {
+          // It's a structured content array (assistant message with tool_use or user with tool_result)
+          const textBlocks = parsed.filter((block: any) => block.type === 'text');
+          content = textBlocks.map((block: any) => block.text).join('\n');
+
+          // Extract tool calls from tool_use blocks
+          const toolUseBlocks = parsed.filter((block: any) => block.type === 'tool_use');
+          if (toolUseBlocks.length > 0) {
+            toolCalls = toolUseBlocks.map((block: any) => ({
+              tool: block.name,
+              input: block.input,
+              status: 'success' as const,
+            }));
+          }
+        }
+      } catch {
+        // Plain text content
+        content = msg.content;
+      }
+
+      return {
+        id: msg.id,
+        role: msg.role,
+        content,
+        timestamp: new Date(msg.timestamp),
+        toolCalls,
+      };
+    });
+  };
+
+  // Load messages for specific chat session
+  const loadChatMessages = async (sessionId: string) => {
+    try {
+      const messagesResponse = await fetch(`http://localhost:7579/sessions/${sessionId}/messages`);
+      if (!messagesResponse.ok) {
+        console.warn(`[AIChat] Failed to load messages for session ${sessionId}`);
+        return;
+      }
+
+      const dbMessages = await messagesResponse.json();
+      const uiMessages = convertDbMessagesToUI(dbMessages);
+
+      // Update chat history with loaded messages
+      setChatHistory(prev => prev.map(chat => {
+        if (chat.id === sessionId) {
+          // Update title from first user message if available
+          const firstUserMessage = uiMessages.find(m => m.role === 'user');
+          const title = firstUserMessage?.content.slice(0, 50) || chat.title;
+          return { ...chat, title, messages: uiMessages };
+        }
+        return chat;
+      }));
+
+      // Set as current messages
+      setMessages(uiMessages);
+      setCurrentChatId(sessionId);
+
+      console.log(`[AIChat] Loaded ${uiMessages.length} messages for session ${sessionId}`);
+    } catch (error) {
+      console.error(`Failed to load messages for session ${sessionId}:`, error);
+    }
+  };
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -578,13 +633,20 @@ export function AIChat({
   };
 
   // Load chat from history
-  const loadChat = (chatId: string) => {
+  const loadChat = async (chatId: string) => {
     saveCurrentChat();
+
+    // Check if messages are already loaded
     const chat = chatHistory.find(c => c.id === chatId);
-    if (chat) {
+    if (chat && chat.messages.length > 0) {
+      // Already loaded, just display
       setMessages(chat.messages);
       setCurrentChatId(chatId);
       setShowHistory(false);
+    } else {
+      // Load messages from backend
+      setShowHistory(false);
+      await loadChatMessages(chatId);
     }
   };
 
