@@ -298,8 +298,19 @@ export function FlowsPage() {
   }
 
   // Group flattened flows by active status
-  const activeFlowsList = flattenedFlows.filter(node => node.flow.active);
-  const inactiveFlowsList = flattenedFlows.filter(node => !node.flow.active);
+  // For active flows: check that all parent flows are also active
+  const isFlowTrulyActive = (flow: Flow): boolean => {
+    if (!flow.active) return false;
+    if (!flow.belongsTo) return true;
+
+    const parent = flows.find(f => f.id === flow.belongsTo);
+    if (!parent) return true; // Parent not found, treat as active
+
+    return isFlowTrulyActive(parent);
+  };
+
+  const activeFlowsList = flattenedFlows.filter(node => isFlowTrulyActive(node.flow));
+  const inactiveFlowsList = flattenedFlows.filter(node => !isFlowTrulyActive(node.flow));
 
   const formatDate = (timestamp?: number) => {
     if (!timestamp) return "—";
