@@ -507,13 +507,14 @@ export function AIChat({
 
   // Expand chat when tool call is selected
   useEffect(() => {
-    if (selectedToolCall) {
-      // Save current size before expanding
+    if (selectedToolCall && !savedSizeBeforeToolCall) {
+      // ONLY save size when transitioning from no tool call to having one
+      // This prevents overwriting the original size when switching between tool calls
       setSavedSizeBeforeToolCall({ width: widthIndex || 0, height: heightIndex || 0 });
       // Expand to max size
       setWidthIndex(WIDTH_SIZES.length - 1); // Max width
       setHeightIndex(HEIGHT_SIZES.length - 1); // Max height
-    } else if (savedSizeBeforeToolCall) {
+    } else if (!selectedToolCall && savedSizeBeforeToolCall) {
       // Restore previous size when closing
       setWidthIndex(savedSizeBeforeToolCall.width);
       setHeightIndex(savedSizeBeforeToolCall.height);
