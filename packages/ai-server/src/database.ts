@@ -17,8 +17,7 @@ export interface ChatMessage {
   id: string;
   sessionId: string;
   role: 'user' | 'assistant' | 'system';
-  content: string;
-  toolCalls?: string; // JSON string
+  content: string; // JSON string - stores full Anthropic message content structure
   timestamp: number;
 }
 
@@ -60,7 +59,6 @@ export class ChatDatabase {
         sessionId TEXT NOT NULL,
         role TEXT NOT NULL CHECK(role IN ('user', 'assistant', 'system')),
         content TEXT NOT NULL,
-        toolCalls TEXT,
         timestamp INTEGER NOT NULL,
         FOREIGN KEY (sessionId) REFERENCES chat_sessions(id) ON DELETE CASCADE
       )
@@ -138,8 +136,8 @@ export class ChatDatabase {
     };
 
     this.db.run(
-      'INSERT INTO chat_messages (id, sessionId, role, content, toolCalls, timestamp) VALUES (?, ?, ?, ?, ?, ?)',
-      [newMessage.id, newMessage.sessionId, newMessage.role, newMessage.content, newMessage.toolCalls || null, newMessage.timestamp]
+      'INSERT INTO chat_messages (id, sessionId, role, content, timestamp) VALUES (?, ?, ?, ?, ?)',
+      [newMessage.id, newMessage.sessionId, newMessage.role, newMessage.content, newMessage.timestamp]
     );
 
     // Update session updatedAt

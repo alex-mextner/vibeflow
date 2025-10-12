@@ -168,7 +168,6 @@ export function AIChat({
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatHistory[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
-  const [sessionId] = useLocalStorage<string>('ai-chat-session-id', crypto.randomUUID());
   const [showHistory, setShowHistory] = useState(false);
   const [selectedToolCall, setSelectedToolCall] = useState<ToolCall | null>(null);
   const [savedSizeBeforeToolCall, setSavedSizeBeforeToolCall] = useState<{ width: number; height: number } | null>(null);
@@ -194,6 +193,69 @@ export function AIChat({
       inputRef.current?.blur();
     }
   });
+
+  // Load chat history on mount
+  useEffect(() => {
+    console.log('[AIChat] Loading history...');
+
+    const loadHistory = async () => {
+      try {
+        const response = await fetch('http://localhost:7579/history');
+        console.log('[AIChat] History response:', response.status);
+
+        if (!response.ok) {
+          console.log('[AIChat] Failed to load history, status:', response.status);
+          return;
+        }
+
+        const dbMessages = await response.json();
+        console.log('[AIChat] Loaded messages:', dbMessages.length);
+
+        // Convert database messages to UI format
+        const uiMessages: Message[] = dbMessages.map((msg: any) => {
+          let content = msg.content;
+          let toolCalls: ToolCall[] | undefined;
+
+          // Parse content if it's JSON string
+          try {
+            const parsed = JSON.parse(msg.content);
+            if (Array.isArray(parsed)) {
+              // It's a structured content array (assistant message with tool_use or user with tool_result)
+              const textBlocks = parsed.filter((block: any) => block.type === 'text');
+              content = textBlocks.map((block: any) => block.text).join('\n');
+
+              // Extract tool calls from tool_use blocks
+              const toolUseBlocks = parsed.filter((block: any) => block.type === 'tool_use');
+              if (toolUseBlocks.length > 0) {
+                toolCalls = toolUseBlocks.map((block: any) => ({
+                  tool: block.name,
+                  input: block.input,
+                  status: 'success' as const,
+                }));
+              }
+            }
+          } catch {
+            // Plain text content
+            content = msg.content;
+          }
+
+          return {
+            id: msg.id,
+            role: msg.role,
+            content,
+            timestamp: new Date(msg.timestamp),
+            toolCalls,
+          };
+        });
+
+        setMessages(uiMessages);
+      } catch (error) {
+        console.error('Failed to load chat history:', error);
+      }
+    };
+
+    loadHistory();
+  }, []); // Load once on mount
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -312,7 +374,6 @@ export function AIChat({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sessionId,
           message: userInput,
           workflowId,
           workflowName,
@@ -642,66 +703,98 @@ export function AIChat({
           {/* Messages area when expanded */}
           {isExpanded && !showHistory && messages.length > 0 && (
             <div ref={scrollRef} className="ai-messages-area">
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={cn(
-                    'ai-message',
-                    message.role === 'user' && 'ai-message-user',
-                    message.role === 'assistant' && 'ai-message-assistant'
-                  )}
-                >
-                  <div className="ai-message-content">
-                    <div className="ai-message-text">
-                      {message.content || (message.role === 'assistant' && !message.error && <span className="ai-thinking-dots">.</span>)}
-                    </div>
-
-                    {message.toolCalls && message.toolCalls.length > 0 && (
-                      <div className="ai-tool-calls">
-                        <div className="text-xs font-medium text-muted-foreground mb-2">
-                          Tool Calls:
-                        </div>
-                        {message.toolCalls.map((toolCall, idx) => (
-                          <div
-                            key={idx}
-                            className="ai-tool-call cursor-pointer hover:bg-opacity-80 transition-colors"
-                            onClick={() => setSelectedToolCall(toolCall)}
-                            title="Click to view details"
-                          >
-                            <div className="flex items-center gap-2">
-                              {toolCall.status === 'success' && (
-                                <CheckCircle2 className="h-3 w-3 text-green-500" />
-                              )}
-                              {toolCall.status === 'error' && (
-                                <XCircle className="h-3 w-3 text-red-500" />
-                              )}
-                              {toolCall.status === 'pending' && (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              )}
-                              <span className="text-xs font-mono">{toolCall.tool}</span>
+              {messages.filter(msg => {
+                // Hide empty user messages
+                if (msg.role === 'user' && !msg.content.trim()) {
+                  return false;
+                }
+                return true;
+              }).map((message) => {
+                // For assistant messages with tool calls, render text and each tool call separately
+                if (message.role === 'assistant' && message.toolCalls && message.toolCalls.length > 0) {
+                  return (
+                    <div key={message.id}>
+                      {/* Assistant text message (if not empty) */}
+                      {message.content && (
+                        <div className="ai-message ai-message-assistant">
+                          <div className="ai-message-content">
+                            <div className="ai-message-text">
+                              {message.content}
                             </div>
-                            {toolCall.result && (
-                              <div className="text-xs text-muted-foreground mt-1">
-                                {toolCall.result.substring(0, 100)}
-                                {toolCall.result.length > 100 && '...'}
-                              </div>
-                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
+                          <div className="ai-message-time">
+                            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      )}
 
-                    {message.error && (
-                      <div className="ai-message-error">
-                        Error: {message.error}
-                      </div>
+                      {/* Each tool call as separate message */}
+                      {message.toolCalls.map((toolCall, idx) => (
+                        <div key={`${message.id}-tool-${idx}`} className="ai-message ai-message-assistant">
+                          <div className="ai-message-content">
+                            <div className="ai-tool-calls">
+                              <div
+                                className="ai-tool-call cursor-pointer hover:bg-opacity-80 transition-colors"
+                                onClick={() => setSelectedToolCall(toolCall)}
+                                title="Click to view details"
+                              >
+                                <div className="flex items-center gap-2">
+                                  {toolCall.status === 'success' && (
+                                    <CheckCircle2 className="h-3 w-3 text-green-500" />
+                                  )}
+                                  {toolCall.status === 'error' && (
+                                    <XCircle className="h-3 w-3 text-red-500" />
+                                  )}
+                                  {toolCall.status === 'pending' && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
+                                  <span className="text-xs font-mono">{toolCall.tool}</span>
+                                </div>
+                                {toolCall.result && (
+                                  <div className="text-xs text-muted-foreground mt-1">
+                                    {toolCall.result.substring(0, 100)}
+                                    {toolCall.result.length > 100 && '...'}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="ai-message-time">
+                            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+
+                // Regular message (user or assistant without tool calls)
+                return (
+                  <div
+                    key={message.id}
+                    className={cn(
+                      'ai-message',
+                      message.role === 'user' && 'ai-message-user',
+                      message.role === 'assistant' && 'ai-message-assistant'
                     )}
+                  >
+                    <div className="ai-message-content">
+                      <div className="ai-message-text">
+                        {message.content}
+                      </div>
+
+                      {message.error && (
+                        <div className="ai-message-error">
+                          Error: {message.error}
+                        </div>
+                      )}
+                    </div>
+                    <div className="ai-message-time">
+                      {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
                   </div>
-                  <div className="ai-message-time">
-                    {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               {isLoading && (
                 <div className="ai-message ai-message-assistant">
                   <div className="ai-message-content">

@@ -178,6 +178,17 @@ const server = Bun.serve({
       return Response.json(sessions, { headers: corsHeaders });
     }
 
+    // Get all history (latest session)
+    if (url.pathname === '/history' && req.method === 'GET') {
+      const sessions = db.listSessions(1); // Get latest session
+      if (sessions.length === 0) {
+        return Response.json([], { headers: corsHeaders });
+      }
+
+      const messages = db.getMessages(sessions[0].id);
+      return Response.json(messages, { headers: corsHeaders });
+    }
+
     // Get messages
     if (url.pathname.match(/^\/sessions\/[^/]+\/messages$/) && req.method === 'GET') {
       const parts = url.pathname.split('/');
@@ -218,23 +229,32 @@ const server = Bun.serve({
 
 async function handleChatSSE(req: Request): Promise<Response> {
   const body = await req.json() as {
-    sessionId: string;
+    sessionId?: string;
     message: string;
     workflowId?: string;
     workflowName?: string;
   };
 
-  const { sessionId, message, workflowId, workflowName } = body;
+  const { message, workflowId, workflowName } = body;
 
-  // Create or get session
-  let session = db.getSession(sessionId);
+  // Use or create default session
+  const sessions = db.listSessions(1);
+  let session = sessions.length > 0 ? sessions[0] : null;
+
   if (!session) {
     session = db.createSession({
-      id: sessionId,
+      id: 'default-session',
       workflowId,
       workflowName,
     });
+  } else {
+    // Update workflow info if provided
+    if (workflowId || workflowName) {
+      db.updateSession(session.id, { workflowId, workflowName });
+    }
   }
+
+  const sessionId = session.id;
 
   // Save user message
   const userMessageId = crypto.randomUUID();
@@ -245,12 +265,27 @@ async function handleChatSSE(req: Request): Promise<Response> {
     content: message,
   });
 
-  // Get conversation history
+  // Get conversation history and parse structured content
   const history = db.getMessages(sessionId);
-  const messages = history.map(m => ({
-    role: m.role as 'user' | 'assistant',
-    content: m.content,
-  }));
+  const messages = history.map(m => {
+    // Parse content if it's a JSON string (for assistant messages with tool_use blocks)
+    let content: any = m.content;
+    try {
+      const parsed = JSON.parse(m.content);
+      // If parsed successfully and it's an array, use it (structured content)
+      if (Array.isArray(parsed)) {
+        content = parsed;
+      }
+    } catch {
+      // If parsing fails, it's a plain string (user messages)
+      content = m.content;
+    }
+
+    return {
+      role: m.role as 'user' | 'assistant',
+      content,
+    };
+  });
 
   // Build system prompt
   let systemMessage = 'You are a helpful AI assistant for VibeFlow workflow automation platform. ';
@@ -270,13 +305,6 @@ async function handleChatSSE(req: Request): Promise<Response> {
     description: tool.description || '',
     input_schema: tool.inputSchema,
   }));
-
-  // Add Anthropic's built-in web search tool
-  anthropicTools.push({
-    type: 'web_search_20250305',
-    name: 'web_search',
-    max_uses: 5,
-  });
 
   console.log(`[Chat] Sending ${anthropicTools.length} tools to Anthropic (${mcpTools.size} MCP + 1 web_search)`);
   console.log('[Chat] First 3 MCP tools:', JSON.stringify(anthropicTools.slice(0, 3).map(t => ({ name: t.name, hasInputSchema: !!t.input_schema })), null, 2));
@@ -301,7 +329,7 @@ async function handleChatSSE(req: Request): Promise<Response> {
 
       try {
         let assistantMessage = '';
-        const assistantMessageId = crypto.randomUUID();
+        let assistantMessageId = crypto.randomUUID();
         let iteration = 0;
         const maxIterations = 15;
         let conversationMessages = [...messages];
@@ -327,6 +355,7 @@ async function handleChatSSE(req: Request): Promise<Response> {
           }
 
           let currentText = '';
+          const contentBlocks: Array<{ type: string; text?: string; id?: string; name?: string; input?: any }> = [];
           const toolUses: Array<{ id: string; name: string; input: any }> = [];
           const currentToolUse: { id?: string; name?: string; input?: string } = {};
 
@@ -360,11 +389,26 @@ async function handleChatSSE(req: Request): Promise<Response> {
             }
 
             if (event.type === 'content_block_stop') {
-              // Finalize tool use
+              // Finalize text block
+              if (currentText) {
+                contentBlocks.push({
+                  type: 'text',
+                  text: currentText,
+                });
+                currentText = '';
+              }
+
+              // Finalize tool use block
               if (currentToolUse.id && currentToolUse.name && currentToolUse.input !== undefined) {
                 try {
                   const input = JSON.parse(currentToolUse.input);
                   toolUses.push({
+                    id: currentToolUse.id,
+                    name: currentToolUse.name,
+                    input,
+                  });
+                  contentBlocks.push({
+                    type: 'tool_use',
                     id: currentToolUse.id,
                     name: currentToolUse.name,
                     input,
@@ -385,12 +429,12 @@ async function handleChatSSE(req: Request): Promise<Response> {
             // No more tools - done
             send('done', {});
 
-            // Save assistant message
+            // Save assistant message with structured content
             db.addMessage({
               id: assistantMessageId,
               sessionId,
               role: 'assistant',
-              content: assistantMessage,
+              content: JSON.stringify(contentBlocks),
             });
 
             break;
@@ -487,6 +531,14 @@ async function handleChatSSE(req: Request): Promise<Response> {
             }
           }
 
+          // Save assistant message with tool_use blocks to database
+          db.addMessage({
+            id: assistantMessageId,
+            sessionId,
+            role: 'assistant',
+            content: JSON.stringify(contentBlocks),
+          });
+
           // Continue conversation with tool results
           conversationMessages.push({
             role: 'assistant',
@@ -502,6 +554,17 @@ async function handleChatSSE(req: Request): Promise<Response> {
             role: 'user',
             content: toolResults as any,
           });
+
+          // Save user message with tool_result blocks to database
+          db.addMessage({
+            id: crypto.randomUUID(),
+            sessionId,
+            role: 'user',
+            content: JSON.stringify(toolResults),
+          });
+
+          // Generate new message ID for next iteration
+          assistantMessageId = crypto.randomUUID();
         }
 
         controller.close();
