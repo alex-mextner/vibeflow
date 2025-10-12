@@ -316,13 +316,16 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
     return () => window.removeEventListener("resize", updateDimensions);
   }, []);
 
-  // Selected nodes (for visual selection/multi-select)
-  const [selectedNodes, setSelectedNodes] = useState<Set<string>>(new Set());
+  // Use signals directly for selection (no local state)
+  const selectedNodes = selection.selectedNodeIds.value;
+  const selectedConnections = selection.selectedConnectionIds.value;
+  const setSelectedNodes = (nodes: Set<string>) => {
+    selection.selectedNodeIds.value = nodes;
+  };
+  const setSelectedConnections = (connections: Set<string>) => {
+    selection.selectedConnectionIds.value = connections;
+  };
 
-  // Selected connections (edges) - stored as "fromNode->toNode" strings
-  const [selectedConnections, setSelectedConnections] = useState<Set<string>>(new Set());
-
-  // Sync workflow info to UI state context
   // Sync workflow to selection store
   useEffect(() => {
     if (workflow) {
@@ -337,34 +340,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       selection.setActiveWorkflow(null, null, []);
     };
   }, [workflow?.id, workflow?.name]);
-
-  // Bidirectional sync between local state and signals store
-  // Local → Signals (when user selects in UI)
-  useEffect(() => {
-    selection.selectedNodeIds.value = selectedNodes;
-    selection.selectedConnectionIds.value = selectedConnections;
-  }, [selectedNodes, selectedConnections]);
-
-  // Signals → Local (when AI selects via commands)
-  useEffect(() => {
-    const unsubscribeNodes = selection.selectedNodeIds.subscribe((newSelection) => {
-      // Only update if different to avoid infinite loop
-      if (newSelection !== selectedNodes) {
-        setSelectedNodes(newSelection);
-      }
-    });
-
-    const unsubscribeConnections = selection.selectedConnectionIds.subscribe((newSelection) => {
-      if (newSelection !== selectedConnections) {
-        setSelectedConnections(newSelection);
-      }
-    });
-
-    return () => {
-      unsubscribeNodes();
-      unsubscribeConnections();
-    };
-  }, []); // Empty deps - subscribe once
 
   // Last mouse position in canvas coordinates (for paste)
   const [lastMouseCanvasPos, setLastMouseCanvasPos] = useState<{ x: number; y: number } | null>(null);
