@@ -107,6 +107,16 @@
   gap: 8px;
 }
 
+/* Hide Install button by default, show on hover */
+.node-card:not(:hover) .node-actions .install-button {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.node-card .node-actions .install-button {
+  transition: opacity 0.2s ease;
+}
+
 .node-description {
   font-family: "SF Pro", -apple-system, Roboto, Helvetica, sans-serif;
   font-size: 15px;

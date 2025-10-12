@@ -160,6 +160,7 @@ function NodeCard({ node, onInstall, onUninstall, onUpdate, isInstalling, isUnin
               onClick={() => onInstall?.(node.name)}
               disabled={isInstalling}
               size="sm"
+              className="install-button"
             >
               <HiOutlineArrowDownTray className="w-4 h-4" />
               <span>Install</span>
