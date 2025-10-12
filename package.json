@@ -14,7 +14,7 @@
     "packages/mcp/*"
   ],
   "scripts": {
-    "dev": "echo 'Run bun dev in individual packages'",
+    "dev": "bun run dev-multiplexer.ts",
     "build": "echo 'Run bun build in individual packages'"
   },
   "keywords": [

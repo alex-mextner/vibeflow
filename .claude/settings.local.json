@@ -25,7 +25,8 @@
       "Bash(xargs ps:*)",
       "Bash(awk:*)",
       "mcp__vibeflow-flow-editor__add_node",
-      "mcp__vibeflow-flow-editor__add_connection"
+      "mcp__vibeflow-flow-editor__add_connection",
+      "Bash(chmod:*)"
     ],
     "deny": [],
     "ask": []
