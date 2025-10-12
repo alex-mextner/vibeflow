@@ -1,0 +1,144 @@
+{
+	"id": "novostnoy-monitor-po-kategoriyam",
+	"name": "Новостной монитор по категориям",
+	"nodes": [
+		{
+			"id": "node-1760305496850-6xxkdpx5q",
+			"name": "Планировщик новостей",
+			"type": "n8n-nodes-base.cron",
+			"typeVersion": 1,
+			"position": [
+				100,
+				100
+			],
+			"parameters": {
+				"rule": {
+					"interval": [
+						{
+							"field": "hours",
+							"hoursInterval": 6
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "node-1760305503302-62t3xoijw",
+			"name": "Определение категорий новостей",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				300,
+				100
+			],
+			"parameters": {
+				"jsCode": "// Определяем категории новостей и поисковые запросы\nconst categories = [\n  {\n    name: \"Технологии и AI\",\n    query: \"технологии AI искусственный интеллект IT\",\n    searchTerms: [\"технологии\", \"искусственный интеллект\", \"AI\", \"IT\", \"программирование\"]\n  },\n  {\n    name: \"Бизнес и экономика\",\n    query: \"бизнес экономика финансы рынки\",\n    searchTerms: [\"бизнес\", \"экономика\", \"финансы\", \"рынки\", \"инвестиции\"]\n  },\n  {\n    name: \"Политика\",\n    query: \"политика правительство выборы\",\n    searchTerms: [\"политика\", \"правительство\", \"выборы\", \"власть\"]\n  },\n  {\n    name: \"Наука\",\n    query: \"наука исследования открытия космос\",\n    searchTerms: [\"наука\", \"исследования\", \"открытия\", \"космос\", \"медицина\"]\n  },\n  {\n    name: \"Спорт\",\n    query: \"спорт футбол хоккей олимпиада\",\n    searchTerms: [\"спорт\", \"футбол\", \"хоккей\", \"олимпиада\", \"чемпионат\"]\n  },\n  {\n    name: \"Здоровье\",\n    query: \"здоровье медицина коронавирус вакцина\",\n    searchTerms: [\"здоровье\", \"медицина\", \"коронавирус\", \"вакцина\", \"лечение\"]\n  }\n];\n\n// Возвращаем массив категорий для обработки\nreturn categories.map(category => ({\n  json: {\n    category: category.name,\n    query: category.query,\n    searchTerms: category.searchTerms,\n    timestamp: new Date().toISOString()\n  }\n}));"
+			}
+		},
+		{
+			"id": "node-1760305511599-nk3jw9ljp",
+			"name": "Поиск новостей по категориям",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				500,
+				100
+			],
+			"parameters": {
+				"method": "GET",
+				"url": "https://api.brave.com/news/search",
+				"sendHeaders": true,
+				"headerParameters": {
+					"parameters": [
+						{
+							"name": "Accept",
+							"value": "application/json"
+						},
+						{
+							"name": "X-Subscription-Token",
+							"value": "YOUR_BRAVE_API_KEY"
+						}
+					]
+				},
+				"sendQuery": true,
+				"queryParameters": {
+					"parameters": [
+						{
+							"name": "q",
+							"value": "={{ $json.query }}"
+						},
+						{
+							"name": "count",
+							"value": "10"
+						},
+						{
+							"name": "country",
+							"value": "RU"
+						},
+						{
+							"name": "search_lang",
+							"value": "ru"
+						},
+						{
+							"name": "freshness",
+							"value": "pw"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "node-1760305517895-1dp5jvp7q",
+			"name": "Обработка результатов поиска",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				700,
+				100
+			],
+			"parameters": {
+				"jsCode": "// Обрабатываем результаты поиска новостей\nconst items = [];\n\n// Получаем данные из предыдущего узла\nconst inputData = $input.all();\nconst searchResults = $input.first().json;\n\n// Проверяем, есть ли результаты поиска\nif (searchResults && searchResults.results) {\n  const category = inputData[0].json.category;\n  \n  // Обрабатываем каждую новость\n  searchResults.results.forEach((news, index) => {\n    items.push({\n      json: {\n        id: `${category}_${index}_${Date.now()}`,\n        category: category,\n        title: news.title || 'Без заголовка',\n        description: news.description || 'Без описания',\n        url: news.url || '',\n        published_date: news.age || new Date().toISOString(),\n        source: news.meta && news.meta.url ? new URL(news.meta.url).hostname : 'Неизвестный источник',\n        relevance_score: calculateRelevance(news, inputData[0].json.searchTerms),\n        collected_at: new Date().toISOString()\n      }\n    });\n  });\n}\n\nfunction calculateRelevance(news, searchTerms) {\n  let score = 0;\n  const text = (news.title + ' ' + news.description).toLowerCase();\n  \n  searchTerms.forEach(term => {\n    if (text.includes(term.toLowerCase())) {\n      score += 1;\n    }\n  });\n  \n  return Math.min(score / searchTerms.length, 1);\n}\n\nreturn items;"
+			}
+		},
+		{
+			"id": "node-1760305575090-h9pcd5h5t",
+			"name": "Фильтр релевантности",
+			"type": "n8n-nodes-base.if",
+			"typeVersion": 1,
+			"position": [
+				900,
+				100
+			],
+			"parameters": {
+				"conditions": {
+					"options": {
+						"caseSensitive": true,
+						"leftValue": "",
+						"typeValidation": "strict"
+					},
+					"conditions": [
+						{
+							"id": "c6a3b1c4-1234-5678-9abc-def123456789",
+							"leftValue": "={{ $json.relevance_score }}",
+							"rightValue": 0.3,
+							"operator": {
+								"type": "number",
+								"operation": "gt"
+							}
+						}
+					],
+					"combinator": "and"
+				}
+			}
+		}
+	],
+	"connections": {},
+	"active": false,
+	"settings": {
+		"tags": [
+			"news",
+			"monitoring",
+			"categories"
+		]
+	}
+}

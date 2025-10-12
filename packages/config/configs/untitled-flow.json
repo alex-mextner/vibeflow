@@ -73,10 +73,11 @@
 				-760
 			],
 			"parameters": {
-				"noteColor": "green",
+				"noteColor": "yellow",
 				"width": 260,
 				"height": 200,
-				"content": "🌸 Spring Morning 🌸\n\nBirds sing sweetly in the trees,\nFresh flowers dance in morning breeze,\nSpring has come with gentle touch,\nNature's beauty means so much."
+				"content": "🌸 Spring Morning 🌸\n\nBirds sing sweetly in the trees,\nFresh flowers dance in morning breeze,\nSpring has come with gentle touch,\nNature's beauty means so much.",
+				"color": 4
 			}
 		},
 		{
@@ -93,7 +94,8 @@
 				"width": 240,
 				"style": "purple",
 				"content": "# Весна\n\n*Уж тает снег, бегут ручьи,*\n*В окно повеяло весною...*\n*Засвищут скоро соловьи,*\n*И лес оденется листвою!*",
-				"noteColor": "pink"
+				"noteColor": "red",
+				"color": 6
 			}
 		},
 		{
@@ -109,7 +111,9 @@
 				"height": 180,
 				"width": 260,
 				"style": "blue",
-				"content": "# Зимний вечер\n\n*Мороз и ночь; по улицам метель метет.*\n*Метель лепит на стекла узоры.*\n*В печи дрова весело трещат,*\n*Согревая дом в морозный вечер.*"
+				"content": "# Зимний вечер\n\n*Мороз и ночь; по улицам метель метет.*\n*Метель лепит на стекла узоры.*\n*В печи дрова весело трещат,*\n*Согревая дом в морозный вечер.*",
+				"noteColor": "orange",
+				"color": 2
 			}
 		}
 	],

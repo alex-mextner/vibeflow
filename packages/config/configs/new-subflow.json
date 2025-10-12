@@ -1,6 +1,6 @@
 {
 	"id": "new-subflow",
-	"name": "Test pings Subflow",
+	"name": "Test pins Subflow",
 	"nodes": [
 		{
 			"id": "192c05e9-ad61-449c-9e96-096ab20a2aae",
