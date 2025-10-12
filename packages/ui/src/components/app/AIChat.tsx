@@ -54,6 +54,10 @@ const HEIGHT_SIZES = [520, 550, 600, 650, 680, 700, 750, 800, 850, 900]; // 10 p
 
 // Inline component for tool call details inside chat
 function ToolCallDetailsInline({ toolCall, onClose }: { toolCall: ToolCall; onClose: () => void }) {
+  // Detect system theme
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const editorTheme = isDark ? 'vs-dark' : 'vs';
+
   const formatOutput = () => {
     if (!toolCall.result) return '// No output yet';
 
@@ -81,11 +85,11 @@ function ToolCallDetailsInline({ toolCall, onClose }: { toolCall: ToolCall; onCl
   const inputText = JSON.stringify(toolCall.input || {}, null, 2);
   const outputText = formatOutput();
 
-  // Calculate heights based on line count (no max limit, will scroll)
-  const inputLines = inputText.split('\n').length;
-  const outputLines = outputText.split('\n').length;
-  const inputHeight = Math.max(inputLines * 19 + 10, 100); // Min 100px
-  const outputHeight = Math.max(outputLines * 19 + 10, 100); // Min 100px
+  // Calculate heights based on line count (max 15 lines, will scroll)
+  const inputLines = Math.min(inputText.split('\n').length, 15);
+  const outputLines = Math.min(outputText.split('\n').length, 15);
+  const inputHeight = Math.max(inputLines * 19 + 10, 100); // Min 100px, max ~15 lines
+  const outputHeight = Math.max(outputLines * 19 + 10, 100); // Min 100px, max ~15 lines
 
   return (
     <div className="flex flex-col gap-4 p-4 border-t bg-muted/30">
@@ -118,7 +122,7 @@ function ToolCallDetailsInline({ toolCall, onClose }: { toolCall: ToolCall; onCl
               foldingStrategy: 'indentation',
               automaticLayout: true,
             }}
-            theme="vs"
+            theme={editorTheme}
           />
         </div>
       </div>
@@ -142,7 +146,7 @@ function ToolCallDetailsInline({ toolCall, onClose }: { toolCall: ToolCall; onCl
               wordWrap: 'on',
               automaticLayout: true,
             }}
-            theme="vs"
+            theme={editorTheme}
           />
         </div>
       </div>
@@ -730,38 +734,48 @@ export function AIChat({
 
                       {/* Each tool call as separate message */}
                       {message.toolCalls.map((toolCall, idx) => (
-                        <div key={`${message.id}-tool-${idx}`} className="ai-message ai-message-assistant">
-                          <div className="ai-message-content">
-                            <div className="ai-tool-calls">
-                              <div
-                                className="ai-tool-call cursor-pointer hover:bg-opacity-80 transition-colors"
-                                onClick={() => setSelectedToolCall(toolCall)}
-                                title="Click to view details"
-                              >
-                                <div className="flex items-center gap-2">
-                                  {toolCall.status === 'success' && (
-                                    <CheckCircle2 className="h-3 w-3 text-green-500" />
-                                  )}
-                                  {toolCall.status === 'error' && (
-                                    <XCircle className="h-3 w-3 text-red-500" />
-                                  )}
-                                  {toolCall.status === 'pending' && (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  )}
-                                  <span className="text-xs font-mono">{toolCall.tool}</span>
-                                </div>
-                                {toolCall.result && (
-                                  <div className="text-xs text-muted-foreground mt-1">
-                                    {toolCall.result.substring(0, 100)}
-                                    {toolCall.result.length > 100 && '...'}
+                        <div key={`${message.id}-tool-${idx}`}>
+                          <div className="ai-message ai-message-assistant">
+                            <div className="ai-message-content">
+                              <div className="ai-tool-calls">
+                                <div
+                                  className="ai-tool-call cursor-pointer hover:bg-opacity-80 transition-colors"
+                                  onClick={() => setSelectedToolCall(selectedToolCall === toolCall ? null : toolCall)}
+                                  title="Click to toggle details"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    {toolCall.status === 'success' && (
+                                      <CheckCircle2 className="h-3 w-3 text-green-500" />
+                                    )}
+                                    {toolCall.status === 'error' && (
+                                      <XCircle className="h-3 w-3 text-red-500" />
+                                    )}
+                                    {toolCall.status === 'pending' && (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    )}
+                                    <span className="text-xs font-mono">{toolCall.tool}</span>
                                   </div>
-                                )}
+                                  {toolCall.result && selectedToolCall !== toolCall && (
+                                    <div className="text-xs text-muted-foreground mt-1">
+                                      {toolCall.result.substring(0, 100)}
+                                      {toolCall.result.length > 100 && '...'}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             </div>
+                            <div className="ai-message-time">
+                              {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
                           </div>
-                          <div className="ai-message-time">
-                            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </div>
+
+                          {/* Tool call details directly under this tool call */}
+                          {selectedToolCall === toolCall && (
+                            <ToolCallDetailsInline
+                              toolCall={toolCall}
+                              onClose={() => setSelectedToolCall(null)}
+                            />
+                          )}
                         </div>
                       ))}
                     </div>
@@ -802,14 +816,6 @@ export function AIChat({
                     <span className="text-sm text-muted-foreground">Thinking...</span>
                   </div>
                 </div>
-              )}
-
-              {/* Tool Call Details Inline */}
-              {selectedToolCall && (
-                <ToolCallDetailsInline
-                  toolCall={selectedToolCall}
-                  onClose={() => setSelectedToolCall(null)}
-                />
               )}
             </div>
           )}
