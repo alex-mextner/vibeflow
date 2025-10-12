@@ -40,7 +40,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import { DrawingLayer } from "../../components/drawing/DrawingLayer";
-import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
+import type { DrawingStroke, DrawingText } from "../../types/drawings";
 import { useDrawingTool, COLOR_TO_STICKY_INDEX } from "../../hooks/useDrawingTool";
 import { SimpleContextMenu } from "./components/SimpleContextMenu";
 import { HotkeysDialog } from "./components/HotkeysDialog";
@@ -212,7 +212,12 @@ interface FlowEditorProps {
   };
 }
 
-export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workflowData, executionData, executionMode }) => {
+export const FlowEditor: React.FC<FlowEditorProps> = ({
+  readonly = false,
+  workflowData,
+  executionData,
+  executionMode,
+}) => {
   const { flowId } = useParams<{ flowId: string }>();
   const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
@@ -357,7 +362,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   // Clear history and reset pan when switching workflows
   useEffect(() => {
     if (flowId) {
-      console.log('[FlowEditor] Clearing history for flowId:', flowId);
+      console.log("[FlowEditor] Clearing history for flowId:", flowId);
       localHistory.clear();
       setHasInitializedPan(false); // Reset pan initialization to trigger re-centering
     }
@@ -458,7 +463,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           console.warn(`Failed to load metadata for ${nodeType}:`, err);
           return null;
         }
-      })
+      }),
     ).then((results) => {
       const newMetadata: Record<string, { outputs?: string[]; inputs?: string[] }> = {};
       for (const result of results) {
@@ -666,7 +671,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     },
     [drawings, saveDrawings],
   );
-
 
   // Create sticky note at viewport center
   const handleCreateSticky = useCallback(async () => {
@@ -1387,13 +1391,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
             const snappedY = Math.round(rawY / 20) * 20;
 
             // Record patch to history
-            const patch = createNodePatch(
-              nodeId,
-              "position",
-              [startPos.x, startPos.y],
-              [snappedX, snappedY]
-            );
-            console.log('[FlowEditor] Creating position patch:', patch);
+            const patch = createNodePatch(nodeId, "position", [startPos.x, startPos.y], [snappedX, snappedY]);
+            console.log("[FlowEditor] Creating position patch:", patch);
             localHistory.addPatch(patch);
 
             const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/nodes/${nodeId}`, {
@@ -1627,8 +1626,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
           // Extract output index from portId (e.g., "main-0" -> 0, "main-1" -> 1)
           let outputIndex = 0;
-          if (dragState.sourcePortId && dragState.sourcePortId.includes('-')) {
-            const parts = dragState.sourcePortId.split('-');
+          if (dragState.sourcePortId && dragState.sourcePortId.includes("-")) {
+            const parts = dragState.sourcePortId.split("-");
             const parsedIndex = Number.parseInt(parts[parts.length - 1], 10);
             if (!Number.isNaN(parsedIndex)) {
               outputIndex = parsedIndex;
@@ -1991,12 +1990,14 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           // Check if any targets are being deleted
           const filteredConnections: any = {};
           for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
-            const affectedConnections = (outputConnections as any[]).map((connectionGroup: any[]) =>
-              connectionGroup.filter((conn: any) => {
-                const targetNode = workflow.nodes.find((n) => n.name === conn.node);
-                return targetNode && selectedNodes.has(targetNode.id || targetNode.name);
-              })
-            ).filter((group: any[]) => group.length > 0);
+            const affectedConnections = (outputConnections as any[])
+              .map((connectionGroup: any[]) =>
+                connectionGroup.filter((conn: any) => {
+                  const targetNode = workflow.nodes.find((n) => n.name === conn.node);
+                  return targetNode && selectedNodes.has(targetNode.id || targetNode.name);
+                }),
+              )
+              .filter((group: any[]) => group.length > 0);
 
             if (affectedConnections.length > 0) {
               filteredConnections[outputType] = affectedConnections;
@@ -2097,7 +2098,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       // Add delete operation to history for undo
       if (nodesToDelete.length > 0 || Object.keys(connectionsToDelete).length > 0) {
         localHistory.addPatch({
-          type: 'deleteNodes',
+          type: "deleteNodes",
           nodes: nodesToDelete,
           connections: connectionsToDelete,
         });
@@ -2137,9 +2138,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         const filteredSourceConnections: Record<string, any> = {};
         for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
           const filteredOutputConnections = (outputConnections as any[])
-            .map((connectionGroup: any[]) =>
-              connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node))
-            )
+            .map((connectionGroup: any[]) => connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node)))
             .filter((group: any[]) => group.length > 0);
 
           if (filteredOutputConnections.length > 0) {
@@ -2176,7 +2175,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       // Copy to clipboard
       await navigator.clipboard.writeText(jsonData);
 
-      toast.success(`Copied ${nodesToCopy.length} node${nodesToCopy.length > 1 ? 's' : ''}`);
+      toast.success(`Copied ${nodesToCopy.length} node${nodesToCopy.length > 1 ? "s" : ""}`);
     } catch (error) {
       console.error("Failed to copy nodes:", error);
       toast.error("Failed to copy to clipboard");
@@ -2340,7 +2339,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               connectionGroup.map((conn: any) => ({
                 ...conn,
                 node: nameMapping[conn.node] || conn.node,
-              }))
+              })),
             );
 
             updatedWorkflow.connections[newSourceName][outputType] = remappedConnections;
@@ -2366,7 +2365,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         await configApi.updateWorkflow(flowId, updatedWorkflow);
       }
 
-      toast.success(`Pasted ${nodesToPaste.length} node${nodesToPaste.length > 1 ? 's' : ''}`);
+      toast.success(`Pasted ${nodesToPaste.length} node${nodesToPaste.length > 1 ? "s" : ""}`);
     } catch (error) {
       console.error("Failed to paste nodes:", error);
       toast.error("Failed to paste from clipboard");
@@ -2394,9 +2393,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         const filteredSourceConnections: Record<string, any> = {};
         for (const [outputType, outputConnections] of Object.entries(sourceConnections)) {
           const filteredOutputConnections = (outputConnections as any[])
-            .map((connectionGroup: any[]) =>
-              connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node))
-            )
+            .map((connectionGroup: any[]) => connectionGroup.filter((conn: any) => selectedNodeNames.has(conn.node)))
             .filter((group: any[]) => group.length > 0);
 
           if (filteredOutputConnections.length > 0) {
@@ -2483,7 +2480,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
               connectionGroup.map((conn: any) => ({
                 ...conn,
                 node: nameMapping[conn.node] || conn.node,
-              }))
+              })),
             );
 
             remappedSourceConnections[outputType] = remappedOutputConnections;
@@ -2506,7 +2503,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       const newNodeIds = createdNodes.map((n) => n.nodeId);
       setSelectedNodes(new Set(newNodeIds));
 
-      toast.success(`Duplicated ${nodesToDuplicate.length} node${nodesToDuplicate.length > 1 ? 's' : ''}`);
+      toast.success(`Duplicated ${nodesToDuplicate.length} node${nodesToDuplicate.length > 1 ? "s" : ""}`);
     } catch (error) {
       console.error("Failed to duplicate nodes:", error);
       toast.error("Failed to duplicate nodes");
@@ -2521,7 +2518,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     const nodesToExtract = savedSelection || selectedNodes;
 
     if (nodesToExtract.size < 2) {
-      toast.error('Select at least 2 nodes to extract');
+      toast.error("Select at least 2 nodes to extract");
       return;
     }
 
@@ -2530,7 +2527,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
 
     if (!validation.valid) {
       // Show validation error as toast, don't open dialog
-      toast.error(validation.error || 'Cannot extract to subflow');
+      toast.error(validation.error || "Cannot extract to subflow");
       return;
     }
 
@@ -2541,44 +2538,47 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   }, [workflow, flowId, selectedNodes, savedSelection]);
 
   // Confirm extraction after dialog
-  const handleConfirmExtractToSubflow = useCallback(async (subflowName: string) => {
-    if (!workflow || !flowId || extractToSubflowNodeIds.length === 0) return;
+  const handleConfirmExtractToSubflow = useCallback(
+    async (subflowName: string) => {
+      if (!workflow || !flowId || extractToSubflowNodeIds.length === 0) return;
 
-    try {
-      const result = await extractToSubflow({
-        workflowId: flowId,
-        workflow,
-        selectedNodeIds: extractToSubflowNodeIds,
-        subflowName,
-      });
+      try {
+        const result = await extractToSubflow({
+          workflowId: flowId,
+          workflow,
+          selectedNodeIds: extractToSubflowNodeIds,
+          subflowName,
+        });
 
-      if (result.success && result.subflowId) {
-        toast.success(`Created ${subflowName}`);
+        if (result.success && result.subflowId) {
+          toast.success(`Created ${subflowName}`);
 
-        // Clear selection and saved selection
-        setSelectedNodes(new Set());
-        setSavedSelection(null);
-        setExtractToSubflowNodeIds([]);
+          // Clear selection and saved selection
+          setSelectedNodes(new Set());
+          setSavedSelection(null);
+          setExtractToSubflowNodeIds([]);
 
-        // Close dialog
-        setExtractToSubflowDialogOpen(false);
+          // Close dialog
+          setExtractToSubflowDialogOpen(false);
 
-        // Refresh workflow
-        await queryClient.invalidateQueries({ queryKey: ['workflow', flowId] });
-        await queryClient.invalidateQueries({ queryKey: ['workflows'] });
+          // Refresh workflow
+          await queryClient.invalidateQueries({ queryKey: ["workflow", flowId] });
+          await queryClient.invalidateQueries({ queryKey: ["workflows"] });
 
-        // Open the new subflow in editor after a brief delay
-        setTimeout(() => {
-          window.location.href = `/flows/${result.subflowId}`;
-        }, 500);
-      } else {
-        toast.error(`Failed to extract subflow: ${result.error}`);
+          // Open the new subflow in editor after a brief delay
+          setTimeout(() => {
+            window.location.href = `/flows/${result.subflowId}`;
+          }, 500);
+        } else {
+          toast.error(`Failed to extract subflow: ${result.error}`);
+        }
+      } catch (error) {
+        console.error("Failed to extract subflow:", error);
+        toast.error("Failed to extract subflow");
       }
-    } catch (error) {
-      console.error('Failed to extract subflow:', error);
-      toast.error('Failed to extract subflow');
-    }
-  }, [workflow, flowId, extractToSubflowNodeIds, queryClient]);
+    },
+    [workflow, flowId, extractToSubflowNodeIds, queryClient],
+  );
 
   // Determine if current selection can be extracted to subflow
   const canExtractToSubflow = useMemo(() => {
@@ -2611,7 +2611,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   useHotkeys(
     "mod+z",
     async (e) => {
-      console.log('[Undo] Cmd+Z pressed', {
+      console.log("[Undo] Cmd+Z pressed", {
         canUndo: localHistory.canUndo,
         hasWorkflow: !!workflow,
         flowId,
@@ -2620,30 +2620,30 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       e.preventDefault();
 
       if (!workflow || !flowId) {
-        console.log('[Undo] No workflow or flowId');
+        console.log("[Undo] No workflow or flowId");
         return;
       }
 
       if (!localHistory.canUndo) {
-        console.log('[Undo] Cannot undo - no history');
+        console.log("[Undo] Cannot undo - no history");
         toast.info("Nothing to undo");
         return;
       }
 
       const patch = localHistory.undo();
-      console.log('[Undo] Got patch:', patch);
+      console.log("[Undo] Got patch:", patch);
 
       if (!patch) {
-        console.log('[Undo] No patch returned');
+        console.log("[Undo] No patch returned");
         return;
       }
 
       try {
         let message = "Change reverted";
 
-        if (patch.type === 'deleteNodes') {
+        if (patch.type === "deleteNodes") {
           // Restore deleted nodes and connections
-          console.log('[Undo] Restoring deleted nodes and connections...');
+          console.log("[Undo] Restoring deleted nodes and connections...");
 
           // Get current workflow
           const currentWorkflow = await configApi.getWorkflow(flowId);
@@ -2672,33 +2672,33 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           }
 
           await configApi.updateWorkflow(flowId, currentWorkflow);
-          console.log('[Undo] Success!');
-          message = `Restored ${patch.nodes.length} node${patch.nodes.length !== 1 ? 's' : ''}`;
+          console.log("[Undo] Success!");
+          message = `Restored ${patch.nodes.length} node${patch.nodes.length !== 1 ? "s" : ""}`;
         } else {
           // Handle patch-based undo (existing logic)
-          console.log('[Undo] Applying revertPatch...');
+          console.log("[Undo] Applying revertPatch...");
           const updatedWorkflow = revertPatch(workflow, patch);
-          console.log('[Undo] Updated workflow:', updatedWorkflow);
+          console.log("[Undo] Updated workflow:", updatedWorkflow);
 
-          console.log('[Undo] Sending to server...');
+          console.log("[Undo] Sending to server...");
           await configApi.updateWorkflow(flowId, updatedWorkflow);
-          console.log('[Undo] Success!');
+          console.log("[Undo] Success!");
 
           // Create descriptive message
-          if (patch.type === 'patchNode') {
+          if (patch.type === "patchNode") {
             // Find node name by ID
             const node = workflow.nodes.find((n) => n.id === patch.nodeId);
             const nodeName = node?.name || patch.nodeId;
 
-            if (patch.field === 'position') {
+            if (patch.field === "position") {
               message = `"${nodeName}" position reverted`;
-            } else if (patch.field.startsWith('parameters.')) {
-              const param = patch.field.replace('parameters.', '');
+            } else if (patch.field.startsWith("parameters.")) {
+              const param = patch.field.replace("parameters.", "");
               message = `"${nodeName}" parameter "${param}" reverted`;
             } else {
               message = `"${nodeName}" ${patch.field} reverted`;
             }
-          } else if (patch.type === 'patchRoot') {
+          } else if (patch.type === "patchRoot") {
             message = `Workflow ${patch.field} reverted`;
           }
         }
@@ -2716,7 +2716,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
   useHotkeys(
     "mod+shift+z",
     async (e) => {
-      console.log('[Redo] Cmd+Shift+Z pressed', {
+      console.log("[Redo] Cmd+Shift+Z pressed", {
         canRedo: localHistory.canRedo,
         hasWorkflow: !!workflow,
         flowId,
@@ -2725,30 +2725,30 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
       e.preventDefault();
 
       if (!workflow || !flowId) {
-        console.log('[Redo] No workflow or flowId');
+        console.log("[Redo] No workflow or flowId");
         return;
       }
 
       if (!localHistory.canRedo) {
-        console.log('[Redo] Cannot redo - no history');
+        console.log("[Redo] Cannot redo - no history");
         toast.info("Nothing to redo");
         return;
       }
 
       const patch = localHistory.redo();
-      console.log('[Redo] Got patch:', patch);
+      console.log("[Redo] Got patch:", patch);
 
       if (!patch) {
-        console.log('[Redo] No patch returned');
+        console.log("[Redo] No patch returned");
         return;
       }
 
       try {
         let message = "Change restored";
 
-        if (patch.type === 'deleteNodes') {
+        if (patch.type === "deleteNodes") {
           // Redo deletion: delete nodes again
-          console.log('[Redo] Re-deleting nodes and connections...');
+          console.log("[Redo] Re-deleting nodes and connections...");
 
           const currentWorkflow = await configApi.getWorkflow(flowId);
 
@@ -2763,10 +2763,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                 if (currentWorkflow.connections[sourceName][outputType]) {
                   // Remove the specific connections
                   const connectionsToRemove = new Set(
-                    (outputConnections as any[]).flatMap((group) => group.map((conn: any) => conn.node))
+                    (outputConnections as any[]).flatMap((group) => group.map((conn: any) => conn.node)),
                   );
 
-                  currentWorkflow.connections[sourceName][outputType] = currentWorkflow.connections[sourceName][outputType]
+                  currentWorkflow.connections[sourceName][outputType] = currentWorkflow.connections[sourceName][
+                    outputType
+                  ]
                     .map((group: any[]) => group.filter((conn: any) => !connectionsToRemove.has(conn.node)))
                     .filter((group: any[]) => group.length > 0);
 
@@ -2783,33 +2785,33 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           }
 
           await configApi.updateWorkflow(flowId, currentWorkflow);
-          console.log('[Redo] Success!');
-          message = `Re-deleted ${patch.nodes.length} node${patch.nodes.length !== 1 ? 's' : ''}`;
+          console.log("[Redo] Success!");
+          message = `Re-deleted ${patch.nodes.length} node${patch.nodes.length !== 1 ? "s" : ""}`;
         } else {
           // Handle patch-based redo (existing logic)
-          console.log('[Redo] Applying applyPatch...');
+          console.log("[Redo] Applying applyPatch...");
           const updatedWorkflow = applyPatch(workflow, patch);
-          console.log('[Redo] Updated workflow:', updatedWorkflow);
+          console.log("[Redo] Updated workflow:", updatedWorkflow);
 
-          console.log('[Redo] Sending to server...');
+          console.log("[Redo] Sending to server...");
           await configApi.updateWorkflow(flowId, updatedWorkflow);
-          console.log('[Redo] Success!');
+          console.log("[Redo] Success!");
 
           // Create descriptive message
-          if (patch.type === 'patchNode') {
+          if (patch.type === "patchNode") {
             // Find node name by ID
             const node = workflow.nodes.find((n) => n.id === patch.nodeId);
             const nodeName = node?.name || patch.nodeId;
 
-            if (patch.field === 'position') {
+            if (patch.field === "position") {
               message = `"${nodeName}" position restored`;
-            } else if (patch.field.startsWith('parameters.')) {
-              const param = patch.field.replace('parameters.', '');
+            } else if (patch.field.startsWith("parameters.")) {
+              const param = patch.field.replace("parameters.", "");
               message = `"${nodeName}" parameter "${param}" restored`;
             } else {
               message = `"${nodeName}" ${patch.field} restored`;
             }
-          } else if (patch.type === 'patchRoot') {
+          } else if (patch.type === "patchRoot") {
             message = `Workflow ${patch.field} restored`;
           }
         }
@@ -3056,7 +3058,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
         if (conns.main && Array.isArray(conns.main)) {
           // Get output count for this node type
           const nodeType = nodeTypeMap.get(sourceName);
-          const outputCount = nodeType ? (nodeMetadata[nodeType]?.outputs?.length || 1) : 1;
+          const outputCount = nodeType ? nodeMetadata[nodeType]?.outputs?.length || 1 : 1;
 
           // For nodes with multiple outputs (If, Switch), check each output index
           conns.main.forEach((outputGroup: any, index: number) => {
@@ -3366,451 +3368,480 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
           <div
             ref={canvasRef}
             onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={() => {
-            handleMouseUp({} as React.MouseEvent);
-          }}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onDrop={handleCanvasDrop}
-          onDragOver={handleCanvasDragOver}
-          onContextMenu={(e) => {
-            // Detect if context menu was opened over a connection
-            const connectionId = findConnectionUnderCursor(e.nativeEvent);
-            setContextMenuConnection(connectionId);
-          }}
-          style={{
-            cursor: nodeDragState?.isDragging
-              ? "move"
-              : cursorMode === "pan"
-                ? isDragging
-                  ? "grabbing"
-                  : "grab"
-                : selectionBox
-                  ? "crosshair"
-                  : "default",
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            touchAction: "none",
-          }}
-        >
-          <div
-            className="flow-container"
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={() => {
+              handleMouseUp({} as React.MouseEvent);
+            }}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onDrop={handleCanvasDrop}
+            onDragOver={handleCanvasDragOver}
+            onContextMenu={(e) => {
+              // Detect if context menu was opened over a connection
+              const connectionId = findConnectionUnderCursor(e.nativeEvent);
+              setContextMenuConnection(connectionId);
+            }}
             style={{
-              position: "relative",
+              cursor: nodeDragState?.isDragging
+                ? "move"
+                : cursorMode === "pan"
+                  ? isDragging
+                    ? "grabbing"
+                    : "grab"
+                  : selectionBox
+                    ? "crosshair"
+                    : "default",
+              position: "absolute",
+              top: 0,
+              left: 0,
               width: "100%",
               height: "100%",
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-              transformOrigin: "0 0",
-              transition: isDragging ? "none" : undefined,
-              pointerEvents: isDragging ? "none" : "auto",
-              // Enable willChange only during active transform to avoid blur
-              // When idle, browser re-renders at native resolution
-              willChange: isTransforming ? "transform" : "auto",
-              // Isolate layout/style but allow overflow (no paint containment)
-              contain: "layout style",
+              touchAction: "none",
             }}
           >
-            {/* Render nodes from workflow config */}
-            {workflow?.nodes.map((node) => {
-              const nodeId = node.id || node.name;
-              const baseX = node.position[0];
-              const baseY = node.position[1];
+            <div
+              className="flow-container"
+              style={{
+                position: "relative",
+                width: "100%",
+                height: "100%",
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                transformOrigin: "0 0",
+                transition: isDragging ? "none" : undefined,
+                pointerEvents: isDragging ? "none" : "auto",
+                // Enable willChange only during active transform to avoid blur
+                // When idle, browser re-renders at native resolution
+                willChange: isTransforming ? "transform" : "auto",
+                // Isolate layout/style but allow overflow (no paint containment)
+                contain: "layout style",
+              }}
+            >
+              {/* Render nodes from workflow config */}
+              {workflow?.nodes.map((node) => {
+                const nodeId = node.id || node.name;
+                const baseX = node.position[0];
+                const baseY = node.position[1];
 
-              // Get position with drag offset or optimistic position applied
-              const { x, y } = getNodePosition(nodeId, node.name, baseX, baseY);
+                // Get position with drag offset or optimistic position applied
+                const { x, y } = getNodePosition(nodeId, node.name, baseX, baseY);
 
-              const isWebhook = node.type.includes("webhook");
-              const isExecuteWorkflow = node.type === "n8n-nodes-base.executeWorkflow";
-              const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
-              const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
+                const isWebhook = node.type.includes("webhook");
+                const isExecuteWorkflow = node.type === "n8n-nodes-base.executeWorkflow";
+                const isAI = node.type === "@n8n/n8n-nodes-langchain.agent";
+                const isStickyNote = node.type === "n8n-nodes-base.stickyNote";
 
-              // Get pre-calculated connected ports from useMemo map
-              // ✅ PERFORMANCE FIX: use stable Set reference from connectedPortsMap
-              // This allows React.memo on BasicNode/AIAgentNode to work properly
-              const connectedPorts = connectedPortsMap.get(node.name) || new Set<string>();
+                // Get pre-calculated connected ports from useMemo map
+                // ✅ PERFORMANCE FIX: use stable Set reference from connectedPortsMap
+                // This allows React.memo on BasicNode/AIAgentNode to work properly
+                const connectedPorts = connectedPortsMap.get(node.name) || new Set<string>();
 
-              // Determine if node is subnode based on node type patterns and parameters.toolName
-              const subNodeType = getSubNodeType(node.type, node.parameters);
-              const isSubNode = !!subNodeType;
+                // Determine if node is subnode based on node type patterns and parameters.toolName
+                const subNodeType = getSubNodeType(node.type, node.parameters);
+                const isSubNode = !!subNodeType;
 
-              let status = getNodeStatus(nodeId);
+                let status = getNodeStatus(nodeId);
 
-              // If node has pinned data, show as pinned (purple border)
-              if (workflow?.pinData?.[node.name]) {
-                // If node was executed (has success/error status), show as "pinned" (bright purple)
-                // If node is idle, show as "pinned-idle" (pale purple)
-                if (status === "success" || status === "error" || status === "executing") {
-                  status = "pinned";
-                } else if (status === "idle") {
-                  status = "pinned-idle";
+                // If node has pinned data, show as pinned (purple border)
+                if (workflow?.pinData?.[node.name]) {
+                  // If node was executed (has success/error status), show as "pinned" (bright purple)
+                  // If node is idle, show as "pinned-idle" (pale purple)
+                  if (status === "success" || status === "error" || status === "executing") {
+                    status = "pinned";
+                  } else if (status === "idle") {
+                    status = "pinned-idle";
+                  }
                 }
-              }
 
-              // Get node variant using pure function (defined outside component)
-              const variant = getNodeVariant(node.type);
+                // Get node variant using pure function (defined outside component)
+                const variant = getNodeVariant(node.type);
 
-              const handleNodeMouseDown = (e: React.MouseEvent) => {
-                // Don't start drag if clicking on port or resize handle
-                const target = e.target as HTMLElement;
-                if (target.closest(".connection-port") || target.closest(".resize-handle")) {
-                  return; // Let port/resize handler deal with it
-                }
+                const handleNodeMouseDown = (e: React.MouseEvent) => {
+                  // Don't start drag if clicking on port or resize handle
+                  const target = e.target as HTMLElement;
+                  if (target.closest(".connection-port") || target.closest(".resize-handle")) {
+                    return; // Let port/resize handler deal with it
+                  }
 
-                e.stopPropagation(); // Prevent canvas panning
+                  e.stopPropagation(); // Prevent canvas panning
 
-                const now = Date.now();
-                const lastClick = lastClickTimeRef.current[nodeId] || 0;
-                const timeSinceLastClick = now - lastClick;
+                  const now = Date.now();
+                  const lastClick = lastClickTimeRef.current[nodeId] || 0;
+                  const timeSinceLastClick = now - lastClick;
 
-                // Double-click detection (within 300ms)
-                if (timeSinceLastClick < 300) {
-                  // Double-click - open editor (allowed in readonly mode)
-                  console.log("Node double-clicked:", nodeId);
-                  const data = getNodeData(nodeId);
-                  setSelectedNode({
-                    id: nodeId,
-                    name: node.name,
-                    type: node.type,
-                    parameters: node.parameters,
-                    input: data?.input,
-                    output: data?.output,
-                    error: data?.error,
+                  // Double-click detection (within 300ms)
+                  if (timeSinceLastClick < 300) {
+                    // Double-click - open editor (allowed in readonly mode)
+                    console.log("Node double-clicked:", nodeId);
+                    const data = getNodeData(nodeId);
+                    setSelectedNode({
+                      id: nodeId,
+                      name: node.name,
+                      type: node.type,
+                      parameters: node.parameters,
+                      input: data?.input,
+                      output: data?.output,
+                      error: data?.error,
+                    });
+                    lastClickTimeRef.current[nodeId] = 0; // Reset
+                    return;
+                  }
+
+                  // Single click - prepare for selection/drag
+                  lastClickTimeRef.current[nodeId] = now;
+
+                  // Determine which nodes to drag
+                  let nodesToDrag: string[];
+                  if (selectedNodes.has(nodeId)) {
+                    // Already selected - drag all selected nodes
+                    nodesToDrag = Array.from(selectedNodes);
+                  } else {
+                    // Not selected
+                    if (e.metaKey || e.ctrlKey) {
+                      // Cmd/Ctrl + click - toggle selection (no drag)
+                      setSelectedNodes((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(nodeId)) {
+                          next.delete(nodeId);
+                        } else {
+                          next.add(nodeId);
+                        }
+                        return next;
+                      });
+                      return; // Don't start drag
+                    }
+                    // Regular click - select this node and prepare to drag
+                    setSelectedNodes(new Set([nodeId]));
+                    setSelectedConnections(new Set()); // Clear connection selection
+                    nodesToDrag = [nodeId];
+                  }
+
+                  // Don't allow drag in readonly mode
+                  if (readonly) {
+                    return;
+                  }
+
+                  // Start drag for selected nodes
+                  if (!workflow) return;
+
+                  const canvasRect = canvasRef.current?.getBoundingClientRect();
+                  if (!canvasRect) return;
+
+                  // Store initial positions
+                  const startPositions = new Map<string, { x: number; y: number }>();
+                  workflow.nodes.forEach((n) => {
+                    if (nodesToDrag.includes(n.id || n.name)) {
+                      startPositions.set(n.id || n.name, {
+                        x: n.position?.[0] ?? 0,
+                        y: n.position?.[1] ?? 0,
+                      });
+                    }
                   });
-                  lastClickTimeRef.current[nodeId] = 0; // Reset
-                  return;
-                }
 
-                // Single click - prepare for selection/drag
-                lastClickTimeRef.current[nodeId] = now;
+                  setNodeDragState({
+                    isDragging: true,
+                    nodeIds: nodesToDrag,
+                    startPositions,
+                    dragStart: { x: e.clientX, y: e.clientY },
+                  });
+                };
 
-                // Determine which nodes to drag
-                let nodesToDrag: string[];
-                if (selectedNodes.has(nodeId)) {
-                  // Already selected - drag all selected nodes
-                  nodesToDrag = Array.from(selectedNodes);
-                } else {
-                  // Not selected
-                  if (e.metaKey || e.ctrlKey) {
-                    // Cmd/Ctrl + click - toggle selection (no drag)
-                    setSelectedNodes((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(nodeId)) {
-                        next.delete(nodeId);
+                const handleWebhookTrigger = async (e: React.MouseEvent) => {
+                  e.stopPropagation();
+
+                  const webhookPath = node.parameters?.path || "/";
+                  const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
+                  const httpMethod = node.parameters?.httpMethod || "POST";
+
+                  console.log("Play button clicked!");
+
+                  try {
+                    // Use /webhook-test/ for test mode (with pinData support)
+                    const response = await fetch(`${CORE_API_URL}/webhook-test/${cleanPath}`, {
+                      method: httpMethod,
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ triggered: true, timestamp: Date.now() }),
+                    });
+
+                    if (!response.ok) {
+                      console.error("Webhook trigger failed:", await response.text());
+                    }
+                  } catch (error) {
+                    console.error("Failed to trigger webhook:", error);
+                  }
+                };
+
+                const handleGoToSubflow = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  const subflowId = node.parameters?.workflowId;
+                  if (subflowId && flowId) {
+                    // Pass parent workflow info in navigation state
+                    navigate(`/flows/${subflowId}`, {
+                      state: {
+                        parentWorkflowId: flowId,
+                        parentWorkflowName: workflow?.name,
+                      },
+                    });
+                  }
+                };
+
+                const handlePortMouseDown = (
+                  nodeId: string,
+                  portId: string,
+                  portType: PortType,
+                  e: React.MouseEvent,
+                ) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+
+                  // Get the port element position
+                  const portElement = e.currentTarget as HTMLElement;
+                  const portRect = portElement.getBoundingClientRect();
+                  const canvasRect = canvasRef.current?.getBoundingClientRect();
+
+                  if (!canvasRect) return;
+
+                  // Calculate port position in canvas coordinates (accounting for zoom and pan)
+                  const portX = (portRect.left + portRect.width / 2 - canvasRect.left - pan.x) / zoom;
+                  const portY = (portRect.top + portRect.height / 2 - canvasRect.top - pan.y) / zoom;
+
+                  startDrag(nodeId, portId, portType, { x: portX, y: portY });
+                };
+
+                const handlePortMouseEnter = (nodeId: string, portId: string, portType: PortType) => {
+                  if (!dragState.isDragging) return;
+
+                  // Check port compatibility:
+                  // - Main ports: output can connect to input, input can connect to output
+                  // - AI ports: bottom can connect to top, top can connect to bottom
+                  const isCompatible =
+                    (dragState.sourcePortType === "output" && portType === "input") ||
+                    (dragState.sourcePortType === "input" && portType === "output") ||
+                    (dragState.sourcePortType === "bottom" && portType === "top") ||
+                    (dragState.sourcePortType === "top" && portType === "bottom");
+
+                  if (isCompatible && nodeId !== dragState.sourceNodeId) {
+                    setHoveredPort(nodeId, portId);
+                  }
+                };
+
+                const handlePortMouseLeave = () => {
+                  if (dragState.isDragging) {
+                    setHoveredPort(null, null);
+                  }
+                };
+
+                const isSelected = selectedNodes.has(nodeId);
+
+                return (
+                  <SimpleContextMenu
+                    key={node.id}
+                    readonly={readonly}
+                    contextType="node"
+                    hasSelection={isSelected || selectedNodes.has(nodeId)}
+                    disabled={isDragging}
+                    onOpenChange={(open) => {
+                      if (open) {
+                        // Save current selection before opening context menu
+                        setSavedSelection(new Set(selectedNodes));
+
+                        // If right-clicked node is not in selection, select only it
+                        if (!selectedNodes.has(nodeId)) {
+                          setSelectedNodes(new Set([nodeId]));
+                          setSelectedConnections(new Set());
+                        }
+                        // Otherwise keep the multi-selection
                       } else {
-                        next.add(nodeId);
+                        // Clear saved selection when menu closes
+                        setSavedSelection(null);
                       }
-                      return next;
-                    });
-                    return; // Don't start drag
-                  }
-                  // Regular click - select this node and prepare to drag
-                  setSelectedNodes(new Set([nodeId]));
-                  setSelectedConnections(new Set()); // Clear connection selection
-                  nodesToDrag = [nodeId];
-                }
-
-                // Don't allow drag in readonly mode
-                if (readonly) {
-                  return;
-                }
-
-                // Start drag for selected nodes
-                if (!workflow) return;
-
-                const canvasRect = canvasRef.current?.getBoundingClientRect();
-                if (!canvasRect) return;
-
-                // Store initial positions
-                const startPositions = new Map<string, { x: number; y: number }>();
-                workflow.nodes.forEach((n) => {
-                  if (nodesToDrag.includes(n.id || n.name)) {
-                    startPositions.set(n.id || n.name, {
-                      x: n.position?.[0] ?? 0,
-                      y: n.position?.[1] ?? 0,
-                    });
-                  }
-                });
-
-                setNodeDragState({
-                  isDragging: true,
-                  nodeIds: nodesToDrag,
-                  startPositions,
-                  dragStart: { x: e.clientX, y: e.clientY },
-                });
-              };
-
-              const handleWebhookTrigger = async (e: React.MouseEvent) => {
-                e.stopPropagation();
-
-                const webhookPath = node.parameters?.path || "/";
-                const cleanPath = webhookPath.startsWith("/") ? webhookPath.slice(1) : webhookPath;
-                const httpMethod = node.parameters?.httpMethod || "POST";
-
-                console.log("Play button clicked!");
-
-                try {
-                  // Use /webhook-test/ for test mode (with pinData support)
-                  const response = await fetch(`${CORE_API_URL}/webhook-test/${cleanPath}`, {
-                    method: httpMethod,
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ triggered: true, timestamp: Date.now() }),
-                  });
-
-                  if (!response.ok) {
-                    console.error("Webhook trigger failed:", await response.text());
-                  }
-                } catch (error) {
-                  console.error("Failed to trigger webhook:", error);
-                }
-              };
-
-              const handleGoToSubflow = (e: React.MouseEvent) => {
-                e.stopPropagation();
-                const subflowId = node.parameters?.workflowId;
-                if (subflowId && flowId) {
-                  // Pass parent workflow info in navigation state
-                  navigate(`/flows/${subflowId}`, {
-                    state: {
-                      parentWorkflowId: flowId,
-                      parentWorkflowName: workflow?.name,
-                    },
-                  });
-                }
-              };
-
-              const handlePortMouseDown = (nodeId: string, portId: string, portType: PortType, e: React.MouseEvent) => {
-                e.stopPropagation();
-                e.preventDefault();
-
-                // Get the port element position
-                const portElement = e.currentTarget as HTMLElement;
-                const portRect = portElement.getBoundingClientRect();
-                const canvasRect = canvasRef.current?.getBoundingClientRect();
-
-                if (!canvasRect) return;
-
-                // Calculate port position in canvas coordinates (accounting for zoom and pan)
-                const portX = (portRect.left + portRect.width / 2 - canvasRect.left - pan.x) / zoom;
-                const portY = (portRect.top + portRect.height / 2 - canvasRect.top - pan.y) / zoom;
-
-                startDrag(nodeId, portId, portType, { x: portX, y: portY });
-              };
-
-              const handlePortMouseEnter = (nodeId: string, portId: string, portType: PortType) => {
-                if (!dragState.isDragging) return;
-
-                // Check port compatibility:
-                // - Main ports: output can connect to input, input can connect to output
-                // - AI ports: bottom can connect to top, top can connect to bottom
-                const isCompatible =
-                  (dragState.sourcePortType === "output" && portType === "input") ||
-                  (dragState.sourcePortType === "input" && portType === "output") ||
-                  (dragState.sourcePortType === "bottom" && portType === "top") ||
-                  (dragState.sourcePortType === "top" && portType === "bottom");
-
-                if (isCompatible && nodeId !== dragState.sourceNodeId) {
-                  setHoveredPort(nodeId, portId);
-                }
-              };
-
-              const handlePortMouseLeave = () => {
-                if (dragState.isDragging) {
-                  setHoveredPort(null, null);
-                }
-              };
-
-              const isSelected = selectedNodes.has(nodeId);
-
-              return (
-                <SimpleContextMenu
-                  key={node.id}
-                  readonly={readonly}
-                  contextType="node"
-                  hasSelection={isSelected || selectedNodes.has(nodeId)}
-                  disabled={isDragging}
-                  onOpenChange={(open) => {
-                    if (open) {
-                      // Save current selection before opening context menu
-                      setSavedSelection(new Set(selectedNodes));
-
-                      // If right-clicked node is not in selection, select only it
-                      if (!selectedNodes.has(nodeId)) {
-                        setSelectedNodes(new Set([nodeId]));
-                        setSelectedConnections(new Set());
+                    }}
+                    onDelete={() => {
+                      if (!readonly) {
+                        setShowDeleteDialog(true);
                       }
-                      // Otherwise keep the multi-selection
-                    } else {
-                      // Clear saved selection when menu closes
-                      setSavedSelection(null);
-                    }
-                  }}
-                  onDelete={() => {
-                    if (!readonly) {
-                      setShowDeleteDialog(true);
-                    }
-                  }}
-                  onCut={() => {
-                    if (!readonly) {
-                      handleCopy();
-                      handleDeleteNodes();
-                    }
-                  }}
-                  onCopy={() => {
-                    if (!readonly) {
-                      handleCopy();
-                    }
-                  }}
-                  onDuplicate={() => {
-                    if (!readonly) {
-                      handleDuplicate();
-                    }
-                  }}
-                  onExtractToSubflow={() => {
-                    if (!readonly) {
-                      handleExtractToSubflow();
-                    }
-                  }}
-                  canExtractToSubflow={canExtractToSubflow}
-                >
-                  <div
-                    data-node-id={nodeId}
-                    className={isSelected ? "node-selected" : ""}
-                    style={{
-                      position: "absolute",
-                      left: `${x}px`,
-                      top: `${y}px`,
-                      cursor: readonly
-                        ? "default"
-                        : nodeDragState?.isDragging
-                          ? "move"
-                          : isSelected || selectedNodes.size > 0
-                            ? "move"
-                            : status && status !== "idle"
-                              ? "pointer"
-                              : "default",
-                      pointerEvents: "auto", // Ensure node can receive events
                     }}
-                    onMouseDown={handleNodeMouseDown}
-                    onMouseEnter={() => {
-                      if (isWebhook) setHoveredWebhook(nodeId);
-                      if (isExecuteWorkflow) setHoveredExecuteWorkflow(nodeId);
+                    onCut={() => {
+                      if (!readonly) {
+                        handleCopy();
+                        handleDeleteNodes();
+                      }
                     }}
-                    onMouseLeave={() => {
-                      if (isWebhook) setHoveredWebhook(null);
-                      if (isExecuteWorkflow) setHoveredExecuteWorkflow(null);
+                    onCopy={() => {
+                      if (!readonly) {
+                        handleCopy();
+                      }
                     }}
+                    onDuplicate={() => {
+                      if (!readonly) {
+                        handleDuplicate();
+                      }
+                    }}
+                    onExtractToSubflow={() => {
+                      if (!readonly) {
+                        handleExtractToSubflow();
+                      }
+                    }}
+                    canExtractToSubflow={canExtractToSubflow}
                   >
-                  {isStickyNote ? (
-                    <StickyNote
-                      content={node.parameters?.content}
-                      color={node.parameters?.color}
-                      width={node.parameters?.width}
-                      height={node.parameters?.height}
-                      x={x}
-                      y={y}
-                      nodeId={nodeId}
-                      workflowId={flowId}
-                      zoom={zoom}
-                      readonly={readonly}
-                    />
-                  ) : isSubNode ? (
-                    <SubNode
-                      label={node.name}
-                      status={status}
-                      inverted={!!node.parameters?.jsonSchemaExample}
-                      nodeId={nodeId}
-                      subNodeType={subNodeType}
-                      onPortMouseDown={handlePortMouseDown}
-                      onPortMouseEnter={handlePortMouseEnter}
-                      onPortMouseLeave={handlePortMouseLeave}
-                      connectedPorts={connectedPorts}
-                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
-                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
-                      isDragging={dragState.isDragging}
-                      dragSourcePortType={dragState.sourcePortType}
-                      dragSourceNodeId={dragState.sourceNodeId}
-                      readonly={readonly}
-                    />
-                  ) : isAI ? (
-                    <AIAgentNode
-                      label={node.name}
-                      status={status}
-                      nodeId={nodeId}
-                      onPortMouseDown={handlePortMouseDown}
-                      onPortMouseEnter={handlePortMouseEnter}
-                      onPortMouseLeave={handlePortMouseLeave}
-                      connectedPorts={connectedPorts}
-                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
-                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
-                      isDragging={dragState.isDragging}
-                      dragSourcePortType={dragState.sourcePortType}
-                      dragSourceNodeId={dragState.sourceNodeId}
-                      readonly={readonly}
-                    />
-                  ) : (
-                    <BasicNode
-                      variant={variant}
-                      label={node.name}
-                      status={status}
-                      showPlayButton={isWebhook && hoveredWebhook === nodeId}
-                      onPlayClick={handleWebhookTrigger}
-                      nodeId={nodeId}
-                      onPortMouseDown={handlePortMouseDown}
-                      onPortMouseEnter={handlePortMouseEnter}
-                      onPortMouseLeave={handlePortMouseLeave}
-                      connectedPorts={connectedPorts}
-                      hideInputPort={isWebhook}
-                      hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
-                      approachingPortId={dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null}
-                      isDragging={dragState.isDragging}
-                      dragSourcePortType={dragState.sourcePortType}
-                      dragSourceNodeId={dragState.sourceNodeId}
-                      readonly={readonly}
-                      outputCount={nodeMetadata[node.type]?.outputs?.length || 1}
-                      showGoToSubflow={isExecuteWorkflow && hoveredExecuteWorkflow === nodeId && !!node.parameters?.workflowId}
-                      onGoToSubflow={handleGoToSubflow}
-                    />
-                  )}
-                  </div>
-                </SimpleContextMenu>
-              );
-            })}
+                    <div
+                      data-node-id={nodeId}
+                      className={isSelected ? "node-selected" : ""}
+                      style={{
+                        position: "absolute",
+                        left: `${x}px`,
+                        top: `${y}px`,
+                        cursor: readonly
+                          ? "default"
+                          : nodeDragState?.isDragging
+                            ? "move"
+                            : isSelected || selectedNodes.size > 0
+                              ? "move"
+                              : status && status !== "idle"
+                                ? "pointer"
+                                : "default",
+                        pointerEvents: "auto", // Ensure node can receive events
+                      }}
+                      onMouseDown={handleNodeMouseDown}
+                      onMouseEnter={() => {
+                        if (isWebhook) setHoveredWebhook(nodeId);
+                        if (isExecuteWorkflow) setHoveredExecuteWorkflow(nodeId);
+                      }}
+                      onMouseLeave={() => {
+                        if (isWebhook) setHoveredWebhook(null);
+                        if (isExecuteWorkflow) setHoveredExecuteWorkflow(null);
+                      }}
+                    >
+                      {isStickyNote ? (
+                        <StickyNote
+                          content={node.parameters?.content}
+                          color={node.parameters?.color}
+                          width={node.parameters?.width}
+                          height={node.parameters?.height}
+                          x={x}
+                          y={y}
+                          nodeId={nodeId}
+                          workflowId={flowId}
+                          zoom={zoom}
+                          readonly={readonly}
+                        />
+                      ) : isSubNode ? (
+                        <SubNode
+                          label={node.name}
+                          status={status}
+                          inverted={!!node.parameters?.jsonSchemaExample}
+                          nodeId={nodeId}
+                          subNodeType={subNodeType}
+                          onPortMouseDown={handlePortMouseDown}
+                          onPortMouseEnter={handlePortMouseEnter}
+                          onPortMouseLeave={handlePortMouseLeave}
+                          connectedPorts={connectedPorts}
+                          hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                          approachingPortId={
+                            dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null
+                          }
+                          isDragging={dragState.isDragging}
+                          dragSourcePortType={dragState.sourcePortType}
+                          dragSourceNodeId={dragState.sourceNodeId}
+                          readonly={readonly}
+                        />
+                      ) : isAI ? (
+                        <AIAgentNode
+                          label={node.name}
+                          status={status}
+                          nodeId={nodeId}
+                          onPortMouseDown={handlePortMouseDown}
+                          onPortMouseEnter={handlePortMouseEnter}
+                          onPortMouseLeave={handlePortMouseLeave}
+                          connectedPorts={connectedPorts}
+                          hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                          approachingPortId={
+                            dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null
+                          }
+                          isDragging={dragState.isDragging}
+                          dragSourcePortType={dragState.sourcePortType}
+                          dragSourceNodeId={dragState.sourceNodeId}
+                          readonly={readonly}
+                        />
+                      ) : (
+                        <BasicNode
+                          variant={variant}
+                          label={node.name}
+                          status={status}
+                          showPlayButton={isWebhook && hoveredWebhook === nodeId}
+                          onPlayClick={handleWebhookTrigger}
+                          nodeId={nodeId}
+                          onPortMouseDown={handlePortMouseDown}
+                          onPortMouseEnter={handlePortMouseEnter}
+                          onPortMouseLeave={handlePortMouseLeave}
+                          connectedPorts={connectedPorts}
+                          hideInputPort={isWebhook}
+                          hoveredPortId={dragState.hoveredNodeId === nodeId ? dragState.hoveredPortId : null}
+                          approachingPortId={
+                            dragState.approachingNodeId === nodeId ? dragState.approachingPortId : null
+                          }
+                          isDragging={dragState.isDragging}
+                          dragSourcePortType={dragState.sourcePortType}
+                          dragSourceNodeId={dragState.sourceNodeId}
+                          readonly={readonly}
+                          outputCount={nodeMetadata[node.type]?.outputs?.length || 1}
+                          showGoToSubflow={
+                            isExecuteWorkflow && hoveredExecuteWorkflow === nodeId && !!node.parameters?.workflowId
+                          }
+                          onGoToSubflow={handleGoToSubflow}
+                        />
+                      )}
+                    </div>
+                  </SimpleContextMenu>
+                );
+              })}
 
-            {/* Render connections */}
-            {renderedConnections}
+              {/* Render connections */}
+              {renderedConnections}
 
-            {/* Temporary dragging connection */}
-            {dragState.isDragging &&
-              dragState.startPosition &&
-              dragState.currentPosition &&
-              (() => {
-                // Check if dragging from/to AI ports (top/bottom port types)
-                const isAIDrag =
-                  dragState.sourcePortType === "top" ||
-                  dragState.sourcePortType === "bottom" ||
-                  dragState.hoveredPortId?.startsWith("ai_");
+              {/* Temporary dragging connection */}
+              {dragState.isDragging &&
+                dragState.startPosition &&
+                dragState.currentPosition &&
+                (() => {
+                  // Check if dragging from/to AI ports (top/bottom port types)
+                  const isAIDrag =
+                    dragState.sourcePortType === "top" ||
+                    dragState.sourcePortType === "bottom" ||
+                    dragState.hoveredPortId?.startsWith("ai_");
 
-                if (isAIDrag) {
-                  // Render SubConnectionLine for AI connections
-                  // exitTop: true if dragging from bottom port (subnode top/parser bottom), false if from top port (AI Agent top)
-                  // entryTop: true if hovering over top port (AI Agent top/subnode top), false if over bottom port
-                  const exitTop = dragState.sourcePortType === "top";
-                  const entryTop = dragState.sourcePortType === "bottom";
+                  if (isAIDrag) {
+                    // Render SubConnectionLine for AI connections
+                    // exitTop: true if dragging from bottom port (subnode top/parser bottom), false if from top port (AI Agent top)
+                    // entryTop: true if hovering over top port (AI Agent top/subnode top), false if over bottom port
+                    const exitTop = dragState.sourcePortType === "top";
+                    const entryTop = dragState.sourcePortType === "bottom";
 
+                    return (
+                      <SubConnectionLine
+                        x1={dragState.startPosition.x}
+                        y1={dragState.startPosition.y}
+                        x2={dragState.currentPosition.x}
+                        y2={dragState.currentPosition.y}
+                        exitTop={exitTop}
+                        entryTop={entryTop}
+                        isSelected={false}
+                        isHovered={false}
+                        connectionId="temp-drag"
+                        zIndex={150}
+                        stroke="#60a5fa"
+                      />
+                    );
+                  }
+
+                  // Render regular ConnectionLine for main connections
                   return (
-                    <SubConnectionLine
+                    <ConnectionLine
                       x1={dragState.startPosition.x}
                       y1={dragState.startPosition.y}
                       x2={dragState.currentPosition.x}
                       y2={dragState.currentPosition.y}
-                      exitTop={exitTop}
-                      entryTop={entryTop}
                       isSelected={false}
                       isHovered={false}
                       connectionId="temp-drag"
@@ -3818,41 +3849,25 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
                       stroke="#60a5fa"
                     />
                   );
-                }
+                })()}
+            </div>
 
-                // Render regular ConnectionLine for main connections
-                return (
-                  <ConnectionLine
-                    x1={dragState.startPosition.x}
-                    y1={dragState.startPosition.y}
-                    x2={dragState.currentPosition.x}
-                    y2={dragState.currentPosition.y}
-                    isSelected={false}
-                    isHovered={false}
-                    connectionId="temp-drag"
-                    zIndex={150}
-                    stroke="#60a5fa"
-                  />
-                );
-              })()}
-          </div>
-
-          {/* Selection box */}
-          {selectionBox && (
-            <div
-              style={{
-                position: "absolute",
-                left: Math.min(selectionBox.startX, selectionBox.currentX),
-                top: Math.min(selectionBox.startY, selectionBox.currentY),
-                width: Math.abs(selectionBox.currentX - selectionBox.startX),
-                height: Math.abs(selectionBox.currentY - selectionBox.startY),
-                border: "2px solid var(--selection-color)",
-                background: "color-mix(in srgb, var(--selection-color) 20%, transparent)",
-                pointerEvents: "none",
-                zIndex: 9999,
-              }}
-            />
-          )}
+            {/* Selection box */}
+            {selectionBox && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: Math.min(selectionBox.startX, selectionBox.currentX),
+                  top: Math.min(selectionBox.startY, selectionBox.currentY),
+                  width: Math.abs(selectionBox.currentX - selectionBox.startX),
+                  height: Math.abs(selectionBox.currentY - selectionBox.startY),
+                  border: "2px solid var(--selection-color)",
+                  background: "color-mix(in srgb, var(--selection-color) 20%, transparent)",
+                  pointerEvents: "none",
+                  zIndex: 9999,
+                }}
+              />
+            )}
           </div>
         </SimpleContextMenu>
       </div>

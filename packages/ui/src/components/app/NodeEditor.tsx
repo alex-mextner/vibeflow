@@ -1007,41 +1007,6 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     displayOutput = workflow?.pinData?.[node?.name || ""];
   }
 
-  // Pin data handler
-  const handlePinData = useCallback(async () => {
-    if (!node || !displayOutput) return;
-
-    const url = `${CONFIG_API_URL}/configs/${workflowId}?partial=true`;
-
-    try {
-      // Update pinData (use node.output if available, otherwise keep existing pinData)
-      const updatedPinData = {
-        ...workflow?.pinData,
-        [node.name]: node.output || displayOutput,
-      };
-
-      // Save to server with partial=true
-      const response = await fetch(url, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pinData: updatedPinData }),
-      });
-
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      // Update local workflow state
-      setWorkflow((prev: any) => ({
-        ...prev,
-        pinData: updatedPinData,
-      }));
-
-      toast.success(`Pinned output data for "${node.name}"`);
-    } catch (err) {
-      console.error("Failed to pin data:", err);
-      toast.error(`Failed to pin data: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [node, workflow, displayOutput, workflowId]);
-
   // Pin to workflow from execution mode
   const handlePinToWorkflow = useCallback(async () => {
     if (!node || !executionMode || !displayOutput) return;
