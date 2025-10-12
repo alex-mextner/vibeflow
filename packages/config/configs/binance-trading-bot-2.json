@@ -1,0 +1,246 @@
+{
+	"id": "binance-trading-bot-2",
+	"name": "Binance Trading Bot",
+	"nodes": [
+		{
+			"id": "node-1760286133301-0urin89wc",
+			"name": "Получение цен Binance",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				100,
+				100
+			],
+			"parameters": {
+				"method": "GET",
+				"url": "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT"
+			}
+		},
+		{
+			"id": "node-1760286135190-moutn4n4m",
+			"name": "Анализ сигналов",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				300,
+				100
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760286136512-fpckipkua",
+			"name": "Проверка условий",
+			"type": "n8n-nodes-base.if",
+			"typeVersion": 1,
+			"position": [
+				500,
+				100
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760286138298-gg4ry19ak",
+			"name": "Купить криптовалюту",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				700,
+				0
+			],
+			"parameters": {
+				"method": "POST",
+				"url": "https://api.binance.com/api/v3/order",
+				"sendHeaders": true,
+				"headerParameters": {
+					"parameters": [
+						{
+							"name": "X-MBX-APIKEY",
+							"value": "YOUR_BINANCE_API_KEY"
+						}
+					]
+				},
+				"sendBody": true,
+				"bodyParameters": {
+					"parameters": [
+						{
+							"name": "symbol",
+							"value": "BTCUSDT"
+						},
+						{
+							"name": "side",
+							"value": "BUY"
+						},
+						{
+							"name": "type",
+							"value": "MARKET"
+						},
+						{
+							"name": "quantity",
+							"value": "0.001"
+						}
+					]
+				},
+				"authentication": "headerAuth"
+			}
+		},
+		{
+			"id": "node-1760286139473-5wv0nejc4",
+			"name": "Продать криптовалюту",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				700,
+				150
+			],
+			"parameters": {
+				"method": "POST",
+				"url": "https://api.binance.com/api/v3/order",
+				"sendHeaders": true,
+				"headerParameters": {
+					"parameters": [
+						{
+							"name": "X-MBX-APIKEY",
+							"value": "YOUR_BINANCE_API_KEY"
+						}
+					]
+				},
+				"sendBody": true,
+				"bodyParameters": {
+					"parameters": [
+						{
+							"name": "symbol",
+							"value": "BTCUSDT"
+						},
+						{
+							"name": "side",
+							"value": "SELL"
+						},
+						{
+							"name": "type",
+							"value": "MARKET"
+						},
+						{
+							"name": "quantity",
+							"value": "0.001"
+						}
+					]
+				},
+				"authentication": "headerAuth"
+			}
+		},
+		{
+			"id": "node-1760286140674-rb9e5kjhl",
+			"name": "Уведомления Telegram",
+			"type": "n8n-nodes-base.telegram",
+			"typeVersion": 1,
+			"position": [
+				900,
+				100
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760286142208-roe04tb3o",
+			"name": "Ожидание следующей проверки",
+			"type": "n8n-nodes-base.wait",
+			"typeVersion": 1,
+			"position": [
+				980,
+				420
+			],
+			"parameters": {}
+		}
+	],
+	"connections": {
+		"Получение цен Binance": {
+			"main": [
+				[
+					{
+						"node": "Анализ сигналов",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Анализ сигналов": {
+			"main": [
+				[
+					{
+						"node": "Проверка условий",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Проверка условий": {
+			"main": [
+				[
+					{
+						"node": "Купить криптовалюту",
+						"type": "main",
+						"index": 0
+					},
+					{
+						"node": "Продать криптовалюту",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Купить криптовалюту": {
+			"main": [
+				[
+					{
+						"node": "Уведомления Telegram",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Продать криптовалюту": {
+			"main": [
+				[
+					{
+						"node": "Уведомления Telegram",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Уведомления Telegram": {
+			"main": [
+				[
+					{
+						"node": "Ожидание следующей проверки",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Ожидание следующей проверки": {
+			"main": [
+				[
+					{
+						"node": "Получение цен Binance",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
+	"active": false,
+	"settings": {
+		"tags": [
+			"trading",
+			"crypto",
+			"binance"
+		]
+	}
+}

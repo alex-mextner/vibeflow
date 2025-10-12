@@ -1,0 +1,204 @@
+{
+	"id": "slack-to-telegram-bridge",
+	"name": "Slack to Telegram Bridge",
+	"nodes": [
+		{
+			"id": "node-1760290440295-ocumh9zqi",
+			"name": "Slack Webhook Receiver",
+			"type": "n8n-nodes-base.webhook",
+			"typeVersion": 1,
+			"position": [
+				200,
+				200
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760290615349-u2pr4uz2o",
+			"name": "Parse Slack Message",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 1,
+			"position": [
+				400,
+				200
+			],
+			"parameters": {
+				"jsCode": "// Парсинг сообщения из Slack webhook\nconst webhookData = $input.first().json;\n\n// Извлекаем информацию о сообщении\nconst message = {\n  text: webhookData.text || webhookData.event?.text || '',\n  user: webhookData.user_name || webhookData.event?.user || 'Unknown',\n  channel: webhookData.channel_name || webhookData.event?.channel || 'Unknown',\n  timestamp: webhookData.event_ts || webhookData.ts || Date.now(),\n  // Извлекаем файлы/изображения если есть\n  hasFiles: webhookData.files && webhookData.files.length > 0,\n  fileUrl: webhookData.files && webhookData.files[0] ? webhookData.files[0].url_private_download : null,\n  fileName: webhookData.files && webhookData.files[0] ? webhookData.files[0].name : null,\n  // Извлекаем информацию о боте\n  isBot: webhookData.bot_id ? true : false,\n  botName: webhookData.bot_id ? webhookData.event?.user_profile?.display_name : null\n};\n\n// Форматируем сообщение для Telegram\nlet formattedMessage = `📨 *Сообщение из Slack*\\n\\n`;\nformattedMessage += `👤 *Отправитель:* ${message.user}\\n`;\nformattedMessage += `💬 *Канал:* ${message.channel}\\n\\n`;\nformattedMessage += `${message.text}`;\n\nreturn {\n  json: {\n    telegramMessage: formattedMessage,\n    originalData: webhookData,\n    fileInfo: {\n      hasFiles: message.hasFiles,\n      url: message.fileUrl,\n      name: message.fileName\n    }\n  }\n};"
+			}
+		},
+		{
+			"id": "node-1760290673376-nbtnbwsdz",
+			"name": "Check Message Type",
+			"type": "n8n-nodes-base.if",
+			"typeVersion": 1,
+			"position": [
+				600,
+				200
+			],
+			"parameters": {
+				"conditions": {
+					"options": {
+						"caseSensitive": true,
+						"leftValue": "",
+						"typeValidation": "strict",
+						"version": 2
+					},
+					"conditions": [
+						{
+							"id": "check-text",
+							"leftValue": "={{ $json.telegramMessage }}",
+							"rightValue": "",
+							"operator": {
+								"type": "string",
+								"operation": "isNotEmpty",
+								"singleValue": true
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "node-1760290727138-xt07zspz6",
+			"name": "Send to Telegram",
+			"type": "n8n-nodes-base.telegram",
+			"typeVersion": 1,
+			"position": [
+				800,
+				100
+			],
+			"parameters": {
+				"chatId": "YOUR_TELEGRAM_CHAT_ID",
+				"text": "={{ $json.telegramMessage }}",
+				"additionalFields": {
+					"parse_mode": "Markdown",
+					"disable_web_page_preview": false
+				}
+			}
+		},
+		{
+			"id": "node-1760290780744-lzyb5830a",
+			"name": "Download and Send File",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				800,
+				300
+			],
+			"parameters": {
+				"method": "GET",
+				"url": "={{ $json.fileInfo.url }}",
+				"options": {
+					"response": {
+						"response": {
+							"responseFormat": "file"
+						}
+					}
+				},
+				"authentication": "predefinedCredentialType"
+			}
+		},
+		{
+			"id": "node-1760290812861-wc83lzzoh",
+			"name": "Send File to Telegram",
+			"type": "n8n-nodes-base.telegram",
+			"typeVersion": 1,
+			"position": [
+				1000,
+				300
+			],
+			"parameters": {
+				"chatId": "YOUR_TELEGRAM_CHAT_ID",
+				"text": "📎 *Файл из Slack:* {{ $json.fileInfo.name }}",
+				"additionalFields": {
+					"binaryData": true,
+					"fileName": "={{ $json.fileInfo.name }}",
+					"caption": "📎 Файл из Slack"
+				},
+				"operation": "sendDocument"
+			}
+		},
+		{
+			"id": "node-1760290871868-qvj3xx3ix",
+			"name": "Send Slack Confirmation",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 1,
+			"position": [
+				1200,
+				100
+			],
+			"parameters": {}
+		}
+	],
+	"connections": {
+		"Slack Webhook Receiver": {
+			"main": [
+				[
+					{
+						"node": "Parse Slack Message",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Parse Slack Message": {
+			"main": [
+				[
+					{
+						"node": "Check Message Type",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Check Message Type": {
+			"main": [
+				[
+					{
+						"node": "Send to Telegram",
+						"type": "main",
+						"index": 0
+					},
+					{
+						"node": "Download and Send File",
+						"type": "main",
+						"index": 1
+					}
+				]
+			]
+		},
+		"Download and Send File": {
+			"main": [
+				[
+					{
+						"node": "Send File to Telegram",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Send to Telegram": {
+			"main": [
+				[
+					{
+						"node": "Send Slack Confirmation",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
+	"active": false,
+	"settings": {
+		"tags": [
+			"slack",
+			"telegram",
+			"bridge",
+			"messaging"
+		]
+	}
+}

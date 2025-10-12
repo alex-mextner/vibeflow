@@ -8,7 +8,7 @@
 			"type": "n8n-nodes-base.webhook",
 			"typeVersion": 1,
 			"position": [
-				200,
+				100,
 				100
 			],
 			"parameters": {}
@@ -19,7 +19,7 @@
 			"type": "@brave/n8n-nodes-brave-search.braveSearch",
 			"typeVersion": 1,
 			"position": [
-				600,
+				500,
 				100
 			],
 			"parameters": {}
@@ -30,8 +30,8 @@
 			"type": "n8n-nodes-base.splitInBatches",
 			"typeVersion": 1,
 			"position": [
-				200,
-				300
+				900,
+				100
 			],
 			"parameters": {}
 		},
@@ -41,8 +41,8 @@
 			"type": "n8n-nodes-base.httpRequest",
 			"typeVersion": 1,
 			"position": [
-				600,
-				300
+				1300,
+				100
 			],
 			"parameters": {}
 		},
@@ -52,8 +52,8 @@
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 1,
 			"position": [
-				200,
-				500
+				1700,
+				100
 			],
 			"parameters": {}
 		},
@@ -63,8 +63,8 @@
 			"type": "n8n-nodes-base.if",
 			"typeVersion": 1,
 			"position": [
-				600,
-				500
+				2100,
+				100
 			],
 			"parameters": {}
 		},
@@ -74,8 +74,8 @@
 			"type": "n8n-nodes-base.telegram",
 			"typeVersion": 1,
 			"position": [
-				200,
-				700
+				2500,
+				100
 			],
 			"parameters": {}
 		},
@@ -85,47 +85,82 @@
 			"type": "n8n-nodes-base.code",
 			"typeVersion": 1,
 			"position": [
+				2500,
+				250
+			],
+			"parameters": {}
+		},
+		{
+			"id": "node-1760283417764-tro339chn",
+			"name": "Batch Status",
+			"type": "n8n-nodes-base.telegram",
+			"typeVersion": 1,
+			"position": [
+				1100,
+				100
+			],
+			"parameters": {
+				"chatId": "={{ $node['Start Monitor'].json.chatId }}",
+				"text": "⏳ Обработка новостей: {{ $node['Process in Batches'].context.currentBatch }}/{{ $node['Process in Batches'].context.totalBatches }}\nВсего найдено: {{ $node['Process in Batches'].context.total }} новостей",
+				"additionalFields": {
+					"parseMode": "HTML",
+					"disableNotification": true
+				}
+			}
+		},
+		{
+			"id": "node-1760283871469-6gvl067zo",
+			"name": "Start Description",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
+				200,
+				-50
+			],
+			"parameters": {
+				"content": "## Начало работы\n1. Проверка параметров запуска\n2. Настройка API ключей\n3. Инициализация поисковых запросов"
+			}
+		},
+		{
+			"id": "node-1760283877547-5cq8gi7mb",
+			"name": "Search Description",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [
 				600,
-				700
-			],
-			"parameters": {}
-		},
-		{
-			"id": "node-1760271202716-892uv0lt2",
-			"name": "Note1",
-			"type": "n8n-nodes-base.stickyNote",
-			"typeVersion": 1,
-			"position": [
-				400,
-				60
+				-50
 			],
 			"parameters": {
-				"content": "fdsfsfss"
+				"content": "## Поиск новостей\n1. Запрос к API новостей\n2. Фильтрация результатов\n3. Подготовка к обработке"
 			}
 		},
 		{
-			"id": "node-1760271213374-xvr1ktfqq",
-			"name": "Note5",
+			"id": "node-1760283883677-a3t7lc4g3",
+			"name": "Processing Description",
 			"type": "n8n-nodes-base.stickyNote",
 			"typeVersion": 1,
 			"position": [
-				400,
-				800
+				1000,
+				-50
 			],
 			"parameters": {
-				"content": "не пусто"
+				"content": "## Обработка результатов\n1. Разделение на батчи\n2. Отправка статуса в Telegram\n3. Загрузка полных статей\n4. AI анализ содержимого\n5. Форматирование сообщений",
+				"height": 140
 			}
 		},
 		{
-			"id": "node-1760279010254-ks3e551cd",
-			"name": "Эмоция1",
+			"id": "node-1760283891131-dxfurgdes",
+			"name": "Output Description",
 			"type": "n8n-nodes-base.stickyNote",
 			"typeVersion": 1,
 			"position": [
-				900,
-				360
+				1400,
+				-50
 			],
-			"parameters": {}
+			"parameters": {
+				"content": "## Вывод результатов\n1. Отправка форматированных сообщений\n2. Сохранение в базу данных\n3. Обновление статистики",
+				"height": 140
+			}
 		}
 	],
 	"connections": {
@@ -155,7 +190,14 @@
 			"main": [
 				[
 					{
-						"node": "Fetch Article",
+						"node": "Batch Status",
+						"type": "main",
+						"index": 0
+					}
+				],
+				[
+					{
+						"node": "Batch Status",
 						"type": "main",
 						"index": 0
 					}
@@ -196,6 +238,17 @@
 				[
 					{
 						"node": "Archive Low Priority",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Batch Status": {
+			"main": [
+				[
+					{
+						"node": "Fetch Article",
 						"type": "main",
 						"index": 0
 					}
