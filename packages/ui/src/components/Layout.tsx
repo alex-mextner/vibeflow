@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { Outlet, useOutletContext } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSignals } from "@preact/signals-react/runtime";
 import { AppBar } from "./AppBar";
 import { MenuBar } from "./MenuBar";
 import { AIChat } from "./app/AIChat";
-import { useUIState } from "@/contexts/UIStateContext";
+import { activeWorkflowId, activeWorkflowName } from "@/store/selection";
 
 type LayoutContext = {
   sidebarCollapsed: boolean;
@@ -17,9 +18,8 @@ export const Layout: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [appBarLeftContent, setAppBarLeftContent] = useState<ReactNode>(null);
   const [appBarRightContent, setAppBarRightContent] = useState<ReactNode>(null);
-  const [isAIChatExpanded, setIsAIChatExpanded] = useState(false);
+  const [, setIsAIChatExpanded] = useState(false);
 
-  const { state } = useUIState();
   const queryClient = useQueryClient();
 
   const toggleSidebar = () => {
@@ -54,15 +54,15 @@ export const Layout: React.FC = () => {
         }
       />
       <AIChat
-        workflowId={state.activeWorkflow.id}
-        workflowName={state.activeWorkflow.name}
+        workflowId={activeWorkflowId.value}
+        workflowName={activeWorkflowName.value}
         selectedNodeId={null}
         selectedNodeName={null}
         selectedNodeType={null}
         onWorkflowChange={() => {
           // Refetch workflow when AI makes changes
-          if (state.activeWorkflow.id) {
-            queryClient.invalidateQueries({ queryKey: ['workflow', state.activeWorkflow.id] });
+          if (activeWorkflowId.value) {
+            queryClient.invalidateQueries({ queryKey: ["workflow", activeWorkflowId.value] });
           }
         }}
         onOpenNodesPalette={() => {

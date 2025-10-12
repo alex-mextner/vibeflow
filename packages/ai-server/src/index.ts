@@ -27,6 +27,7 @@ const db = new ChatDatabase(DB_PATH);
 // MCP clients for VibeFlow tools
 const mcpClients = new Map<string, Client>();
 const mcpTools = new Map<string, Tool>();
+const toolToServer = new Map<string, string>(); // Track which server provides which tool
 
 async function initMcpClients() {
   const servers = [
@@ -76,6 +77,7 @@ async function initMcpClients() {
       const toolsList = await client.listTools();
       for (const tool of toolsList.tools) {
         mcpTools.set(tool.name, tool);
+        toolToServer.set(tool.name, server.name); // Remember which server provides this tool
       }
 
       console.log(`✅ Connected to ${server.name} (${toolsList.tools.length} tools)`);
@@ -571,29 +573,27 @@ async function handleChatSSE(req: Request): Promise<Response> {
               });
 
               // Broadcast to appropriate WS channel
-              const isMutatingOperation = !toolUse.name.startsWith('get_') &&
-                                          !toolUse.name.startsWith('list_') &&
-                                          !toolUse.name.startsWith('search_') &&
-                                          !toolUse.name.startsWith('validate_') &&
-                                          !toolUse.name.startsWith('evaluate_') &&
-                                          !toolUse.name.startsWith('open_');
+              // UI commands are handled by MCP UI server via /ui-command HTTP endpoint
+              // Only workflow operations need to be broadcast for undo/redo tracking
+              const serverName = toolToServer.get(toolUse.name);
+              const isUICommand = serverName === 'vibeflow-ui';
 
-              const eventData = {
-                type: 'tool_executed',
-                id: toolCallId,
-                tool: toolUse.name,
-                input: toolUse.input,
-                result,
-                timestamp: Date.now(),
-                sessionId,
-              };
+              if (!isUICommand) {
+                // Only broadcast workflow operations (not UI commands)
+                const eventData = {
+                  type: 'tool_executed',
+                  id: toolCallId,
+                  tool: toolUse.name,
+                  input: toolUse.input,
+                  result,
+                  timestamp: Date.now(),
+                  sessionId,
+                };
 
-              if (isMutatingOperation) {
-                console.log(`[Chat] Broadcasting mutating operation: ${toolUse.name}`);
+                console.log(`[Chat] Broadcasting workflow operation: ${toolUse.name}`);
                 broadcastOperation(eventData);
               } else {
-                console.log(`[Chat] Broadcasting command: ${toolUse.name}`);
-                broadcastCommand(eventData);
+                console.log(`[Chat] UI command ${toolUse.name} handled by MCP UI server`);
               }
 
               toolResults.push({

@@ -736,10 +736,6 @@
 
 /* Responsive adjustments */
 @media (max-width: 1200px) {
-  .ai-chat-container {
-    display: none;
-  }
-
   .main-canvas {
     width: calc(100% - var(--sidebar-width));
   }

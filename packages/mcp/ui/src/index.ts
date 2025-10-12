@@ -54,6 +54,8 @@ const SelectConnectionsSchema = z.object({
   replace: z.boolean().optional().describe('Replace current selection (default: true)'),
 });
 
+const SelectAllNodesSchema = z.object({});
+
 /**
  * List available tools
  */
@@ -126,6 +128,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
           },
           required: ['connectionIds'],
+        },
+      },
+      {
+        name: 'select_all_nodes',
+        description: 'Select all nodes in the currently active workflow',
+        inputSchema: {
+          type: 'object',
+          properties: {},
         },
       },
     ],
@@ -217,6 +227,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           type: 'select_connections',
           connectionIds: args.connectionIds,
           replace: args.replace ?? true,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(`Failed to send command: ${response.statusText}`);
+      }
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ success: true }) }],
+      };
+    }
+
+    case 'select_all_nodes': {
+      SelectAllNodesSchema.parse(request.params.arguments);
+      const response = await fetch(`${AI_SERVER_URL}/ui-command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'select_all_nodes',
         }),
       });
       if (!response.ok) {

@@ -6,8 +6,8 @@ import { useLocalStorage } from "react-use";
 import { toast } from "sonner";
 import { useLayout } from "@/components/Layout";
 import { useLocalHistory } from "@/hooks/useLocalHistory";
-import { useUIState } from "@/contexts/UIStateContext";
 import { useOperationHistory } from "@/hooks/useOperationHistory";
+import * as selection from "@/store/selection";
 import { revertPatch, applyPatch, createNodePatch, createRootPatch } from "@/utils/patchWorkflow";
 import { generateUniqueNodeName, generateUniqueNodeNameFromExisting } from "@/utils/nodeNames";
 import {
@@ -144,7 +144,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   const { flowId } = useParams<{ flowId: string }>();
   const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed, setAppBarLeftContent, setAppBarRightContent } = useLayout();
-  const { setActiveWorkflow, setSelection } = useUIState();
 
   const { data: loadedWorkflow } = useFlow(flowId || "");
   const { data: gitStatus } = useGitStatus(flowId);
@@ -324,23 +323,48 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   const [selectedConnections, setSelectedConnections] = useState<Set<string>>(new Set());
 
   // Sync workflow info to UI state context
+  // Sync workflow to selection store
   useEffect(() => {
     if (workflow) {
-      console.log('[FlowEditor] Syncing workflow to UI state:', workflow.id, workflow.name);
-      setActiveWorkflow(workflow.id || null, workflow.name || null);
+      console.log('[FlowEditor] Syncing workflow to selection store:', workflow.id, workflow.name);
+      const nodeIds = workflow.nodes.map(n => n.id);
+      selection.setActiveWorkflow(workflow.id || null, workflow.name || null, nodeIds);
     }
 
     // Clear workflow info when component unmounts
     return () => {
-      console.log('[FlowEditor] Clearing workflow from UI state');
-      setActiveWorkflow(null, null);
+      console.log('[FlowEditor] Clearing workflow from selection store');
+      selection.setActiveWorkflow(null, null, []);
     };
-  }, [workflow?.id, workflow?.name, setActiveWorkflow]);
+  }, [workflow?.id, workflow?.name]);
 
-  // Sync selection to UI state context
+  // Bidirectional sync between local state and signals store
+  // Local → Signals (when user selects in UI)
   useEffect(() => {
-    setSelection(Array.from(selectedNodes), Array.from(selectedConnections));
-  }, [selectedNodes, selectedConnections, setSelection]);
+    selection.selectedNodeIds.value = selectedNodes;
+    selection.selectedConnectionIds.value = selectedConnections;
+  }, [selectedNodes, selectedConnections]);
+
+  // Signals → Local (when AI selects via commands)
+  useEffect(() => {
+    const unsubscribeNodes = selection.selectedNodeIds.subscribe((newSelection) => {
+      // Only update if different to avoid infinite loop
+      if (newSelection !== selectedNodes) {
+        setSelectedNodes(newSelection);
+      }
+    });
+
+    const unsubscribeConnections = selection.selectedConnectionIds.subscribe((newSelection) => {
+      if (newSelection !== selectedConnections) {
+        setSelectedConnections(newSelection);
+      }
+    });
+
+    return () => {
+      unsubscribeNodes();
+      unsubscribeConnections();
+    };
+  }, []); // Empty deps - subscribe once
 
   // Last mouse position in canvas coordinates (for paste)
   const [lastMouseCanvasPos, setLastMouseCanvasPos] = useState<{ x: number; y: number } | null>(null);

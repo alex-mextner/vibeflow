@@ -1,58 +1,16 @@
 /**
  * UI State Context
- * Global state for active workflow and selection
- * Syncs with AI server via WebSocket
+ * Connects AI server commands WebSocket to signals store
  */
 
-import { createContext, useContext, useEffect, useCallback, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-export interface UIState {
-  activeWorkflow: {
-    id: string | null;
-    name: string | null;
-  };
-  selection: {
-    nodeIds: string[];
-    connectionIds: string[];
-  };
-  selectedNode: {
-    id: string | null;
-    name: string | null;
-    type: string | null;
-  };
-}
-
-interface UIStateContextValue {
-  state: UIState;
-  setActiveWorkflow: (id: string | null, name: string | null) => void;
-  setSelection: (nodeIds: string[], connectionIds: string[]) => void;
-  selectNodes: (nodeIds: string[], replace?: boolean) => void;
-  selectConnections: (connectionIds: string[], replace?: boolean) => void;
-  setSelectedNode: (id: string | null, name: string | null, type: string | null) => void;
-}
-
-const UIStateContext = createContext<UIStateContextValue | null>(null);
+import * as selection from '@/store/selection';
 
 const AI_SERVER_COMMANDS_WS_URL = 'ws://localhost:7579/commands';
+const AI_SERVER_URL = 'http://localhost:7579';
 
 export function UIStateProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<UIState>({
-    activeWorkflow: {
-      id: null,
-      name: null,
-    },
-    selection: {
-      nodeIds: [],
-      connectionIds: [],
-    },
-    selectedNode: {
-      id: null,
-      name: null,
-      type: null,
-    },
-  });
-
   const navigate = useNavigate();
 
   // Connect to AI server commands WebSocket (receive UI commands only)
@@ -68,22 +26,22 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
         const command = JSON.parse(event.data);
         console.log('[UIState] Received command from AI:', command);
 
-        // Handle UI commands from AI agent
+        // Handle UI commands from MCP UI server
         switch (command.type) {
           case 'open_workflow':
             navigate(`/flows/${command.workflowId}`);
             break;
 
           case 'select_nodes':
-            selectNodes(command.nodeIds, command.replace ?? true);
+            selection.selectNodes(command.nodeIds, command.replace ?? true);
             break;
 
           case 'select_connections':
-            selectConnections(command.connectionIds, command.replace ?? true);
+            selection.selectConnections(command.connectionIds, command.replace ?? true);
             break;
 
-          case 'tool_executed':
-            // Ignore tool execution events - they're for debugging, not UI commands
+          case 'select_all_nodes':
+            selection.selectAllNodes();
             break;
 
           default:
@@ -112,14 +70,14 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
     const timeoutId = setTimeout(async () => {
       try {
         console.log('[UIState] Sending state update to backend');
-        await fetch('http://localhost:7579/ui-state', {
+        await fetch(`${AI_SERVER_URL}/ui-state`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            activeWorkflowId: state.activeWorkflow.id,
-            activeWorkflowName: state.activeWorkflow.name,
-            selectedNodeIds: state.selection.nodeIds,
-            selectedConnectionIds: state.selection.connectionIds,
+            activeWorkflowId: selection.activeWorkflowId.value,
+            activeWorkflowName: selection.activeWorkflowName.value,
+            selectedNodeIds: Array.from(selection.selectedNodeIds.value),
+            selectedConnectionIds: Array.from(selection.selectedConnectionIds.value),
           }),
         });
       } catch (error) {
@@ -129,73 +87,12 @@ export function UIStateProvider({ children }: { children: ReactNode }) {
 
     return () => clearTimeout(timeoutId);
   }, [
-    state.activeWorkflow.id,
-    state.activeWorkflow.name,
-    JSON.stringify(state.selection.nodeIds),
-    JSON.stringify(state.selection.connectionIds),
+    selection.activeWorkflowId.value,
+    selection.activeWorkflowName.value,
+    // Track changes to Set contents
+    selection.selectedNodeIds.value.size,
+    selection.selectedConnectionIds.value.size,
   ]);
 
-  const setActiveWorkflow = useCallback((id: string | null, name: string | null) => {
-    setState(prev => ({
-      ...prev,
-      activeWorkflow: { id, name },
-    }));
-  }, []);
-
-  const setSelection = useCallback((nodeIds: string[], connectionIds: string[]) => {
-    setState(prev => ({
-      ...prev,
-      selection: { nodeIds, connectionIds },
-    }));
-  }, []);
-
-  const selectNodes = useCallback((nodeIds: string[], replace = true) => {
-    setState(prev => ({
-      ...prev,
-      selection: {
-        nodeIds: replace ? nodeIds : [...new Set([...prev.selection.nodeIds, ...nodeIds])],
-        connectionIds: replace ? [] : prev.selection.connectionIds,
-      },
-    }));
-  }, []);
-
-  const selectConnections = useCallback((connectionIds: string[], replace = true) => {
-    setState(prev => ({
-      ...prev,
-      selection: {
-        nodeIds: replace ? [] : prev.selection.nodeIds,
-        connectionIds: replace ? connectionIds : [...new Set([...prev.selection.connectionIds, ...connectionIds])],
-      },
-    }));
-  }, []);
-
-  const setSelectedNode = useCallback((id: string | null, name: string | null, type: string | null) => {
-    setState(prev => ({
-      ...prev,
-      selectedNode: { id, name, type },
-    }));
-  }, []);
-
-  return (
-    <UIStateContext.Provider
-      value={{
-        state,
-        setActiveWorkflow,
-        setSelection,
-        selectNodes,
-        selectConnections,
-        setSelectedNode,
-      }}
-    >
-      {children}
-    </UIStateContext.Provider>
-  );
-}
-
-export function useUIState() {
-  const context = useContext(UIStateContext);
-  if (!context) {
-    throw new Error('useUIState must be used within UIStateProvider');
-  }
-  return context;
+  return <>{children}</>;
 }

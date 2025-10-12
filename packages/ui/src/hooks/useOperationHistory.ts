@@ -228,6 +228,12 @@ function operationToPatch(
       };
     }
 
+    // Navigation/read-only commands - silently ignore (they don't mutate workflow)
+    const navigationCommands = ['select_nodes', 'select_all_nodes', 'get_workflow', 'get_selected_nodes', 'get_node_parameters'];
+    if (navigationCommands.includes(tool)) {
+      return null;
+    }
+
     // Unknown operation - this is now an error since non-mutating ops go to /commands WS
     console.warn('[Operation History] Unknown mutating tool:', tool);
     return null;
