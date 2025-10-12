@@ -48,22 +48,10 @@ const servers: DevServer[] = [
     color: COLORS.yellow,
   },
   {
-    name: "MCP:Executor",
-    cwd: path.join(import.meta.dir, "packages/mcp/executor"),
+    name: "Secrets",
+    cwd: path.join(import.meta.dir, "packages/secrets"),
     command: ["bun", "run", "dev"],
     color: COLORS.magenta,
-  },
-  {
-    name: "MCP:Flow",
-    cwd: path.join(import.meta.dir, "packages/mcp/flow-editor"),
-    command: ["bun", "run", "dev"],
-    color: COLORS.blue,
-  },
-  {
-    name: "MCP:Node",
-    cwd: path.join(import.meta.dir, "packages/mcp/node-editor"),
-    command: ["bun", "run", "dev"],
-    color: COLORS.red,
   },
 ];
 

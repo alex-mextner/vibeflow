@@ -7,6 +7,7 @@ import type { ServerWebSocket } from "bun";
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 const DB_PATH = process.env.DB_PATH || "./data/database.db";
+const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:7576";
 
 // Initialize database service
 const dbService = new ConfigDatabase(DB_PATH);
@@ -41,59 +42,6 @@ const gitService = new GitService(gitRoot);
 
 // Load all configs on startup
 await manager.loadAll();
-
-// Load node descriptions for providing defaults
-// Import NodeLoader and builtin nodes from core package
-const { NodeLoader } = await import('../core/src/engine/node-loader.ts');
-const {
-  Code,
-  HttpRequest,
-  If,
-  Markdown,
-  SplitInBatches,
-  SplitOut,
-  Switch,
-  Telegram,
-  Wait,
-  Webhook,
-} = await import('../core/src/index.ts');
-
-// Import LangChain nodes
-const {
-  Agent,
-  DocumentDefaultDataLoader,
-  EmbeddingsHuggingFaceInference,
-  OpenRouterLlm,
-  OutputParserStructured,
-  TextSplitterCharacterTextSplitter,
-  VectorStoreInMemory,
-} = await import('../core/contrib/nodes/langchain/index.ts');
-
-// Build builtin node registry
-const builtinNodes = {
-  "n8n-nodes-base.wait": Wait,
-  "n8n-nodes-base.if": If,
-  "n8n-nodes-base.code": Code,
-  "n8n-nodes-base.httpRequest": HttpRequest,
-  "n8n-nodes-base.switch": Switch,
-  "n8n-nodes-base.splitOut": SplitOut,
-  "n8n-nodes-base.webhook": Webhook,
-  "n8n-nodes-base.telegram": Telegram,
-  "n8n-nodes-base.markdown": Markdown,
-  "n8n-nodes-base.splitInBatches": SplitInBatches,
-  "@n8n/n8n-nodes-langchain.lmChatOpenRouter": OpenRouterLlm,
-  "@n8n/n8n-nodes-langchain.agent": Agent,
-  "@n8n/n8n-nodes-langchain.outputParserStructured": OutputParserStructured,
-  "@n8n/n8n-nodes-langchain.documentDefaultDataLoader": DocumentDefaultDataLoader,
-  "@n8n/n8n-nodes-langchain.vectorStoreInMemory": VectorStoreInMemory,
-  "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference": EmbeddingsHuggingFaceInference,
-  "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter": TextSplitterCharacterTextSplitter,
-};
-
-const nodeLoader = new NodeLoader(gitRoot);
-const { registry: nodeRegistry } = await nodeLoader.loadExternalNodes(builtinNodes);
-
-console.log(`📦 Loaded ${Object.keys(nodeRegistry).length} node types for defaults`);
 
 // WebSocket clients with their subscribed workflow IDs
 const clients = new Map<ServerWebSocket, Set<string>>();
@@ -887,39 +835,23 @@ const server = Bun.serve({
       }
     }
 
-    // GET /nodes/:nodeType/defaults - get default parameters for a node type
+    // GET /nodes/:nodeType/defaults - proxy to Core API for node defaults
     const nodeDefaultsMatch = url.pathname.match(/^\/nodes\/([^/]+)\/defaults$/);
     if (nodeDefaultsMatch && method === "GET") {
-      const nodeType = decodeURIComponent(nodeDefaultsMatch[1] || '');
-      const NodeClass = nodeRegistry[nodeType];
-
-      if (!NodeClass) {
-        return jsonResponse({ error: `Node type '${nodeType}' not found` }, 404);
-      }
-
       try {
-        const instance = new NodeClass();
-        const description = instance.description;
+        const nodeType = decodeURIComponent(nodeDefaultsMatch[1] || '');
+        const response = await fetch(`${CORE_API_URL}/nodes/${encodeURIComponent(nodeType)}/defaults`);
 
-        // Extract default values from properties
-        const defaults: Record<string, any> = {};
-
-        if (description?.properties) {
-          for (const prop of description.properties) {
-            if (prop.default !== undefined) {
-              defaults[prop.name] = prop.default;
-            }
-          }
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({ error: response.statusText }));
+          return jsonResponse(errorData, response.status);
         }
 
-        return jsonResponse({
-          nodeType,
-          defaults,
-          properties: description?.properties || [],
-        });
+        const data = await response.json();
+        return jsonResponse(data);
       } catch (error) {
         return jsonResponse({
-          error: `Failed to get defaults: ${error instanceof Error ? error.message : String(error)}`
+          error: `Failed to get node defaults from Core: ${error instanceof Error ? error.message : String(error)}`
         }, 500);
       }
     }
