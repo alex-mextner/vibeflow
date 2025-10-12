@@ -357,16 +357,23 @@ export function AIChat({
     setInput('');
     setIsLoading(true);
 
-    // Create assistant message placeholder
+    // Assistant message will be created on first content
     const assistantId = (Date.now() + 1).toString();
-    const assistantMessage: Message = {
-      id: assistantId,
-      role: 'assistant',
-      content: '',
-      timestamp: new Date(),
-      toolCalls: [],
+    let assistantMessageCreated = false;
+
+    const ensureAssistantMessage = () => {
+      if (!assistantMessageCreated) {
+        assistantMessageCreated = true;
+        const assistantMessage: Message = {
+          id: assistantId,
+          role: 'assistant',
+          content: '',
+          timestamp: new Date(),
+          toolCalls: [],
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+      }
     };
-    setMessages(prev => [...prev, assistantMessage]);
 
     try {
       // Create abort controller for this request
@@ -421,6 +428,7 @@ export function AIChat({
 
               if (currentEvent === 'token') {
                 // Text token from Claude
+                ensureAssistantMessage();
                 setMessages(prev => prev.map(msg =>
                   msg.id === assistantId
                     ? { ...msg, content: msg.content + data.text }
@@ -431,6 +439,7 @@ export function AIChat({
                 console.log('[AIChat] Tool started:', data.tool);
               } else if (currentEvent === 'tool_call') {
                 // Tool being called
+                ensureAssistantMessage();
                 setMessages(prev => prev.map(msg =>
                   msg.id === assistantId
                     ? {
@@ -489,6 +498,7 @@ export function AIChat({
       }
 
     } catch (error: any) {
+      ensureAssistantMessage();
       if (error.name === 'AbortError') {
         // Request was cancelled
         setMessages(prev => prev.map(msg =>
