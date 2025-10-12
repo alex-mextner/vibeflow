@@ -1,15 +1,16 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
-import { HiOutlineMapPin } from "react-icons/hi2";
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { useNavigate } from "react-router-dom";
+import { HiOutlineMapPin } from "react-icons/hi2";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { Button } from "../ui/button";
-import { InlineEdit } from "../ui/inline-edit";
-import { createNodePatch } from "@/utils/patchWorkflow";
-import type { useLocalHistory } from "@/hooks/useLocalHistory";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { configApi, type N8nWorkflow } from "@/api/config";
+import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
+import type { useLocalHistory } from "@/hooks/useLocalHistory";
+import { getAllNodeOutputs, getExecutedNodes } from "@/utils/executionContext";
+import { createNodePatch } from "@/utils/patchWorkflow";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,12 +21,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
+import { Button } from "../ui/button";
+import { InlineEdit } from "../ui/inline-edit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { ExpressionEditor, type ExecutionContextData } from "./ExpressionEditor";
-import { getExecutedNodes, getPrevNodeOutput, getAllNodeOutputs } from "@/utils/executionContext";
-import { CONFIG_API_URL, CORE_API_URL } from "@/config/api";
+import { type ExecutionContextData, ExpressionEditor } from "./ExpressionEditor";
 import { FilterParameter } from "./FilterParameter";
-import { configApi, type N8nWorkflow } from "@/api/config";
 import "./NodeEditor.css";
 
 // Workflow selector component for ExecuteWorkflow node
@@ -191,6 +191,7 @@ const ParameterForm: React.FC<ParameterFormProps> = ({
           {/* eslint-disable-next-line react/no-danger */}
           <div
             className={`text-xs p-3 rounded ${isDark ? "bg-blue-900/20 text-blue-300 border border-blue-800" : "bg-blue-50 text-blue-700 border border-blue-200"} [&_a]:underline [&_a]:font-medium ${isDark ? "[&_a]:text-blue-400 [&_a]:hover:text-blue-300" : "[&_a]:text-blue-600 [&_a]:hover:text-blue-800"}`}
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: no user content
             dangerouslySetInnerHTML={{ __html: property.displayName || "" }}
           />
         </div>
@@ -950,7 +951,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     if (!node || !workflow) return undefined;
 
     // Use node.input directly - it contains INPUT of current node = OUTPUT of previous node
-    let prevNodeOutput: Record<string, any> | undefined = undefined;
+    let prevNodeOutput: Record<string, any> | undefined;
 
     // Extract prevNodeOutput from node.input
     if (node.input && Array.isArray(node.input)) {
