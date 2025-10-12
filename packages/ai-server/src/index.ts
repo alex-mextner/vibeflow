@@ -18,7 +18,10 @@ if (!ANTHROPIC_API_KEY) {
   process.exit(1);
 }
 
-const anthropic = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
+const anthropic = new Anthropic({
+  apiKey: ANTHROPIC_API_KEY,
+  baseURL: 'https://api.z.ai/api/anthropic',
+});
 const db = new ChatDatabase(DB_PATH);
 
 // MCP clients for VibeFlow tools
@@ -311,7 +314,7 @@ async function handleChatSSE(req: Request): Promise<Response> {
           let response;
           try {
             response = await anthropic.messages.create({
-              model: 'claude-3-5-sonnet-20241022',
+              model: 'glm-4.6',
               max_tokens: 4096,
               system: systemMessage,
               messages: conversationMessages as any,
