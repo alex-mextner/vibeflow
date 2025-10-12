@@ -18,6 +18,17 @@ export class FlowManager {
   }
 
   /**
+   * Generate headers for API requests
+   * Includes X-Change-Source: ai to mark changes as coming from AI
+   */
+  private getHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'X-Change-Source': 'ai',
+    };
+  }
+
+  /**
    * Create a new workflow
    */
   async createWorkflow(name: string, settings?: Record<string, any>): Promise<{ id: string; workflow: N8nWorkflow }> {
@@ -33,7 +44,7 @@ export class FlowManager {
 
     const response = await fetch(`${this.configApiUrl}/configs`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify(workflow),
     });
 
@@ -65,7 +76,7 @@ export class FlowManager {
   async updateWorkflow(id: string, partial: Partial<N8nWorkflow>): Promise<N8nWorkflow> {
     const response = await fetch(`${this.configApiUrl}/configs/${id}?partial=true`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify(partial),
     });
 
@@ -131,7 +142,7 @@ export class FlowManager {
 
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify(newNode),
     });
 
@@ -164,7 +175,7 @@ export class FlowManager {
   async moveNode(workflowId: string, nodeId: string, position: [number, number]): Promise<{ success: boolean }> {
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ position }),
     });
 
@@ -190,7 +201,7 @@ export class FlowManager {
 
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ nodes: positionUpdates }),
     });
 
@@ -207,7 +218,7 @@ export class FlowManager {
   async renameNode(workflowId: string, nodeId: string, newName: string): Promise<{ success: boolean }> {
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ name: newName }),
     });
 
@@ -242,7 +253,7 @@ export class FlowManager {
 
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify(newNode),
     });
 
@@ -268,7 +279,7 @@ export class FlowManager {
     const encodedTarget = encodeURIComponent(target);
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/edges/${encodedSource}/${encodedTarget}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({
         outputIndex: sourceIndex,
         inputIndex: targetIndex,
@@ -357,7 +368,7 @@ export class FlowManager {
 
       const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.getHeaders(),
         body: JSON.stringify({ nodes: positionUpdates }),
       });
 

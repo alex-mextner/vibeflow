@@ -10,11 +10,13 @@ interface UseWorkflowHistoryOptions {
   workflowId: string;
 }
 
+export type HistorySource = 'local' | 'remote' | 'commit' | 'external' | 'ai' | 'git';
+
 export interface HistoryEntry {
   id: string;
   timestamp: number;
   description?: string;
-  source?: string;
+  source?: HistorySource;
   author?: string;
   snapshot: {
     nodes?: any[];

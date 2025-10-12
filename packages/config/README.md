@@ -370,6 +370,294 @@ bunx prettier --write .
 2. **Circular dependency detection** may block valid loops in some edge cases
 3. **Node name vs ID** - connections use node **name**, not ID (n8n spec)
 
+## Architecture Diagram
+
+```plaintext
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                         VIBEFLOW CONFIG SERVER                                 ║
+║                          (packages/config/index.ts)                            ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                              HTTP/WebSocket Server                              │
+│                                (Bun.serve)                                      │
+└──────────────────────┬──────────────────────────────────────────────────────────┘
+                       │
+                       ├─── HTTP API Endpoints ─—──┐
+                       │                           │
+    ┌──────────────────┼───────────────────────────┼──────────────────────────┐
+    │                  │                           │                          │
+    ▼                  ▼                           ▼                          ▼
+┌─────────┐     ┌─────────┐              ┌──────────────┐          ┌──────────────┐
+│ POST    │     │ PATCH   │              │ POST/DELETE  │          │ GET/POST     │
+│ /nodes  │     │ /nodes  │              │ /edges       │          │ /history     │
+└────┬────┘     └────┬────┘              └──────┬───────┘          └──────┬───────┘
+     │               │                          │                         │
+     │  1. setPendingDescription("Added X")     │                         │
+     │  ┌───────────┴──────────────────────—────┴─────┐                   │
+     │  │                                             │                   │
+     │  ▼                                             ▼                   │
+     │  ╔══════════════════════════════════════════════════╗              │
+     │  ║  getHistoryWatcher(workflowId)                   ║              │
+     │  ║  ────────────────────────────────────────────    ║              │
+     │  ║  Returns WorkflowHistoryWatcher instance         ║              │
+     │  ║  One watcher per workflow (stored in Map)        ║              │
+     │  ╚═══════════════════════╤══════════════════════════╝              │
+     │                          │                                         │
+     │  2. manager.addNode() ───┼───> Writes to file                      │
+     │                          │                                         │
+     └──────────────────────────┼─────────────────────────────────────────┘
+                                │
+                                ▼
+        ┌───────────────────────────────────────────────────────────┐
+        │           ConfigManager (config-manager.ts)               │
+        │  ─────────────────────────────────────────────────────    │
+        │  • Read/Write workflow JSON files                         │
+        │  • File watcher (fs.watch) with throttling                │
+        │  • In-memory workflow cache                               │
+        │  • Notify watchers on file changes                        │
+        └─────┬──────────────────────────────┬──────────────────────┘
+              │                              │
+              │ Writes to                    │ File change detected
+              │ ./configs/workflow-1.json    │ (throttled 500ms)
+              │                              │
+              ▼                              ▼
+        ┌──────────┐              ┌──────────────────────────────┐
+        │ File     │              │ manager.watch(workflowId,    │
+        │ System   │              │   callback)                  │
+        └──────────┘              └──────────┬───────────────────┘
+                                             │
+                      3. Triggers watcher    │
+                         callback ───────────┘
+                                             │
+                                             ▼
+        ╔═══════════════════════════════════════════════════════════════════╗
+        ║        WorkflowHistoryWatcher (workflow-history-watcher.ts)       ║
+        ║  ─────────────────────────────────────────────────────────────    ║
+        ║                                                                   ║
+        ║  State per workflow:                                              ║
+        ║  • pendingDescription: string | null                              ║
+        ║  • previousWorkflow: N8nWorkflow | null                           ║
+        ║  • skipHistorySaveUntil: number | null                            ║
+        ║  • processingQueue: Promise<void>  ◄─── QUEUE!                    ║
+        ║  • isProcessing: boolean                                          ║
+        ║                                                                   ║
+        ║  Methods:                                                         ║
+        ║  ┌────────────────────────────────────────────────────────┐       ║
+        ║  │ handleWorkflowChange(workflow)                         │       ║
+        ║  │   ↓                                                    │       ║
+        ║  │   Add to queue (sequential processing)                 │       ║
+        ║  │   ↓                                                    │       ║
+        ║  │   processWorkflowChange(workflow) {                    │       ║
+        ║  │     ┌─ Check: skipHistorySaveUntil?                    │       ║
+        ║  │     │    YES → Skip, update cache, return              │       ║
+        ║  │     │    NO  → Continue                                │       ║
+        ║  │     ├─ Determine source:                               │       ║
+        ║  │     │    pendingDescription exists? → 'local'          │       ║
+        ║  │     │    pendingDescription null?   → 'external'       │       ║
+        ║  │     ├─ Get description:                                │       ║
+        ║  │     │    pendingDescription OR auto-generate           │       ║
+        ║  │     ├─ Save to DB (with deduplication)                 │       ║
+        ║  │     ├─ Update cursor position                          │       ║
+        ║  │     └─ Clear pendingDescription                        │       ║
+        ║  │   }                                                    │       ║
+        ║  └────────────────────────────────────────────────────────┘       ║
+        ╚═══════════════════════════╤═══════════════════════════════════════╝
+                                    │
+                                    │ 4. Save to history
+                                    │
+                                    ▼
+        ┌───────────────────────────────────────────────────────────────────┐
+        │              ConfigDatabase (database.ts)                         │
+        │  ─────────────────────────────────────────────────────────────    │
+        │                                                                   │
+        │  Tables:                                                          │
+        │  • workflows                                                      │
+        │    - id, name, active, current_history_id                         │
+        │  • workflow_history                                               │
+        │    - id, workflow_id, hash, content_json,                         │
+        │      source, commit_message, created_at                           │
+        │                                                                   │
+        │  Methods:                                                         │
+        │  • addHistoryVersion(workflowId, content, source, description)    │
+        │    ├─ Calculate SHA-256 hash                                      │
+        │    ├─ Check duplicate by hash (return null if duplicate)          │
+        │    └─ Insert new version                                          │
+        │  • setCurrentHistoryPosition(workflowId, versionId)               │
+        │  • getHistoryVersions(workflowId)                                 │
+        │  • getHistoryVersion(versionId)                                   │
+        │                                                                   │
+        └────────────────────────────────┬──────────────────────────────────┘
+                                         │
+                                         ▼
+                                ┌────────────────┐
+                                │ SQLite DB      │
+                                │ database.db    │
+                                └────────────────┘
+
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                        WORKFLOW CHANGE FLOW (Local)                           ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+    Frontend                Config Server                WorkflowHistoryWatcher
+       │                          │                              │
+       │ POST /nodes {name:"X"}   │                              │
+       ├─────────────────────────>│                              │
+       │                          │ getHistoryWatcher("wf-1")    │
+       │                          ├─────────────────────────────>│
+       │                          │                              │
+       │                          │ watcher.setPendingDescription│
+       │                          │         ("Added X")          │
+       │                          ├─────────────────────────────>│
+       │                          │                              │ pendingDescription = "Added X"
+       │                          │ manager.addNode()            │
+       │                          │ (writes file)                │
+       │                          ├─────────────┐                │
+       │                          │             │                │
+       │                          │             │ File change    │
+       │                          │             └───────────────>│
+       │                          │                              │
+       │                          │     watcher.handleWorkflowChange()
+       │                          │<─────────────────────────────┤
+       │                          │                              │
+       │                          │                              │ ┌─ Add to queue
+       │                          │                              │ │
+       │                          │                              │ ├─ processWorkflowChange()
+       │                          │                              │ │  • source = 'local'
+       │                          │                              │ │  • description = "Added X"
+       │                          │                              │ │  • db.addHistoryVersion()
+       │                          │                              │ │  • clear pendingDescription
+       │                          │                              │ └─ Done
+       │                          │                              │
+       │<─────────────────────────┤                              │
+       │   Response {node}        │                              │
+       │                          │                              │
+
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                      WORKFLOW CHANGE FLOW (External - Git)                    ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+    Git/Editor              ConfigManager             WorkflowHistoryWatcher
+       │                          │                              │
+       │ Edit workflow-1.json     │                              │
+       │ (outside browser)        │                              │
+       ├─────────────────────────>│                              │
+       │                          │                              │
+       │                          │ fs.watch detects change      │
+       │                          │ (throttled 500ms)            │
+       │                          │                              │
+       │                          │ Trigger watcher callback     │
+       │                          ├─────────────────────────────>│
+       │                          │                              │
+       │                          │                              │ ┌─ Add to queue
+       │                          │                              │ │
+       │                          │                              │ ├─ processWorkflowChange()
+       │                          │                              │ │  • pendingDescription = null
+       │                          │                              │ │  • source = 'external'
+       │                          │                              │ │  • description = generateWorkflowChangeDescription()
+       │                          │                              │ │     → "Added Node3" (auto-generated)
+       │                          │                              │ │  • db.addHistoryVersion()
+       │                          │                              │ └─ Done
+       │                          │                              │
+
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                         WORKFLOW HISTORY MAP                                  ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+    historyWatchers: Map<string, WorkflowHistoryWatcher>
+    ┌──────────────────────────────────────────────────────────┐
+    │                                                          │
+    │  "workflow-1" ──> WorkflowHistoryWatcher {               │
+    │                     workflowId: "workflow-1"             │
+    │                     pendingDescription: null             │
+    │                     processingQueue: Promise<void>       │◄─ QUEUE
+    │                     isProcessing: false                  │
+    │                   }                                      │
+    │                                                          │
+    │  "workflow-2" ──> WorkflowHistoryWatcher {               │
+    │                     workflowId: "workflow-2"             │
+    │                     pendingDescription: "Moved Node1"    │
+    │                     processingQueue: Promise<void>       │◄─ QUEUE
+    │                     isProcessing: true                   │
+    │                   }                                      │
+    │                                                          │
+    │  "workflow-3" ──> WorkflowHistoryWatcher {               │
+    │                     workflowId: "workflow-3"             │
+    │                     pendingDescription: null             │
+    │                     processingQueue: Promise<void>       │◄─ QUEUE
+    │                     isProcessing: false                  │
+    │                   }                                      │
+    │                                                          │
+    └──────────────────────────────────────────────────────────┘
+
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                        UNDO/REDO FLOW                                         ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+    Frontend                Config Server                WorkflowHistoryWatcher
+       │                          │                              │
+       │ POST /history/undo       │                              │
+       ├─────────────────────────>│                              │
+       │                          │                              │
+       │                          │ watcher.skipHistoryUntil()   │
+       │                          │ (Date.now() + 500)           │
+       │                          ├─────────────────────────────>│
+       │                          │                              │ skipHistorySaveUntil = 1234567890
+       │                          │                              │
+       │                          │ manager.write(oldVersion)    │
+       │                          │ (triggers file watcher)      │
+       │                          ├─────────────┐                │
+       │                          │             └───────────────>│
+       │                          │                              │
+       │                          │                              │ ┌─ processWorkflowChange()
+       │                          │                              │ │  • shouldSkipHistory() = true
+       │                          │                              │ │  • Skip save
+       │                          │                              │ │  • Update cache
+       │                          │                              │ └─ Return early
+       │                          │                              │
+       │<─────────────────────────┤                              │
+       │   Response {success}     │                              │
+       │                          │                              │
+
+
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                         KEY COMPONENTS                                        ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ConfigManager                                                               │
+│ • File I/O (read/write JSON)                                                │
+│ • File watching with throttling                                             │
+│ • In-memory cache                                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ WorkflowHistoryWatcher (ONE PER WORKFLOW)                                   │
+│ • Sequential processing queue ◄─────── PREVENTS RACE CONDITIONS             │
+│ • Pending description tracking                                              │
+│ • Source detection (local vs external)                                      │
+│ • Auto-description generation                                               │
+│ • Undo/redo skip logic                                                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ConfigDatabase                                                              │
+│ • SQLite storage                                                            │
+│ • SHA-256 hash deduplication                                                │
+│ • History versioning with cursor                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GitService                                                                  │
+│ • Git integration (not shown in diagrams)                                   │
+│ • Commit tracking                                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
 ## License
 
 Licensed under Elastic License 2.0. See [LICENSE](../../LICENSE) for details.

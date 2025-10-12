@@ -20,6 +20,17 @@ export class NodeManager {
   }
 
   /**
+   * Generate headers for API requests
+   * Includes X-Change-Source: ai to mark changes as coming from AI
+   */
+  private getHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'X-Change-Source': 'ai',
+    };
+  }
+
+  /**
    * Get node code (jsCode parameter for Code nodes)
    */
   async getNodeCode(workflowId: string, nodeId: string): Promise<{ jsCode: string }> {
@@ -53,7 +64,7 @@ export class NodeManager {
 
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ parameters: updatedParams }),
     });
 
@@ -99,7 +110,7 @@ export class NodeManager {
 
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ parameters: updatedParams }),
     });
 
@@ -139,7 +150,7 @@ export class NodeManager {
     // Save workflow with partial=true
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ pinData: updatedPinData }),
     });
 
@@ -180,7 +191,7 @@ export class NodeManager {
     // Save workflow
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}?partial=true`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ pinData: updatedPinData }),
     });
 

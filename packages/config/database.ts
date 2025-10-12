@@ -23,7 +23,7 @@ interface WorkflowRecord {
   updated_at: number; // seconds
 }
 
-export type HistorySource = 'local' | 'remote' | 'commit';
+export type HistorySource = 'local' | 'remote' | 'commit' | 'external' | 'ai';
 
 export interface HistoryVersion {
   id: number;
@@ -195,13 +195,14 @@ export class ConfigDatabase {
     const contentStr = JSON.stringify(workflowContent);
     const hash = this.calculateHash(workflowContent);
 
-    console.log(`[DB] Checking duplicate: workflowId=${workflowId}, hash=${hash.slice(0, 12)}`);
+    console.log(`[DB] Checking duplicate: workflowId=${workflowId}, hash=${hash.slice(0, 12)}, source=${source}, description="${commitMessage}"`);
 
     // Check for duplicate by hash
     const isDuplicate = this.checkDuplicateHash(workflowId, hash);
     console.log(`[DB] checkDuplicateHash returned: ${isDuplicate}`);
 
     if (isDuplicate) {
+      console.log(`[DB] Skipping duplicate - same content already in history`);
       return null; // Duplicate
     }
 

@@ -2,6 +2,7 @@ import { ConfigManager } from "./config-manager";
 import { GitService } from "./git-service";
 import { ConfigDatabase } from "./database";
 import { NpmRegistryClient } from "./npm-registry";
+import { WorkflowHistoryWatcher } from "./workflow-history-watcher";
 import type { ServerWebSocket } from "bun";
 import type { N8nWorkflow } from "./types";
 import { join, resolve, relative } from 'node:path';
@@ -11,6 +12,9 @@ const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 const DB_PATH = process.env.DB_PATH || "./data/database.db";
 const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:7576";
+
+// Store WorkflowHistoryWatcher instances per workflow
+const historyWatchers = new Map<string, WorkflowHistoryWatcher>();
 
 /**
  * Deep merge objects with array merging by 'id' field
@@ -78,6 +82,30 @@ console.log(`💾 Config database initialized: ${DB_PATH}`);
 const npmRegistry = new NpmRegistryClient(DB_PATH);
 console.log(`📦 NPM registry initialized with cache`);
 
+/**
+ * Get or create WorkflowHistoryWatcher for a workflow
+ */
+function getHistoryWatcher(workflowId: string): WorkflowHistoryWatcher {
+  if (!historyWatchers.has(workflowId)) {
+    const workflow = manager.getWorkflow(workflowId);
+    const watcher = new WorkflowHistoryWatcher(workflowId, dbService, workflow);
+    historyWatchers.set(workflowId, watcher);
+  }
+  return historyWatchers.get(workflowId)!;
+}
+
+/**
+ * Determine change source from request headers
+ * X-Change-Source: 'ai' | 'local' (default: 'local')
+ */
+function getChangeSource(req: Request): 'local' | 'ai' {
+  const sourceHeader = req.headers.get('X-Change-Source');
+  if (sourceHeader === 'ai') {
+    return 'ai';
+  }
+  return 'local'; // Default to UI changes
+}
+
 // Find git repository root
 const findGitRoot = async (startPath: string): Promise<string> => {
   let currentPath = resolve(startPath);
@@ -105,10 +133,6 @@ const clients = new Map<ServerWebSocket, Set<string>>();
 
 // Cache previous workflow states to detect drawing-only changes
 const previousWorkflows = new Map<string, any>();
-
-// Skip history saving for undo/redo operations (file watcher will trigger but shouldn't save)
-// Map: workflowId -> timestamp when to resume saving
-const skipHistorySaveUntil = new Map<string, number>();
 
 // Track which workflows already have watchers set up (to avoid duplicate callbacks)
 const activeWatchers = new Set<string>();
@@ -410,9 +434,41 @@ const server = Bun.serve({
 
       if (method === "PATCH") {
         try {
-          const updates = await req.json();
-          const node = await manager.updateNode(workflowId, nodeId, updates);
-          return jsonResponse(node);
+          const updates = await req.json() as any;
+
+          // Generate description for this change
+          if (workflowId && nodeId) {
+            const workflow = manager.getWorkflow(workflowId);
+            const node = workflow?.nodes.find((n) => n.id === nodeId);
+
+            if (node) {
+              let description = `Modified "${node.name}"`;
+
+              // Detect specific changes
+              if ('position' in updates) {
+                description = `Moved "${node.name}"`;
+              } else if ('name' in updates) {
+                description = `Renamed "${node.name}" → "${updates.name}"`;
+              } else if ('parameters' in updates) {
+                // Check which parameter changed
+                if (updates.parameters?.jsCode !== undefined) {
+                  description = `Updated code in "${node.name}"`;
+                } else if (updates.parameters?.content !== undefined) {
+                  description = `Updated content in "${node.name}"`;
+                } else if (updates.parameters?.url !== undefined) {
+                  description = `Changed URL in "${node.name}"`;
+                }
+              }
+
+              // Set description BEFORE updating node
+              const watcher = getHistoryWatcher(workflowId);
+              const source = getChangeSource(req);
+              watcher.setPendingDescription(description, source);
+            }
+          }
+
+          const updatedNode = await manager.updateNode(workflowId!, nodeId!, updates);
+          return jsonResponse(updatedNode);
         } catch (error) {
           return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
         }
@@ -420,6 +476,19 @@ const server = Bun.serve({
 
       if (method === "DELETE") {
         try {
+          if (!workflowId || !nodeId) {
+            return jsonResponse({ error: 'Invalid workflow or node ID' }, 400);
+          }
+
+          // Get node name BEFORE deletion for description
+          const workflow = manager.getWorkflow(workflowId);
+          const node = workflow?.nodes.find((n) => n.id === nodeId);
+          if (node) {
+            const watcher = getHistoryWatcher(workflowId);
+            const source = getChangeSource(req);
+            watcher.setPendingDescription(`Deleted "${node.name}"`, source);
+          }
+
           await manager.deleteNode(workflowId, nodeId);
           return jsonResponse({ success: true });
         } catch (error) {
@@ -432,7 +501,19 @@ const server = Bun.serve({
     const createNodeMatch = url.pathname.match(/^\/configs\/([^/]+)\/nodes$/);
     if (createNodeMatch && method === "POST") {
       const workflowId = createNodeMatch[1];
-      const nodeData = await req.json();
+      if (!workflowId) {
+        return jsonResponse({ error: 'Invalid workflow ID' }, 400);
+      }
+
+      const nodeData = await req.json() as any;
+
+      // Set description BEFORE adding node (so watcher can read it)
+      if (nodeData?.name) {
+        const watcher = getHistoryWatcher(workflowId);
+        const source = getChangeSource(req);
+        watcher.setPendingDescription(`Added "${nodeData.name}"`, source);
+      }
+
       const node = await manager.addNode(workflowId, nodeData);
       return jsonResponse(node);
     }
@@ -442,9 +523,19 @@ const server = Bun.serve({
     if (edgeMatch) {
       const [, workflowId, fromNode, toNode] = edgeMatch.map(decodeURIComponent);
 
+      if (!workflowId || !fromNode || !toNode) {
+        return jsonResponse({ error: 'Invalid workflow or node names' }, 400);
+      }
+
       if (method === "POST") {
         try {
-          const { outputIndex, inputIndex } = await req.json();
+          const { outputIndex, inputIndex } = await req.json() as any;
+
+          // Set description BEFORE adding edge
+          const watcher = getHistoryWatcher(workflowId);
+          const source = getChangeSource(req);
+          watcher.setPendingDescription(`Connected ${fromNode} → ${toNode}`, source);
+
           await manager.addEdge(workflowId, fromNode, toNode, outputIndex, inputIndex);
           return jsonResponse({ success: true });
         } catch (error) {
@@ -453,6 +544,11 @@ const server = Bun.serve({
       }
 
       if (method === "DELETE") {
+        // Set description BEFORE deleting edge
+        const watcher = getHistoryWatcher(workflowId);
+        const source = getChangeSource(req);
+        watcher.setPendingDescription(`Disconnected ${fromNode} → ${toNode}`, source);
+
         await manager.deleteEdge(workflowId, fromNode, toNode);
         return jsonResponse({ success: true });
       }
@@ -761,7 +857,8 @@ const server = Bun.serve({
         await manager.write(workflowId, workflow);
 
         // Skip history saving for 500ms (undo shouldn't create new history entry)
-        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+        const watcher = getHistoryWatcher(workflowId);
+        watcher.skipHistoryUntil(Date.now() + 500);
 
         // Update cursor to point to previous version
         dbService.setCurrentHistoryPosition(workflowId, prevVersion.id);
@@ -852,7 +949,8 @@ const server = Bun.serve({
         await manager.write(workflowId, workflow);
 
         // Skip history saving for 500ms (redo shouldn't create new history entry)
-        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+        const watcher = getHistoryWatcher(workflowId);
+        watcher.skipHistoryUntil(Date.now() + 500);
 
         // Update cursor to point to next version
         dbService.setCurrentHistoryPosition(workflowId, nextVersion.id);
@@ -912,7 +1010,8 @@ const server = Bun.serve({
         const workflow = JSON.parse(entry.content_json);
 
         // Skip history saving for 500ms (restore shouldn't create new history entry)
-        skipHistorySaveUntil.set(workflowId, Date.now() + 500);
+        const watcher = getHistoryWatcher(workflowId);
+        watcher.skipHistoryUntil(Date.now() + 500);
 
         // Write workflow using manager (this will trigger file watcher and broadcast)
         await manager.write(workflowId, workflow);
@@ -1159,23 +1258,9 @@ const server = Bun.serve({
             const workflow = manager.getWorkflow(data.workflowId);
             const previousWorkflow = previousWorkflows.get(data.workflowId);
 
-            // 1. SAVE TO HISTORY (unless skip flag is set)
-            const skipUntil = skipHistorySaveUntil.get(data.workflowId);
-            const shouldSkipHistory = skipUntil && Date.now() < skipUntil;
-
-            if (!shouldSkipHistory) {
-              console.log(`[Watcher] Saving to history...`);
-              const versionId = dbService.addHistoryVersion(data.workflowId, workflow, "local");
-              console.log(`[Watcher] addHistoryVersion returned: ${versionId}`);
-
-              if (versionId !== null) {
-                // Update cursor to point to new version
-                dbService.setCurrentHistoryPosition(data.workflowId, versionId);
-                console.log(`[Watcher] Cursor updated to version ${versionId}`);
-              }
-            } else {
-              console.log(`[Watcher] Skipped history save (undo/redo flag)`);
-            }
+            // 1. SAVE TO HISTORY using WorkflowHistoryWatcher
+            const watcher = getHistoryWatcher(data.workflowId);
+            await watcher.handleWorkflowChange(workflow);
 
             // 2. UPDATE CACHE
             previousWorkflows.set(data.workflowId, workflow);

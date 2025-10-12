@@ -100,7 +100,7 @@
 				60
 			],
 			"parameters": {
-				"content": "пусто =)"
+				"content": "fdsfsfss"
 			}
 		},
 		{
@@ -117,35 +117,13 @@
 			}
 		},
 		{
-			"id": "node-1760271210730-x94r1wri0",
-			"name": "Note4",
+			"id": "node-1760279010254-ks3e551cd",
+			"name": "Эмоция1",
 			"type": "n8n-nodes-base.stickyNote",
 			"typeVersion": 1,
 			"position": [
-				750,
-				600
-			],
-			"parameters": {}
-		},
-		{
-			"id": "node-1760271208060-8pt3nq41a",
-			"name": "Note3",
-			"type": "n8n-nodes-base.stickyNote",
-			"typeVersion": 1,
-			"position": [
-				350,
-				400
-			],
-			"parameters": {}
-		},
-		{
-			"id": "node-1760271205390-2wm05ug5w",
-			"name": "Note2",
-			"type": "n8n-nodes-base.stickyNote",
-			"typeVersion": 1,
-			"position": [
-				800,
-				200
+				900,
+				360
 			],
 			"parameters": {}
 		}

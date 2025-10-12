@@ -44,14 +44,17 @@ export class ConfigManager {
 			const workflowId = filename.replace('.json', '');
 
 			if (eventType === 'change') {
+				console.log(`[ConfigManager] File change detected: ${filename}`);
 				// File was modified - use TRAILING THROTTLE (process last event every 500ms)
 				// Create throttled reload function for this workflow (if not exists)
 				if (!this.throttledReloads.has(workflowId)) {
 					const throttledFn = throttle(
 						async () => {
 							try {
+								console.log(`[ConfigManager] Reloading workflow from file: ${filename}`);
 								const workflow = await this.readFile(filePath);
 								this.workflows.set(workflow.id, workflow);
+								console.log(`[ConfigManager] Notifying watchers for: ${workflow.id}`);
 								// Notify watchers (will trigger history save in index.ts)
 								this.notifyWatchers(workflow.id);
 							} catch (err) {

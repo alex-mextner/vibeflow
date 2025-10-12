@@ -79,13 +79,6 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
 
             case "config-updated":
               // Specific workflow updated
-              console.log(`🔄 Workflow updated via WS: ${message.workflowId}`);
-              console.log(`  → Nodes: ${message.data?.nodes?.length || 0}, Connections:`, message.data?.connections);
-
-              // Get old data for comparison
-              const oldWorkflowData = queryClient.getQueryData(["workflow", message.workflowId]);
-              console.log(`  → Old connections:`, (oldWorkflowData as any)?.connections);
-
               // Update specific workflow cache - always create new object to trigger re-render
               queryClient.setQueryData(["workflow", message.workflowId], () => {
                 // Return a new object to ensure React Query detects the change
@@ -99,20 +92,16 @@ export function useConfigWebSocket(options: ConfigWebSocketOptions = {}) {
                   w.id === message.workflowId ? { ...message.data } : w
                 );
               });
-
-              console.log(`✅ Query cache updated for workflow: ${message.workflowId}`);
               break;
 
             case "git-status":
               // Git status update for specific workflow
-              console.log('📊 Git status received:', message.data);
               if (message.data.workflowId) {
                 // Update git status for specific workflow
                 queryClient.setQueryData(["git-status", message.data.workflowId], {
                   workflowId: message.data.workflowId,
                   hasChanges: message.data.hasChanges
                 });
-                console.log(`✅ Updated git status for workflow ${message.data.workflowId}: hasChanges=${message.data.hasChanges}`);
               } else {
                 // Legacy: global git status (fallback)
                 queryClient.setQueryData(["git-status"], message.data);

@@ -1324,7 +1324,6 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
 
             // Record patch to history
             const patch = createNodePatch(nodeId, "position", [startPos.x, startPos.y], [snappedX, snappedY]);
-            console.log("[FlowEditor] Creating position patch:", patch);
             localHistory.addPatch(patch);
 
             const response = await fetch(`${CONFIG_API_URL}/configs/${flowId}/nodes/${nodeId}`, {
@@ -2839,6 +2838,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
     [],
   );
 
+
   // Delete hotkeys: Backspace, Delete
   useHotkeys(
     "backspace,delete",
@@ -2886,6 +2886,12 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
   useHotkeys(
     "mod+c",
     (e) => {
+      // Don't prevent default if user has text selected (allow native copy)
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) {
+        return;
+      }
+
       e.preventDefault();
       handleCopy();
     },
@@ -3829,7 +3835,7 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({
       {!showAgentPanel && currentExecutionId && (
         <button
           onClick={() => setShowAgentPanel(true)}
-          className="fixed bottom-20 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium flex items-center gap-2"
+          className="fixed bottom-16 right-4 z-40 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-lg transition-colors text-sm font-medium flex items-center gap-2"
           title="Show Agent Iterations"
         >
           <span>🤖</span>

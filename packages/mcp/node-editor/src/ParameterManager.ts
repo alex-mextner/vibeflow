@@ -27,6 +27,17 @@ export class ParameterManager {
   }
 
   /**
+   * Generate headers for API requests
+   * Includes X-Change-Source: ai to mark changes as coming from AI
+   */
+  private getHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'X-Change-Source': 'ai',
+    };
+  }
+
+  /**
    * Get node parameters with defaults and schema
    */
   async getNodeParameters(
@@ -76,7 +87,7 @@ export class ParameterManager {
     // Update node
     const updateResponse = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ parameters: updatedParams }),
     });
 
@@ -98,7 +109,7 @@ export class ParameterManager {
   ): Promise<{ success: boolean }> {
     const response = await fetch(`${this.configApiUrl}/configs/${workflowId}/nodes/${nodeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.getHeaders(),
       body: JSON.stringify({ parameters }),
     });
 

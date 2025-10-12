@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -37,6 +37,13 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
   const { history, currentHistoryId, canUndo, canRedo, refreshHistory } = useWorkflowHistory({ workflowId });
   const [restoringId, setRestoringId] = useState<string | null>(null);
 
+  // Refresh history when panel opens
+  useEffect(() => {
+    if (open) {
+      refreshHistory();
+    }
+  }, [open, refreshHistory]);
+
   const handleRestore = async (entryId: string) => {
     setRestoringId(entryId);
     try {
@@ -59,7 +66,7 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={setOpen} modal={false}>
       <SheetTrigger asChild>
         <ToolbarButton>
           <HiOutlineClock className="w-5 h-5" />
@@ -87,6 +94,22 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
               const isGitCommit = entry.source === 'git';
               const canRestore = !isGitCommit && entry.snapshot;
 
+              // Source badge configuration
+              const sourceBadge = (() => {
+                switch (entry.source) {
+                  case 'ai':
+                    return { label: 'AI', className: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' };
+                  case 'external':
+                    return { label: 'External', className: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300' };
+                  case 'local':
+                    return { label: 'Editor', className: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' };
+                  case 'git':
+                    return { label: 'Git', className: 'bg-muted text-muted-foreground' };
+                  default:
+                    return null;
+                }
+              })();
+
               return (
                 <div
                   key={entry.id}
@@ -100,7 +123,7 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-medium">
                           {entry.description || "Flow change"}
                         </span>
@@ -109,9 +132,9 @@ export const WorkflowHistoryButton: React.FC<WorkflowHistoryButtonProps> = ({ wo
                             Current
                           </span>
                         )}
-                        {isGitCommit && (
-                          <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">
-                            Git
+                        {sourceBadge && (
+                          <span className={`text-xs px-2 py-0.5 rounded ${sourceBadge.className}`}>
+                            {sourceBadge.label}
                           </span>
                         )}
                       </div>

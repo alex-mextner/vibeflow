@@ -93,6 +93,22 @@ export const useLocalHistory = () => {
     setMaxIndex(-1);
   }, [patches]);
 
+  // Get all patches in history (for UI display)
+  const getAllPatches = useCallback((): Array<{ index: number; patch: LocalPatch; isCurrent: boolean }> => {
+    const result: Array<{ index: number; patch: LocalPatch; isCurrent: boolean }> = [];
+    for (let i = 0; i <= maxIndex; i++) {
+      const patch = patches.get(i);
+      if (patch) {
+        result.push({
+          index: i,
+          patch,
+          isCurrent: i === currentIndex,
+        });
+      }
+    }
+    return result.reverse(); // Most recent first
+  }, [patches, currentIndex, maxIndex]);
+
   return {
     addPatch,
     undo,
@@ -100,5 +116,8 @@ export const useLocalHistory = () => {
     canUndo,
     canRedo,
     clear,
+    getAllPatches,
+    currentIndex,
+    maxIndex,
   };
 };
