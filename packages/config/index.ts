@@ -3,6 +3,8 @@ import { GitService } from "./git-service";
 import { ConfigDatabase } from "./database";
 import { NpmRegistryClient } from "./npm-registry";
 import type { ServerWebSocket } from "bun";
+import { join, resolve, relative } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
@@ -19,10 +21,6 @@ console.log(`📦 NPM registry initialized with cache`);
 
 // Find git repository root
 const findGitRoot = async (startPath: string): Promise<string> => {
-  const { join } = await import('node:path');
-  const { existsSync } = await import('node:fs');
-  const { resolve } = await import('node:path');
-
   let currentPath = resolve(startPath);
   while (currentPath !== '/') {
     const gitPath = join(currentPath, '.git');
@@ -513,7 +511,6 @@ const server = Bun.serve({
         }>;
 
         // Get git commits for this workflow file
-        const { relative, resolve } = await import('node:path');
         const absoluteWorkflowPath = resolve(CONFIGS_DIR, `${workflowId}.json`);
         const relativeWorkflowPath = relative(gitRoot, absoluteWorkflowPath);
 
@@ -859,7 +856,6 @@ const server = Bun.serve({
     // Node Store API: GET /api/nodes/installed - List installed n8n packages
     if (url.pathname === "/api/nodes/installed" && method === "GET") {
       try {
-        const { join } = await import("node:path");
         const packageJsonPath = join(gitRoot, "packages", "core", "package.json");
         const file = Bun.file(packageJsonPath);
         const packageJson = await file.json();
@@ -921,7 +917,6 @@ const server = Bun.serve({
           return jsonResponse({ error: "Missing packageName" }, 400);
         }
 
-        const { join } = await import("node:path");
         const coreDir = join(gitRoot, "packages", "core");
 
         const proc = Bun.spawn(["bun", "add", packageName], {
@@ -960,7 +955,6 @@ const server = Bun.serve({
           return jsonResponse({ error: "Missing packageName" }, 400);
         }
 
-        const { join } = await import("node:path");
         const coreDir = join(gitRoot, "packages", "core");
 
         const proc = Bun.spawn(["bun", "remove", packageName], {
@@ -999,7 +993,6 @@ const server = Bun.serve({
           return jsonResponse({ error: "Missing packageName" }, 400);
         }
 
-        const { join } = await import("node:path");
         const coreDir = join(gitRoot, "packages", "core");
 
         // Remove and add to update

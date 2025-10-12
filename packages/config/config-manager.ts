@@ -1,6 +1,7 @@
 import type { N8nWorkflow, ValidationError, ValidationResult } from './types';
-import { readdir } from 'node:fs/promises';
+import { readdir, stat, unlink } from 'node:fs/promises';
 import { join, extname } from 'node:path';
+import { watch } from 'node:fs';
 import { generateUniqueId } from './id-generator';
 import { throttle } from 'lodash';
 
@@ -36,8 +37,7 @@ export class ConfigManager {
 	private async watchDirectory(): Promise<void> {
 		if (this.dirWatcher) return;
 
-		const fs = await import('node:fs');
-		this.dirWatcher = fs.watch(this.configDir, async (eventType, filename) => {
+		this.dirWatcher = watch(this.configDir, async (eventType, filename) => {
 			if (!filename || !filename.endsWith('.json')) return;
 
 			const filePath = join(this.configDir, filename);
@@ -117,14 +117,13 @@ export class ConfigManager {
 	}
 
 	async listWithMetadata(): Promise<Array<N8nWorkflow & { updatedAt?: number; createdAt?: number }>> {
-		const fs = await import('node:fs/promises');
 		const workflows = Array.from(this.workflows.values());
-		
+
 		const withMetadata = await Promise.all(
 			workflows.map(async (workflow) => {
 				const filePath = join(this.configDir, `${workflow.id}.json`);
 				try {
-					const stats = await fs.stat(filePath);
+					const stats = await stat(filePath);
 					return {
 						...workflow,
 						updatedAt: stats.mtimeMs,
@@ -136,7 +135,7 @@ export class ConfigManager {
 				}
 			})
 		);
-		
+
 		return withMetadata;
 	}
 
@@ -605,8 +604,7 @@ export class ConfigManager {
 
 		// Delete file
 		const filePath = join(this.configDir, `${id}.json`);
-		const fs = await import('node:fs/promises');
-		await fs.unlink(filePath);
+		await unlink(filePath);
 
 		console.log(`✅ Workflow deleted successfully: ${id}`);
 	}

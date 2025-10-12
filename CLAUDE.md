@@ -329,6 +329,40 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helveti
 
 This implementation provides a solid foundation for building a production-ready workflow automation platform with modern web technologies and AI capabilities.
 
+## Code Style
+
+### Dynamic Imports
+
+**IMPORTANT:** Avoid using dynamic `await import()` unless absolutely necessary.
+
+❌ **Bad - Unnecessary dynamic import:**
+```ts
+async function myFunction() {
+  const { join } = await import('node:path');
+  return join('a', 'b');
+}
+```
+
+✅ **Good - Static import at the top:**
+```ts
+import { join } from 'node:path';
+
+function myFunction() {
+  return join('a', 'b');
+}
+```
+
+**When dynamic imports ARE acceptable:**
+- Loading external plugins/nodes at runtime (e.g., NodeLoader loading npm packages)
+- Code splitting in frontend (lazy loading React components)
+- Platform-specific modules that may not exist
+
+**Why avoid dynamic imports:**
+- Harder to track dependencies and dead code
+- Breaks tree-shaking and bundler optimizations
+- Performance overhead (module resolution at runtime)
+- Type checking becomes less reliable
+
 ## Language
 
 **IMPORTANT:** All documentation, code comments, and UI text must be in **English only**. Russian is only allowed in direct communication with the user (chat messages).

@@ -41,7 +41,7 @@ import BottomToolbar from "./components/BottomToolbar";
 import { FlowEditorToolbar } from "./FlowEditorToolbar";
 import { DrawingLayer } from "../../components/drawing/DrawingLayer";
 import type { DrawingStroke, DrawingText, DrawingTool } from "../../types/drawings";
-import { useDrawingTool } from "../../hooks/useDrawingTool";
+import { useDrawingTool, COLOR_TO_STICKY_INDEX } from "../../hooks/useDrawingTool";
 import { SimpleContextMenu } from "./components/SimpleContextMenu";
 import { HotkeysDialog } from "./components/HotkeysDialog";
 import { ExtractToSubflowDialog } from "./components/ExtractToSubflowDialog";
@@ -682,9 +682,8 @@ export const FlowEditor: React.FC<FlowEditorProps> = ({ readonly = false, workfl
     // Generate unique name
     const name = generateUniqueNodeName("n8n-nodes-base.stickyNote", workflow.nodes);
 
-    // Get color from drawing tool state (import COLOR_TO_STICKY_INDEX)
+    // Get color from drawing tool state
     const { drawingColor } = useDrawingTool.getState();
-    const { COLOR_TO_STICKY_INDEX } = await import("@/hooks/useDrawingTool");
     const stickyColor = COLOR_TO_STICKY_INDEX[drawingColor] ?? 0;
 
     try {
