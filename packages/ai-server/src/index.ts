@@ -725,6 +725,26 @@ async function executeMCPTool(toolName: string, input: Record<string, unknown>):
   throw new Error(`No MCP client found for tool ${toolName}`);
 }
 
+// Graceful shutdown - close all MCP clients
+async function cleanup() {
+  console.log('\n🧹 Cleaning up MCP clients...');
+  for (const [name, client] of mcpClients.entries()) {
+    try {
+      await client.close();
+      console.log(`✅ Closed ${name}`);
+    } catch (error) {
+      console.error(`❌ Failed to close ${name}:`, error);
+    }
+  }
+  process.exit(0);
+}
+
+process.on('SIGINT', cleanup);
+process.on('SIGTERM', cleanup);
+process.on('exit', () => {
+  console.log('👋 AI Server stopped');
+});
+
 console.log(`🤖 AI Server running on http://localhost:${PORT}`);
 console.log(`   Chat (SSE): POST http://localhost:${PORT}/chat`);
 console.log(`   Sessions: GET/POST http://localhost:${PORT}/sessions`);
