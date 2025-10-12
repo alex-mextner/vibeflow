@@ -3,6 +3,7 @@
   "workspaces": {
     "": {
       "dependencies": {
+        "@brave/brave-search-mcp-server": "^2.0.54",
         "date-fns": "^4.1.0",
         "lodash": "^4.17.21",
       },
@@ -263,6 +264,8 @@
     "@babel/traverse": ["@babel/traverse@7.28.4", "", { "dependencies": { "@babel/code-frame": "^7.27.1", "@babel/generator": "^7.28.3", "@babel/helper-globals": "^7.28.0", "@babel/parser": "^7.28.4", "@babel/template": "^7.27.2", "@babel/types": "^7.28.4", "debug": "^4.3.1" } }, "sha512-YEzuboP2qvQavAcjgQNVgsvHIDv6ZpwXvcvjmyySP2DIMuByS/6ioU5G9pYrWHM6T2YDfc7xga9iNzYOs12CFQ=="],
 
     "@babel/types": ["@babel/types@7.28.4", "", { "dependencies": { "@babel/helper-string-parser": "^7.27.1", "@babel/helper-validator-identifier": "^7.27.1" } }, "sha512-bkFqkLhh3pMBUQQkpVgWDWq/lqzc2678eUyDlTBhRqhCHFguYYGM0Efga7tYk4TogG/3x0EEl66/OQ+WGbWB/Q=="],
+
+    "@brave/brave-search-mcp-server": ["@brave/brave-search-mcp-server@2.0.54", "", { "dependencies": { "@modelcontextprotocol/sdk": "1.18.2", "commander": "14.0.1", "dotenv": "17.2.3", "express": "5.1.0", "zod": "3.25.76" }, "bin": { "brave-search-mcp-server": "dist/index.js" } }, "sha512-eYCoBYC1rtUBMQFtbTmdDfloHFRnBzufmUx4jCelkMXSUACWVqK/PlFSu7xcf91wiPaLhX2JAIe2V8GVuxHaWg=="],
 
     "@brave/n8n-nodes-brave-search": ["@brave/n8n-nodes-brave-search@1.0.19", "", { "peerDependencies": { "n8n-workflow": "1.111.0" } }, "sha512-vGI5CRr7PRYFy3ae6jGsSSOSUeTAE2I7loTu4bi7B/YQNHaumZ80AwN1EyPx9K0Te8iIHR05P7kGXSNH/AgWqA=="],
 
@@ -1843,6 +1846,8 @@
     "zwitch": ["zwitch@2.0.4", "", {}, "sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A=="],
 
     "@anthropic-ai/sdk/@types/node": ["@types/node@18.19.130", "", { "dependencies": { "undici-types": "~5.26.4" } }, "sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg=="],
+
+    "@brave/brave-search-mcp-server/@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.18.2", "", { "dependencies": { "ajv": "^6.12.6", "content-type": "^1.0.5", "cors": "^2.8.5", "cross-spawn": "^7.0.5", "eventsource": "^3.0.2", "eventsource-parser": "^3.0.0", "express": "^5.0.1", "express-rate-limit": "^7.5.0", "pkce-challenge": "^5.0.0", "raw-body": "^3.0.0", "zod": "^3.23.8", "zod-to-json-schema": "^3.24.1" } }, "sha512-beedclIvFcCnPrYgHsylqiYJVJ/CI47Vyc4tY8no1/Li/O8U4BTlJfy6ZwxkYwx+Mx10nrgwSVrA7VBbhh4slg=="],
 
     "@browserbasehq/sdk/@types/node": ["@types/node@18.19.130", "", { "dependencies": { "undici-types": "~5.26.4" } }, "sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg=="],
 

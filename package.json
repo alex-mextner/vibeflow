@@ -30,6 +30,7 @@
     "bun": ">=1.0.0"
   },
   "dependencies": {
+    "@brave/brave-search-mcp-server": "^2.0.54",
     "date-fns": "^4.1.0",
     "lodash": "^4.17.21"
   },

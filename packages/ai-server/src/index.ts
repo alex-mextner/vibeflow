@@ -55,6 +55,12 @@ async function initMcpClients() {
       args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/ui/src/index.ts'],
       env: { AI_SERVER_URL: `http://localhost:${PORT}` },
     },
+    {
+      name: 'brave-search',
+      command: 'node',
+      args: ['/Users/ultra/xp/vibeflow/node_modules/.bin/brave-search-mcp-server'],
+      env: { BRAVE_API_KEY: process.env.BRAVE_API_KEY || '' },
+    },
   ];
 
   for (const server of servers) {
@@ -67,7 +73,7 @@ async function initMcpClients() {
       const transport = new StdioClientTransport({
         command: server.command,
         args: server.args,
-        env: { ...process.env, ...server.env },
+        env: { ...process.env, ...server.env } as unknown as Record<string, string>,
       });
 
       await client.connect(transport);
@@ -377,9 +383,14 @@ async function handleChatSSE(req: Request): Promise<Response> {
   // Build system prompt
   let systemMessage = 'You are a helpful AI assistant for VibeFlow workflow automation platform. ';
   systemMessage += 'IMPORTANT: Always respond in the same language as the user\'s message. ';
-  systemMessage += '\n\n**WEB TOOLS**: You have web_search (for searching) and web_fetch (for fetching specific URLs). ';
-  systemMessage += 'Use web_search to find current information, documentation, or answers. ';
-  systemMessage += 'Use web_fetch to analyze specific webpages or documentation pages. ';
+  systemMessage += '\n\n**WEB SEARCH**: You have brave_web_search tool for searching the internet. ';
+  systemMessage += 'CRITICAL: Brave Search is rate-limited - use ONLY ONE search per response. Make it count! ';
+  systemMessage += 'Use OR operator to search for alternatives in one query (e.g., "n8n documentation OR n8n tutorial"). ';
+  systemMessage += 'Choose the most specific and effective search query. Do NOT make multiple separate searches. ';
+  systemMessage += '\n\n**NEW WORKFLOWS**: ALWAYS ask user for confirmation before creating a new workflow, unless explicitly requested. ';
+  systemMessage += 'After creating a new workflow, IMMEDIATELY switch to it using set_active_workflow tool (with the workflow ID from create response). ';
+  systemMessage += '\n\n**AUTO LAYOUT**: ALWAYS ask user for confirmation before applying auto_layout tool, unless explicitly requested. ';
+  systemMessage += 'Auto layout will rearrange all nodes - users may want to preserve their manual positioning. ';
   systemMessage += '\n\n**WORKFLOW CONTEXT**: Use get_active_workflow tool to see which workflow is currently open in the UI. ';
   systemMessage += '\n\n**BATCH OPERATIONS**: Use move_nodes for multiple nodes at once. ';
   systemMessage += '\n\n**COMPLETION**: Never stop until the task is COMPLETELY finished. ';
@@ -391,55 +402,9 @@ async function handleChatSSE(req: Request): Promise<Response> {
     input_schema: tool.inputSchema,
   }));
 
-  // Add provider-defined tools: WebSearch and WebFetch
-  // These are provider-defined but still need standard tool format
-  anthropicTools.push({
-    name: 'web_search',
-    description: 'Search the web for current information. Returns search results with titles, URLs, and snippets.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          description: 'Search query'
-        },
-        allowed_domains: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional: Only search these domains'
-        },
-        blocked_domains: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional: Exclude these domains'
-        }
-      },
-      required: ['query']
-    }
-  });
-
-  anthropicTools.push({
-    name: 'web_fetch',
-    description: 'Fetch and analyze content from a specific webpage URL. Supports HTML pages and PDFs.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        url: {
-          type: 'string',
-          description: 'URL to fetch'
-        },
-        prompt: {
-          type: 'string',
-          description: 'Optional: Specific question or instruction for analyzing the content'
-        }
-      },
-      required: ['url']
-    }
-  });
-
-  console.log(`[Chat] Sending ${anthropicTools.length} tools to Anthropic (${mcpTools.size} MCP + WebSearch + WebFetch)`);
+  console.log(`[Chat] Sending ${anthropicTools.length} tools to Anthropic (${mcpTools.size} MCP tools including Brave Search)`);
   console.log('[Chat] First 3 MCP tools:', JSON.stringify(anthropicTools.slice(0, 3).map(t => ({ name: t.name, hasInputSchema: !!t.input_schema })), null, 2));
-  console.log('[Chat] Last 2 provider tools:', JSON.stringify(anthropicTools.slice(-2).map(t => ({ type: t.type, max_uses: t.max_uses })), null, 2));
+  console.log('[Chat] Last 2 MCP tools:', JSON.stringify(anthropicTools.slice(-2).map(t => ({ name: t.name, hasInputSchema: !!t.input_schema })), null, 2));
 
   // Find update_node_content specifically
   const updateNodeContentTool = anthropicTools.find(t => t.name === 'update_node_content');
@@ -488,10 +453,6 @@ async function handleChatSSE(req: Request): Promise<Response> {
               messages: conversationMessages as any,
               tools: anthropicTools.length > 0 ? anthropicTools : undefined,
               stream: true,
-            }, {
-              headers: {
-                'anthropic-beta': 'web-fetch-2025-09-10',
-              },
             });
           } catch (error) {
             console.error('[Chat] Error calling Anthropic API:', error);
@@ -591,22 +552,6 @@ async function handleChatSSE(req: Request): Promise<Response> {
 
           for (const toolUse of toolUses) {
             console.log(`[Chat] Processing tool call: ${toolUse.name}`);
-
-            // Check if this is a provider-defined tool (web_search, web_fetch)
-            // These are handled automatically by Claude API, not via MCP
-            const isProviderTool = toolUse.name === 'web_search' || toolUse.name === 'web_fetch';
-
-            if (isProviderTool) {
-              console.log(`[Chat] Skipping provider-defined tool: ${toolUse.name} (handled by Claude API)`);
-              // Provider tools are handled by Claude - results come in the stream
-              // We don't execute them via MCP, just log for transparency
-              send('tool_call', {
-                id: toolUse.id,
-                tool: toolUse.name,
-                input: toolUse.input,
-              });
-              continue;
-            }
 
             send('tool_call', {
               id: toolUse.id,
