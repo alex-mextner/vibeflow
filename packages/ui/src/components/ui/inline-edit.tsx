@@ -16,11 +16,12 @@ export function InlineEdit({
   onChange,
   className,
   placeholder = "Untitled",
-  minWidth = 100,
+  minWidth = 16,
   maxWidth = 600,
 }: InlineEditProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
+  const [width, setWidth] = useState(minWidth);
   const inputRef = useRef<HTMLInputElement>(null);
   const spanRef = useRef<HTMLSpanElement>(null);
 
@@ -35,12 +36,14 @@ export function InlineEdit({
     setEditValue(value);
   }, [value]);
 
-  // Calculate width based on content
-  const width = (() => {
-    if (!spanRef.current) return minWidth;
-    const measured = spanRef.current.offsetWidth + 16; // Add some padding
-    return Math.min(Math.max(measured, minWidth), maxWidth);
-  })();
+  // Recalculate width when content changes
+  useEffect(() => {
+    if (spanRef.current) {
+      const measured = spanRef.current.offsetWidth + 16; // Add some padding
+      const newWidth = Math.min(Math.max(measured, minWidth), maxWidth);
+      setWidth(newWidth);
+    }
+  }, [editValue, minWidth, maxWidth]);
 
   const handleClick = () => {
     setIsEditing(true);
