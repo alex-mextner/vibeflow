@@ -256,7 +256,13 @@ const server = Bun.serve({
         );
 
         for (const webhookNode of webhookNodes) {
-          const path = webhookNode.parameters?.path || "/";
+          const path = webhookNode.parameters?.path;
+
+          // Skip webhooks without path configured
+          if (!path || path.trim() === '') {
+            continue;
+          }
+
           const cleanPath = path.startsWith("/") ? path.slice(1) : path;
           const httpMethod = webhookNode.parameters?.httpMethod || "POST";
 
