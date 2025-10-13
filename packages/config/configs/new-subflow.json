@@ -44,6 +44,22 @@
 			},
 			"typeVersion": 1,
 			"id": "776af0f6-cd38-435b-acb4-ff412457bbfc"
+		},
+		{
+			"name": "Code 2",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				860,
+				-860
+			],
+			"parameters": {
+				"name": "Code",
+				"mode": "runOnceForAllItems",
+				"language": "javaScript",
+				"jsCode": "// Access items using $input.all()\n// Return items to pass to next node\nreturn {\n  json: {\n    a: 1,\n    b: 2,\n    c: 3\n  }\n}"
+			},
+			"typeVersion": 1,
+			"id": "38ee8eb5-7caf-41eb-918f-7b3011c58c7a"
 		}
 	],
 	"connections": {
@@ -62,7 +78,7 @@
 			"main": [
 				[
 					{
-						"node": "Code 1",
+						"node": "Code 2",
 						"type": "main",
 						"index": 0
 					}
@@ -73,6 +89,17 @@
 		"Code 1": {
 			"main": [
 				[]
+			]
+		},
+		"Code 2": {
+			"main": [
+				[
+					{
+						"node": "Code 1",
+						"type": "main",
+						"index": 0
+					}
+				]
 			]
 		}
 	},
