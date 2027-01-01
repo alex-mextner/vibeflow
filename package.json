@@ -1,6 +1,6 @@
 {
   "name": "vibeflow",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AI-Powered Workflow Automation Platform with n8n-compatible execution engine",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
