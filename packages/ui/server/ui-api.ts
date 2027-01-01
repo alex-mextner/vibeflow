@@ -23,6 +23,7 @@ const state: UIServerState = {
 
 // HTTP server using Bun
 const server = Bun.serve({
+  hostname: "127.0.0.1",
   port: 7574,
   fetch(req) {
     const url = new URL(req.url);
@@ -80,4 +81,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[UI API] Server running on http://localhost:${server.port}`);
+console.log(`[UI API] Server running at ${server.url}`);

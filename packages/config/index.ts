@@ -11,7 +11,8 @@ import { existsSync } from 'node:fs';
 const CONFIGS_DIR = process.env.CONFIGS_DIR || "./configs";
 const PORT = parseInt(process.env.PORT || "3000");
 const DB_PATH = process.env.DB_PATH || "./data/database.db";
-const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:7576";
+const devHostname = Bun.argv.includes("--loopback") ? "127.0.0.1" : undefined;
+const CORE_API_URL = process.env.CORE_API_URL || `http://${devHostname ?? "localhost"}:7576`;
 
 // Store WorkflowHistoryWatcher instances per workflow
 const historyWatchers = new Map<string, WorkflowHistoryWatcher>();
@@ -138,6 +139,7 @@ const previousWorkflows = new Map<string, any>();
 const activeWatchers = new Set<string>();
 
 const server = Bun.serve({
+  hostname: devHostname,
   port: PORT,
   idleTimeout: 30, // 30 seconds timeout for long-running requests
 
@@ -1367,7 +1369,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`🚀 Config server running on http://localhost:${PORT}`);
+console.log(`🚀 Config server listening on ${server.url}`);
 console.log(`📁 Configs directory: ${CONFIGS_DIR}`);
 console.log(`📄 Loaded workflows: ${manager.list().map(w => w.id).join(', ')}`);
-console.log(`🔌 WebSocket: ws://localhost:${PORT}/ws`);
+console.log(`🔌 WebSocket: ws://${server.url.host}/ws`);

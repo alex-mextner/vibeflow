@@ -19,10 +19,10 @@ Supports **managing multiple workflow configs** simultaneously.
 # Install dependencies (if not installed)
 bun install
 
-# Development with hot reload
+# Development with hot reload (listens on 127.0.0.1 only)
 bun dev
 
-# Production
+# Production (uses Bun's default bind address)
 bun start
 
 # With custom config directory

@@ -11,7 +11,8 @@ import { ChatDatabase } from './database';
 const PORT = parseInt(process.env.AI_SERVER_PORT || '7579');
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const DB_PATH = process.env.AI_DB_PATH || './data/ai-chat.db';
-const CONFIG_API_URL = process.env.CONFIG_API_URL || 'http://localhost:7575';
+const devHostname = Bun.argv.includes('--loopback') ? '127.0.0.1' : undefined;
+const CONFIG_API_URL = process.env.CONFIG_API_URL || `http://${devHostname ?? 'localhost'}:7575`;
 
 if (!ANTHROPIC_API_KEY) {
   console.error('❌ ANTHROPIC_API_KEY is required');
@@ -47,13 +48,15 @@ async function initMcpClients() {
       name: 'vibeflow-executor',
       command: 'bun',
       args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/executor/src/index.ts'],
-      env: { CONFIG_API_URL },
+      env: devHostname
+        ? { CONFIG_API_URL, CORE_API_URL: process.env.CORE_API_URL || `http://${devHostname}:7576` }
+        : { CONFIG_API_URL },
     },
     {
       name: 'vibeflow-ui',
       command: 'bun',
       args: ['run', '/Users/ultra/xp/vibeflow/packages/mcp/ui/src/index.ts'],
-      env: { AI_SERVER_URL: `http://localhost:${PORT}` },
+      env: { AI_SERVER_URL: `http://${devHostname ?? 'localhost'}:${PORT}` },
     },
     {
       name: 'brave-search',
@@ -145,6 +148,7 @@ function broadcastCommand(command: any) {
 }
 
 const server = Bun.serve<WebSocketData>({
+  hostname: devHostname,
   port: PORT,
   idleTimeout: 120, // 2 minutes for SSE streaming
   async fetch(req, server) {
@@ -758,7 +762,7 @@ process.on('exit', () => {
   console.log('👋 AI Server stopped');
 });
 
-console.log(`🤖 AI Server running on http://localhost:${PORT}`);
-console.log(`   Chat (SSE): POST http://localhost:${PORT}/chat`);
-console.log(`   Sessions: GET/POST http://localhost:${PORT}/sessions`);
+console.log(`🤖 AI Server listening on ${server.url}`);
+console.log(`   Chat (SSE): POST ${new URL('/chat', server.url)}`);
+console.log(`   Sessions: GET/POST ${new URL('/sessions', server.url)}`);
 console.log(`   Database: ${DB_PATH}`);

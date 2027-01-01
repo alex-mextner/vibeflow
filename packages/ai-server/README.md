@@ -24,7 +24,7 @@ cp .env.example .env
 bun run dev
 ```
 
-Server starts at `http://localhost:7579`
+`bun run dev` passes `--loopback`, so the server listens only on `http://127.0.0.1:7579`. `bun run start` uses Bun's default bind address.
 
 ## API Endpoints
 
