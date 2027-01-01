@@ -1369,7 +1369,8 @@ const server = Bun.serve({
   },
 });
 
-console.log(`🚀 Config server listening on ${server.url}`);
+console.log(`🚀 Config server listening on ${devHostname ?? '0.0.0.0'}:${PORT}${devHostname ? ' (loopback only)' : ' (all interfaces)'}`);
+console.log(`   Local URL: ${server.url}`);
 console.log(`📁 Configs directory: ${CONFIGS_DIR}`);
 console.log(`📄 Loaded workflows: ${manager.list().map(w => w.id).join(', ')}`);
 console.log(`🔌 WebSocket: ws://${server.url.host}/ws`);

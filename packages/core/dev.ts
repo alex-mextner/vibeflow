@@ -55,7 +55,7 @@ const configServerUrl = process.env.CONFIG_SERVER_URL || `http://${hostname}:757
 process.env.CONFIG_SERVER_URL ||= configServerUrl;
 process.env.CONFIG_API ||= configServerUrl;
 process.env.CONFIG_API_URL ||= configServerUrl;
-process.env.CORE_API_URL ||= baseUrl;
+process.env.CORE_API_URL ||= `http://${hostname}:${port}`;
 
 // Create server with builtin nodes
 const server = new VibeflowServer(

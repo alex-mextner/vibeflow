@@ -22,7 +22,7 @@ bun install
 # Development with hot reload (listens on 127.0.0.1 only)
 bun dev
 
-# Production (uses Bun's default bind address)
+# Production (listens on all network interfaces; other machines can reach it)
 bun start
 
 # With custom config directory
