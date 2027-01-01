@@ -48,9 +48,14 @@ try {
 }
 
 // Get configuration from environment
+const hostname = "127.0.0.1";
 const port = parseInt(process.env.PORT || "7576", 10);
-const baseUrl = process.env.BASE_URL || `http://localhost:${port}`;
-const configServerUrl = process.env.CONFIG_SERVER_URL || "http://localhost:7575";
+const baseUrl = process.env.BASE_URL || `http://${hostname}:${port}`;
+const configServerUrl = process.env.CONFIG_SERVER_URL || `http://${hostname}:7575`;
+process.env.CONFIG_SERVER_URL ||= configServerUrl;
+process.env.CONFIG_API ||= configServerUrl;
+process.env.CONFIG_API_URL ||= configServerUrl;
+process.env.CORE_API_URL ||= `http://${hostname}:${port}`;
 
 // Create server with builtin nodes
 const server = new VibeflowServer(
@@ -76,6 +81,7 @@ const server = new VibeflowServer(
     "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter": TextSplitterCharacterTextSplitter,
   },
   {
+    hostname,
     port,
     baseUrl,
     autoLoadExternalNodes: true,
